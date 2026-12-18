@@ -51,7 +51,7 @@ import {
  */
 
 /** Mastra's own hard cap on one recording. */
-export const MAX_TAKE_MS = 120_000;
+const MAX_TAKE_MS = 120_000;
 /** Stop playing steps a little before the cap, so the last one is never cut mid-way. */
 const PLAY_BUDGET_MS = 110_000;
 /** One frame in every few the browser draws: about 15 a second, under Mastra's 2,000-frame buffer for two minutes. */
@@ -79,9 +79,9 @@ export const takeRequest = z.object({
   /** Where to send the video: a signed PUT link into the team's storage. */
   uploadUrl: z.string().url().max(8000),
 });
-export type TakeRequest = z.infer<typeof takeRequest>;
+type TakeRequest = z.infer<typeof takeRequest>;
 
-export type TakeResult = {
+type TakeResult = {
   steps: WalkStep[];
   /** True when the steps were worked out for this take, false when an earlier take's were played. */
   rehearsed: boolean;
@@ -228,14 +228,9 @@ export function usePaceForTests(scale = 1): void {
 
 let busy = false;
 
-/** Whether a take is being made on this server right now. */
-export function takeInProgress(): boolean {
-  return busy;
-}
-
 // --- Rehearsal -----------------------------------------------------------------------
 
-export const REHEARSAL_INSTRUCTIONS = `You prepare a short screen recording of a web page for a video. You are given the line that is said over the recording and the page it starts on. Use the browser to show what the line talks about, the way a person demonstrating it would: open the page, click to the right place, scroll to what matters, type into a search box if that is what the line describes.
+const REHEARSAL_INSTRUCTIONS = `You prepare a short screen recording of a web page for a video. You are given the line that is said over the recording and the page it starts on. Use the browser to show what the line talks about, the way a person demonstrating it would: open the page, click to the right place, scroll to what matters, type into a search box if that is what the line describes.
 
 Rules:
 - Take a snapshot before each click so you use refs the page has now.
@@ -373,10 +368,10 @@ export function recordingTools(browser: PassBrowser, steps: WalkStep[], pages?: 
 }
 
 /** How the rehearsal reads Knowledge: the person's own sites and the team's. */
-export const KNOWLEDGE_NOTE = `Before opening a page, search Knowledge (knowledge_search) for what the line is about: the sites, products, docs and pages the person and their team have written down. The person's own pages and the team's pages are both searched. When Knowledge names the site or page, go there. Knowledge is read only here.`;
+const KNOWLEDGE_NOTE = `Before opening a page, search Knowledge (knowledge_search) for what the line is about: the sites, products, docs and pages the person and their team have written down. The person's own pages and the team's pages are both searched. When Knowledge names the site or page, go there. Knowledge is read only here.`;
 
 /** The person's own pages in a team: Memory's resource scope for their dashboard chats. */
-export const personScope = (person: string, organizationId: string) =>
+const personScope = (person: string, organizationId: string) =>
   `resource:${person}~${organizationId}`;
 
 /** An id that can name a scope: nothing that would reach into another scope's address. */
@@ -410,12 +405,7 @@ export const rehearsalKnowledge: KnowledgeFor = async (organizationId, person) =
   };
 };
 
-let knowledgeFor: KnowledgeFor = rehearsalKnowledge;
-
-/** For tests: hand the rehearsal stand-in Knowledge, or none. Pass nothing to undo. */
-export function useKnowledgeForTests(make?: KnowledgeFor): void {
-  knowledgeFor = make ?? rehearsalKnowledge;
-}
+const knowledgeFor: KnowledgeFor = rehearsalKnowledge;
 
 // --- Sites in Knowledge --------------------------------------------------------------
 
@@ -430,7 +420,7 @@ export const siteRequest = z.object({
   /** Also put it in the team's Knowledge, for everyone on the team. */
   share: z.boolean().default(false),
 });
-export type SiteRequest = z.infer<typeof siteRequest>;
+type SiteRequest = z.infer<typeof siteRequest>;
 
 /** The Knowledge page a site is kept on: one per site, so saving it again updates it. */
 export function sitePage(site: Pick<SiteRequest, "url" | "about">) {
@@ -525,7 +515,7 @@ async function rehearsalAgent(
 }
 
 /** Works out the click path for a take. */
-export async function rehearse(
+async function rehearse(
   request: TakeRequest,
   teamKey: string | null,
   person: string | null = null,
@@ -582,9 +572,9 @@ export const findRequest = z.object({
   /** The site the person said the line is about, when the agent asked. Kept in Knowledge. */
   site: siteRequest.pick({ url: true, about: true, share: true }).nullish(),
 });
-export type FindRequest = z.infer<typeof findRequest>;
+type FindRequest = z.infer<typeof findRequest>;
 
-export type FoundPage = {
+type FoundPage = {
   /** The click path for the take, starting on the page found (the search left out). */
   steps: WalkStep[];
   url: string;
@@ -593,12 +583,12 @@ export type FoundPage = {
   preview: string | null;
 };
 
-export const FIND_INSTRUCTIONS = `${REHEARSAL_INSTRUCTIONS}
+const FIND_INSTRUCTIONS = `${REHEARSAL_INSTRUCTIONS}
 
 No page address was given for this take, and there is no start page: you decide where to go. When Knowledge (the person's own pages or the team's) names the site or page the line is about, use it. Otherwise, when you know the site, open it directly. When you are not sure where the page is, use a search engine to find it. Prefer the site's own page (the company's or project's official site) over articles about it, and the newest version of a page when the line says latest or newest. Once on that site, show what the line describes as above.`;
 
 /** What the model is told when it may ask which site, instead of guessing. */
-export const ASK_NOTE = `When the line is about a site, product or page that belongs to the person, their team or their client (it says our, my, we, us or the client's, say), or it only fits one particular business and does not name it, and neither Knowledge nor the notes say which site that is: do not guess and do not search for it. Call ask_which_site and stop. A line that names the site or product (Linear's changelog, say) needs no question.`;
+const ASK_NOTE = `When the line is about a site, product or page that belongs to the person, their team or their client (it says our, my, we, us or the client's, say), or it only fits one particular business and does not name it, and neither Knowledge nor the notes say which site that is: do not guess and do not search for it. Call ask_which_site and stop. A line that names the site or product (Linear's changelog, say) needs no question.`;
 
 /** The question a take shows when the agent cannot tell whose site the line is about. */
 export const SITE_QUESTION =

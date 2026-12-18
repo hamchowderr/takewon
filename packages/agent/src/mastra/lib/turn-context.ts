@@ -39,26 +39,26 @@
  * Subagents get the same messages through `withTurnContext` (a subagent definition takes
  * no processors, but its instructions can be dynamic).
  */
-import type { AgentControllerSubagent } from '@mastra/core/agent-controller';
-import type { CoreMessage, CoreSystemMessage } from '@mastra/core/llm';
-import type { ProcessInputStepArgs, Processor } from '@mastra/core/processors';
-import type { RequestContext } from '@mastra/core/request-context';
-import { env } from '../../lib/env';
-import { cacheBreakpoint } from './cost';
-import { isTimeZone, TIME_ZONE_KEY } from './time-zone';
+import type { AgentControllerSubagent } from "@mastra/core/agent-controller";
+import type { CoreMessage, CoreSystemMessage } from "@mastra/core/llm";
+import type { ProcessInputStepArgs, Processor } from "@mastra/core/processors";
+import type { RequestContext } from "@mastra/core/request-context";
+import { env } from "../../lib/env";
+import { cacheBreakpoint } from "./cost";
+import { isTimeZone, TIME_ZONE_KEY } from "./time-zone";
 
 export { isTimeZone, TIME_ZONE_KEY };
-export { TURN_USER_KEY } from './turn-user';
+export { TURN_USER_KEY } from "./turn-user";
 
 /** The zone a turn runs in: the user's, else `DEFAULT_TIMEZONE`, else UTC. */
-export function resolveTimeZone(requestContext?: Pick<RequestContext, 'get'>): string {
+export function resolveTimeZone(requestContext?: Pick<RequestContext, "get">): string {
   const fromUser = requestContext?.get(TIME_ZONE_KEY);
   if (isTimeZone(fromUser)) return fromUser;
-  return isTimeZone(env.DEFAULT_TIMEZONE) ? env.DEFAULT_TIMEZONE : 'UTC';
+  return isTimeZone(env.DEFAULT_TIMEZONE) ? env.DEFAULT_TIMEZONE : "UTC";
 }
 
 /** What a section gets: the turn's request context and the moment the step runs. */
-export type TurnContextArgs = { requestContext?: Pick<RequestContext, 'get'>; now: Date };
+type TurnContextArgs = { requestContext?: Pick<RequestContext, "get">; now: Date };
 
 /**
  * One part of the turn context. Return nothing to leave it out for this turn. A `stable`
@@ -79,29 +79,29 @@ export function stableSection(section: TurnContextSection): TurnContextSection {
 
 /** Anthropic's cache breakpoint, as AI SDK provider options. Other providers ignore it. */
 export const CACHE_BREAKPOINT = {
-  anthropic: { cacheControl: { type: 'ephemeral' } },
+  anthropic: { cacheControl: { type: "ephemeral" } },
 } as const;
 
 /** Calendar parts of `date` in `timeZone`. */
 function partsIn(date: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat('en-US', {
+  const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    weekday: 'long',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-    timeZoneName: 'longOffset',
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZoneName: "longOffset",
   }).formatToParts(date);
   const get = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((p) => p.type === type)?.value ?? '';
+    parts.find((p) => p.type === type)?.value ?? "";
   return {
-    iso: `${get('year')}-${get('month')}-${get('day')}`,
-    weekday: get('weekday'),
-    hour: Number(get('hour')),
-    offset: get('timeZoneName').replace('GMT', 'UTC') || 'UTC',
+    iso: `${get("year")}-${get("month")}-${get("day")}`,
+    weekday: get("weekday"),
+    hour: Number(get("hour")),
+    offset: get("timeZoneName").replace("GMT", "UTC") || "UTC",
   };
 }
 
@@ -116,18 +116,18 @@ export const todaySection: TurnContextSection = ({ requestContext, now }) => {
   const base = Date.parse(`${today.iso}T12:00:00Z`);
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(base + (i + 1) * 86_400_000);
-    const weekday = d.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+    const weekday = d.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
     return `${weekday} ${d.toISOString().slice(0, 10)}`;
   });
   // The hour, not the minute: this text sits ahead of the conversation, and a change to it
   // makes Anthropic write the whole conversation into its cache again. A clock that moved
   // every minute did that on nearly every turn.
-  const hh = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
+  const hh = (h: number) => `${String(h % 24).padStart(2, "0")}:00`;
   return [
     `Current date and time: ${today.weekday} ${today.iso}, between ${hh(today.hour)} and ${hh(today.hour + 1)} (${timeZone}, ${today.offset}).`,
-    `The next seven days: ${week.join(', ')}.`,
+    `The next seven days: ${week.join(", ")}.`,
     'Resolve relative dates ("today", "tomorrow", "Friday", "next week") from this date, in this time zone. A weekday on its own means its next date in that list. Write dates as YYYY-MM-DD.',
-  ].join('\n');
+  ].join("\n");
 };
 
 /**
@@ -142,12 +142,12 @@ async function joinSections(
   args: TurnContextArgs,
 ): Promise<string | undefined> {
   const texts = await Promise.all(sections.map((section) => section(args)));
-  const body = texts.filter((t): t is string => !!t?.trim()).join('\n\n');
+  const body = texts.filter((t): t is string => !!t?.trim()).join("\n\n");
   return body || undefined;
 }
 
 /** The turn context in two parts: the stable sections, and the others. */
-export async function turnContextParts(
+async function turnContextParts(
   sections: readonly TurnContextSection[],
   args: TurnContextArgs,
 ): Promise<{ stable?: string; volatile?: string }> {
@@ -170,7 +170,7 @@ export async function turnContextParts(
  */
 function withBreakpoint<M extends CoreMessage>(
   message: M,
-  requestContext?: Pick<RequestContext, 'get'>,
+  requestContext?: Pick<RequestContext, "get">,
 ): M {
   const options = message.providerOptions;
   return {
@@ -200,12 +200,14 @@ async function withTurnContextMessages<M extends CoreMessage>(
   // Anthropic refused the call (it allows four breakpoints).
   const own = prefix.filter((message) => !isTurnContext(message));
   if (!promptCache) {
-    const content = [stable, volatile].filter(Boolean).join('\n\n');
+    const content = [stable, volatile].filter(Boolean).join("\n\n");
     return content ? [...own, turnContextMessage(content)] : [...own];
   }
   const last = own.length - 1;
   return [
-    ...own.map((message, i) => (i === last ? withBreakpoint(message, args.requestContext) : message)),
+    ...own.map((message, i) =>
+      i === last ? withBreakpoint(message, args.requestContext) : message,
+    ),
     ...(stable ? [withBreakpoint(turnContextMessage(stable), args.requestContext)] : []),
     ...(volatile ? [turnContextMessage(volatile)] : []),
   ];
@@ -215,14 +217,14 @@ async function withTurnContextMessages<M extends CoreMessage>(
  * Marks the messages this file adds, in their provider options, so a later step can find
  * and replace them. Model providers read only their own key there, so none of them sees it.
  */
-const TURN_CONTEXT_KEY = 'turnContext';
+const TURN_CONTEXT_KEY = "turnContext";
 
 function turnContextMessage(content: string): CoreSystemMessage {
-  return { role: 'system', content, providerOptions: { [TURN_CONTEXT_KEY]: { added: true } } };
+  return { role: "system", content, providerOptions: { [TURN_CONTEXT_KEY]: { added: true } } };
 }
 
 function isTurnContext(message: CoreMessage): boolean {
-  return message.role === 'system' && !!message.providerOptions?.[TURN_CONTEXT_KEY];
+  return message.role === "system" && !!message.providerOptions?.[TURN_CONTEXT_KEY];
 }
 
 /**
@@ -230,8 +232,8 @@ function isTurnContext(message: CoreMessage): boolean {
  * with the cache breakpoints above. Each step replaces the turn context the step before
  * it added, so nothing is duplicated.
  */
-export class TurnContextProcessor implements Processor<'turn-context'> {
-  readonly id = 'turn-context' as const;
+export class TurnContextProcessor implements Processor<"turn-context"> {
+  readonly id = "turn-context" as const;
   private readonly sections: readonly TurnContextSection[];
   private readonly now: () => Date;
   private readonly promptCache: boolean;
@@ -275,12 +277,12 @@ export function withTurnContext(
   { promptCache = env.PROMPT_CACHE }: { promptCache?: boolean } = {},
 ): AgentControllerSubagent {
   const { instructions } = definition;
-  if (typeof instructions !== 'string') return definition;
+  if (typeof instructions !== "string") return definition;
   return {
     ...definition,
     instructions: async ({ requestContext }) =>
       withTurnContextMessages(
-        [{ role: 'system' as const, content: instructions }],
+        [{ role: "system" as const, content: instructions }],
         sections,
         { requestContext, now: new Date() },
         promptCache,

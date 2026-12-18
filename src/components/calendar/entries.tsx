@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 import { dayKey, everyLabel, timeLabel } from "./dates";
 
-export type Range = NonNullable<ReturnType<typeof useQuery<typeof api.calendar.range>>>;
+type Range = NonNullable<ReturnType<typeof useQuery<typeof api.calendar.range>>>;
 export type Waiting = NonNullable<ReturnType<typeof useQuery<typeof api.calendar.waiting>>>;
 export type Post = Range["posts"][number];
 export type Due = Range["due"][number];
@@ -100,7 +100,7 @@ export function PlatformMark({ platform, className }: { platform: string; classN
 }
 
 /** The words a screen reader hears for an entry, and its tooltip. */
-export function entryLabel(entry: Entry): string {
+function entryLabel(entry: Entry): string {
   switch (entry.type) {
     case "post":
       return `${entry.post.title}, ${platformLabel(entry.post.platform)} at ${timeLabel(entry.at)}${

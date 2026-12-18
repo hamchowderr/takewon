@@ -142,60 +142,78 @@ function sampleOf(blank: TeamStepBlank): unknown {
   }
 }
 
-/**
- * What is wrong with a template, in plain words, or null when it can be saved. Checks
- * the blanks, that every `{{name}}` is a blank and every blank is used, that file blanks
- * are the inputs' links, and that the filled request is a valid compose request.
- */
-export function teamStepProblem(template: TeamStepTemplate): string | null {
+type Problem = string | null;
+
+/** The title and description: long enough to say what the step is, short enough to list. */
+function wordsProblem(template: TeamStepTemplate): Problem {
   const title = template.title?.trim() ?? "";
   if (title.length < 3 || title.length > 60) return "Give the step a title of 3 to 60 characters.";
   const description = template.description?.trim() ?? "";
   if (description.length < 10 || description.length > 400) {
     return "Describe what the step does in 10 to 400 characters.";
   }
+  return null;
+}
+
+/** A choice blank: 2 to 20 choices FFmpeg reads safely, and a default among them. */
+function choiceProblem(blank: TeamStepBlank): Problem {
+  const options = blank.options ?? [];
+  if (options.length < 2 || options.length > 20) return `"${blank.name}" needs 2 to 20 choices.`;
+  const bad = options.find((option) => !SAFE_CHOICE.test(option));
+  if (bad !== undefined) {
+    return `The choice "${bad}" of "${blank.name}" has characters FFmpeg could misread.`;
+  }
+  if (blank.default !== undefined && !options.includes(String(blank.default))) {
+    return `The default of "${blank.name}" is not one of its choices.`;
+  }
+  return null;
+}
+
+/** One blank: a usable name, a known kind, a label, and settings that fit its kind. */
+function blankProblem(blank: TeamStepBlank): Problem {
+  if (!NAME.test(blank.name)) {
+    return `"${blank.name}" is not a usable setting name: lowercase letters, digits and _ only, starting with a letter.`;
+  }
+  if (!BLANK_KINDS.includes(blank.kind)) return `"${blank.name}" has an unknown kind.`;
+  if (!blank.label?.trim() || blank.label.length > 120) {
+    return `Say in a few words what "${blank.name}" is (120 characters at most).`;
+  }
+  if (blank.kind === "choice") {
+    const problem = choiceProblem(blank);
+    if (problem) return problem;
+  }
+  if (blank.kind === "number" && blank.min !== undefined && blank.max !== undefined) {
+    if (blank.min > blank.max) return `"${blank.name}" has a lowest value above its highest.`;
+  }
+  if (blank.default === undefined) return null;
+  const checked = blankSchema({ ...blank, default: undefined }).safeParse(blank.default);
+  return checked.success ? null : `The default of "${blank.name}" does not fit it.`;
+}
+
+/** Up to 12 blanks, each with its own name, and the main input one of the file blanks. */
+function blanksProblem(template: TeamStepTemplate): Problem {
   if (!Array.isArray(template.blanks) || template.blanks.length > 12) {
     return "A step can have up to 12 settings.";
   }
   const names = new Set<string>();
   for (const blank of template.blanks) {
-    if (!NAME.test(blank.name)) {
-      return `"${blank.name}" is not a usable setting name: lowercase letters, digits and _ only, starting with a letter.`;
+    if (NAME.test(blank.name) && names.has(blank.name)) {
+      return `There are two settings called "${blank.name}".`;
     }
-    if (names.has(blank.name)) return `There are two settings called "${blank.name}".`;
     names.add(blank.name);
-    if (!BLANK_KINDS.includes(blank.kind)) return `"${blank.name}" has an unknown kind.`;
-    if (!blank.label?.trim() || blank.label.length > 120) {
-      return `Say in a few words what "${blank.name}" is (120 characters at most).`;
-    }
-    if (blank.kind === "choice") {
-      const options = blank.options ?? [];
-      if (options.length < 2 || options.length > 20) {
-        return `"${blank.name}" needs 2 to 20 choices.`;
-      }
-      const bad = options.find((option) => !SAFE_CHOICE.test(option));
-      if (bad !== undefined)
-        return `The choice "${bad}" of "${blank.name}" has characters FFmpeg could misread.`;
-      if (blank.default !== undefined && !options.includes(String(blank.default))) {
-        return `The default of "${blank.name}" is not one of its choices.`;
-      }
-    }
-    if (blank.kind === "number") {
-      if (blank.min !== undefined && blank.max !== undefined && blank.min > blank.max) {
-        return `"${blank.name}" has a lowest value above its highest.`;
-      }
-    }
-    if (blank.default !== undefined) {
-      const checked = blankSchema({ ...blank, default: undefined }).safeParse(blank.default);
-      if (!checked.success) return `The default of "${blank.name}" does not fit it.`;
-    }
+    const problem = blankProblem(blank);
+    if (problem) return problem;
   }
-  if (template.primary !== null) {
-    const primary = template.blanks.find((blank) => blank.name === template.primary);
-    if (!primary || primary.kind !== "file") {
-      return "The step's main input must be one of its file settings.";
-    }
-  }
+  if (template.primary === null) return null;
+  const primary = template.blanks.find((blank) => blank.name === template.primary);
+  return primary?.kind === "file"
+    ? null
+    : "The step's main input must be one of its file settings.";
+}
+
+/** Every `{{name}}` in the request is a blank, and every blank is used. */
+function placeholdersProblem(template: TeamStepTemplate): Problem {
+  const names = new Set(template.blanks.map((blank) => blank.name));
   const used = placeholdersIn(template.request);
   for (const name of used) {
     if (!names.has(name)) return `The request uses {{${name}}}, which is not one of the settings.`;
@@ -203,23 +221,34 @@ export function teamStepProblem(template: TeamStepTemplate): string | null {
   for (const name of names) {
     if (!used.has(name)) return `The setting "${name}" is never used in the request.`;
   }
+  return null;
+}
+
+/** The inputs' links are the file blanks, each written whole, and nothing else. */
+function inputsProblem(template: TeamStepTemplate): Problem {
   const inputs = (template.request as { inputs?: unknown }).inputs;
   const fileBlanks = template.blanks.filter((blank) => blank.kind === "file").map((b) => b.name);
   if (fileBlanks.length === 0) return "The step needs at least one file setting for its input.";
   const inputLinks = Array.isArray(inputs)
     ? inputs.map((input) => String((input as { file_url?: unknown }).file_url ?? ""))
     : [];
-  for (const name of fileBlanks) {
-    if (!inputLinks.some((link) => WHOLE_PLACEHOLDER.exec(link)?.[1] === name)) {
-      return `The file setting "${name}" must be the whole file_url of one of the inputs, written as {{${name}}}.`;
-    }
+  const wholeName = (link: string) => WHOLE_PLACEHOLDER.exec(link)?.[1];
+  const unused = fileBlanks.find((name) => !inputLinks.some((link) => wholeName(link) === name));
+  if (unused !== undefined) {
+    return `The file setting "${unused}" must be the whole file_url of one of the inputs, written as {{${unused}}}.`;
   }
-  for (const link of inputLinks) {
-    const whole = WHOLE_PLACEHOLDER.exec(link)?.[1];
-    if (!whole || !fileBlanks.includes(whole)) {
-      return "Every input's file_url must be one of the file settings, such as {{video_url}}.";
-    }
+  if (inputLinks.some((link) => !fileBlanks.includes(wholeName(link) ?? ""))) {
+    return "Every input's file_url must be one of the file settings, such as {{video_url}}.";
   }
+  return null;
+}
+
+/**
+ * Filled with sample values, the request is a valid compose request that reads, writes
+ * and loads no file on the toolkit (compose-guard.ts), and leaves out what the dashboard
+ * sets.
+ */
+function requestProblem(template: TeamStepTemplate): Problem {
   const sample = Object.fromEntries(template.blanks.map((blank) => [blank.name, sampleOf(blank)]));
   const filled = fillRequest(template.request, sample);
   const checked = ffmpegCompose.input.safeParse(filled);
@@ -227,13 +256,23 @@ export function teamStepProblem(template: TeamStepTemplate): string | null {
     const issue = checked.error.issues[0];
     return `The request is not a valid FFmpeg compose request: ${issue.path.join(".") || "request"}: ${issue.message}`;
   }
-  // Nothing in it may read, write or load a file on the toolkit (compose-guard.ts).
   const unsafe = composeProblem(filled as Record<string, unknown>);
   if (unsafe) return unsafe;
-  for (const field of ["webhook_url", "id"]) {
-    if (field in (template.request as Record<string, unknown>)) {
-      return `Leave ${field} out of the request: the dashboard sets it.`;
-    }
+  const set = ["webhook_url", "id"].find((field) => field in (template.request as object));
+  return set ? `Leave ${set} out of the request: the dashboard sets it.` : null;
+}
+
+const CHECKS = [wordsProblem, blanksProblem, placeholdersProblem, inputsProblem, requestProblem];
+
+/**
+ * What is wrong with a template, in plain words, or null when it can be saved. Checks
+ * the blanks, that every `{{name}}` is a blank and every blank is used, that file blanks
+ * are the inputs' links, and that the filled request is a valid compose request.
+ */
+export function teamStepProblem(template: TeamStepTemplate): string | null {
+  for (const check of CHECKS) {
+    const problem = check(template);
+    if (problem) return problem;
   }
   return null;
 }

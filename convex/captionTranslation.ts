@@ -22,14 +22,17 @@ import {
   internalAction,
   internalMutation,
   internalQuery,
-  type MutationCtx,
 } from "./_generated/server";
 import { holdSpend, settleSpend } from "./aiSpend";
 import { BucketError, bucketOf, presign, putText } from "./lib/bucket";
-import { wordsFor } from "./lib/moments";
-import { advance, enqueueAll, failStep } from "./lib/runner";
+import { joinWords, splitWords, wordsFor } from "./lib/moments";
+import { advance } from "./lib/runner";
 import { usageOf } from "./moments";
 import { signAgentToken } from "./reviewAgent";
+import { enqueueAll } from "./lib/runToolkitStep";
+import { failStep } from "./lib/runNodes";
+import { stepAt, stepsByNode } from "./lib/runSteps";
+import { keptTranslation } from "./lib/subtitles";
 
 /**
  * The "translate" stage of "Caption video" with a caption language (see automation-core
@@ -53,27 +56,18 @@ const timedWord = v.object({ t: v.string(), s: v.number(), e: v.number() });
 export const load = internalQuery({
   args: { runStepId: v.id("runSteps") },
   handler: async (ctx, args) => {
-    const step = await ctx.db.get(args.runStepId);
-    if (!step || step.status !== "running" || step.stage !== "translate") return null;
-    const run = await ctx.db.get(step.runId);
-    if (!run || (run.status !== "running" && run.status !== "waiting")) return null;
+    const found = await stepAt(ctx, args.runStepId, "translate");
+    if (!found) return null;
+    const { step, run } = found;
     const videos = [];
     for (const entry of step.captionPlan ?? []) {
       const heard = await wordsFor(ctx, run.organizationId, entry.video);
       const kept = entry.language
-        ? await ctx.db
-            .query("captionTranslations")
-            .withIndex("by_source_and_language", (q) =>
-              q
-                .eq("organizationId", run.organizationId)
-                .eq("source", sourceKey(entry.video))
-                .eq("language", entry.language),
-            )
-            .first()
+        ? await keptTranslation(ctx, run.organizationId, entry.video, entry.language)
         : null;
       videos.push({
         ...entry,
-        words: heard?.words ?? [],
+        words: splitWords(heard?.words ?? []),
         kept: kept?.lines ?? null,
       });
     }
@@ -95,15 +89,7 @@ export const save = internalMutation({
   },
   handler: async (ctx, args) => {
     const source = sourceKey(args.video);
-    const found = await ctx.db
-      .query("captionTranslations")
-      .withIndex("by_source_and_language", (q) =>
-        q
-          .eq("organizationId", args.organizationId)
-          .eq("source", source)
-          .eq("language", args.language),
-      )
-      .first();
+    const found = await keptTranslation(ctx, args.organizationId, args.video, args.language);
     const row = {
       organizationId: args.organizationId,
       source,
@@ -124,10 +110,9 @@ export const burn = internalMutation({
     files: v.array(v.object({ video: v.string(), captions: v.string() })),
   },
   handler: async (ctx, args) => {
-    const step = await ctx.db.get(args.runStepId);
-    if (!step || step.status !== "running" || step.stage !== "translate") return;
-    const run = await ctx.db.get(step.runId);
-    if (!run) return;
+    const found = await stepAt(ctx, args.runStepId, "translate", { live: false });
+    if (!found) return;
+    const { step, run } = found;
     const queued = await enqueueAll(
       ctx,
       run,
@@ -138,7 +123,7 @@ export const burn = internalMutation({
       })),
     );
     if (!queued.ok) {
-      await failStep(ctx, run, step, await stepsOf(ctx, run._id), queued.message);
+      await failStep(ctx, run, step, await stepsByNode(ctx, run._id), queued.message);
     } else {
       await ctx.db.patch(step._id, { stage: "render", jobIds: queued.jobIds });
     }
@@ -149,11 +134,10 @@ export const burn = internalMutation({
 export const fail = internalMutation({
   args: { runStepId: v.id("runSteps"), message: v.string() },
   handler: async (ctx, args) => {
-    const step = await ctx.db.get(args.runStepId);
-    if (!step || step.status !== "running" || step.stage !== "translate") return;
-    const run = await ctx.db.get(step.runId);
-    if (!run) return;
-    await failStep(ctx, run, step, await stepsOf(ctx, run._id), args.message);
+    const found = await stepAt(ctx, args.runStepId, "translate", { live: false });
+    if (!found) return;
+    const { step, run } = found;
+    await failStep(ctx, run, step, await stepsByNode(ctx, run._id), args.message);
     await advance(ctx, run._id);
   },
 });
@@ -169,14 +153,6 @@ export const settle = internalMutation({
     await settleSpend(ctx, args.runStepId, args.micros);
   },
 });
-
-async function stepsOf(ctx: MutationCtx, runId: Id<"runs">) {
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", runId))
-    .take(200);
-  return new Map(steps.map((other) => [other.nodeId, other]));
-}
 
 export class TranslateError extends Error {}
 
@@ -303,7 +279,7 @@ export const translate = internalAction({
       const files: { video: string; captions: string }[] = [];
       const done = new Map<string, TimedWord[][]>();
       for (const video of loaded.videos) {
-        const words: Word[] = video.words;
+        const words: Word[] = joinWords(video.words);
         const key = `${video.video}\n${video.language}`;
         let lines = done.get(key) ?? video.kept;
         if (!lines && !video.language) lines = spokenAsTimed(words);

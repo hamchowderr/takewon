@@ -9,8 +9,8 @@ import { api } from "@convex/_generated/api";
 import { answerQuery } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
-import { nodeLook } from "./flow-nodes";
 import { NodePanel } from "./node-panel";
+import { nodeLook } from "./node-look";
 
 type PanelNode = Parameters<typeof NodePanel>[0]["node"];
 
@@ -91,7 +91,9 @@ describe("the Agent step's panel", () => {
     const user = userEvent.setup();
     const onChange = panel({ prompt: "Write a post." });
     expect(screen.getByRole("radio", { name: "Once per File" })).toBeChecked();
-    expect(screen.getByText(/each gets its own answer and goes on with it, 3 at a time/)).toBeVisible();
+    expect(
+      screen.getByText(/each gets its own answer and goes on with it, 3 at a time/),
+    ).toBeVisible();
     await user.click(screen.getByRole("radio", { name: "Once for All" }));
     expect(onChange).toHaveBeenLastCalledWith({ input: { prompt: "Write a post.", files: "all" } });
   });

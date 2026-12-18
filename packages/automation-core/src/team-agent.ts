@@ -207,7 +207,10 @@ export function skillFingerprint(skill: TeamSkill): string {
 export function sameTeamAgent(a: TeamAgentContent, b: TeamAgentContent): boolean {
   const said = (content: TeamAgentContent) => {
     const tidy = tidyTeamAgent(content);
-    return JSON.stringify({ instructions: tidy.instructions, skills: tidy.skills.map(skillContent) });
+    return JSON.stringify({
+      instructions: tidy.instructions,
+      skills: tidy.skills.map(skillContent),
+    });
   };
   return said(a) === said(b);
 }

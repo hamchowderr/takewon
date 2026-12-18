@@ -29,11 +29,12 @@ import { triggerSummary } from "@/lib/automations";
 import { cn } from "@/lib/utils";
 
 import { CanvasBar, CanvasZoom, FitOnResize } from "./canvas-bar";
-import { FIT_VIEW } from "./flow-nodes";
+
 import { FlowStrip } from "./flow-strip";
 import { useSetUp } from "./follow-ons";
 import { RunStatusBadge } from "./run-status";
 import { useWorkflowOf, WorkflowBar, workflowMarks } from "./workflow-bar";
+import { FIT_VIEW } from "./flow-edge";
 
 type ChainView = NonNullable<ReturnType<typeof useChainView>>;
 type Member = ChainView["automations"][number];
@@ -41,11 +42,11 @@ type How = ChainView["links"][number]["how"];
 
 /** Every automation linked to this one, or undefined while it loads. */
 export function useChainView(automationId: Id<"automations">) {
-  return useQuery(api.automations.chainView, { automationId });
+  return useQuery(api.automationFollowOns.chainView, { automationId });
 }
 
 /** What a line between two automations says. */
-export const HOW_WORDS: Record<How, string> = {
+const HOW_WORDS: Record<How, string> = {
   done: "after it works",
   failed: "if it fails",
   either: "whenever it ends",

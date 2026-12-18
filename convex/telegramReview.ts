@@ -5,6 +5,7 @@ import type { Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { call, linkable } from "./lib/chatAlerts/telegram";
 import { type ReviewPost, reviewPostValidator } from "./lib/slackPosts";
+import { postBasics, reviewPath } from "./lib/reviewPost";
 import { reviewGroupOf } from "./lib/telegramPosts";
 
 // Review activity in the team's Telegram group, and replies written there coming back,
@@ -23,24 +24,13 @@ export const postContext = internalQuery({
     const group = await reviewGroupOf(ctx, organizationId);
     const review = await ctx.db.get(post.reviewId);
     if (!group || !review) return null;
-    const commentId = "commentId" in post ? post.commentId : undefined;
-    const comment = commentId ? await ctx.db.get(commentId) : null;
-    const clip = comment ? await ctx.db.get(comment.clipId) : null;
-    const thread = commentId
-      ? await ctx.db
-          .query("telegramReviewPosts")
-          .withIndex("by_comment", (q) => q.eq("commentId", commentId))
-          .first()
-      : null;
-    const clips = await ctx.db
-      .query("reviewClips")
-      .withIndex("by_review", (q) => q.eq("reviewId", review._id))
-      .take(51);
-    const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
+    const { basics, thread, nameOfMember } = await postBasics(
+      ctx,
       organizationId,
-    });
-    const nameOfMember = (userId: string | null) =>
-      team.members.find((member) => member.userId === userId)?.name ?? null;
+      post,
+      review,
+      "telegramReviewPosts",
+    );
     // Someone mentioned is tagged by their Telegram @name when they linked one.
     const tags: string[] = [];
     if (post.kind === "mention") {
@@ -58,13 +48,7 @@ export const postContext = internalQuery({
     }
     return {
       chatId: group.chatId,
-      reviewTitle: review.title,
-      fromAutomation: Boolean(review.runId),
-      openedBy: nameOfMember(review.createdBy),
-      clipCount: clips.length,
-      clipId: comment?.clipId ?? null,
-      clipTitle: clip?.title ?? null,
-      time: comment?.time ?? null,
+      ...basics,
       replyTo: thread && thread.chatId === group.chatId ? thread.messageId : null,
       tags,
     };
@@ -85,11 +69,7 @@ type PostContext = {
 
 /** Where a post points: the review, opened on the clip and comment it is about. */
 export function postLink(post: ReviewPost, context: Pick<PostContext, "clipId">): string {
-  const query = new URLSearchParams();
-  if (context.clipId) query.set("clip", context.clipId);
-  if ("commentId" in post && post.commentId) query.set("comment", post.commentId);
-  const tail = query.toString();
-  return siteUrl(`/review/${post.reviewId}${tail ? `?${tail}` : ""}`);
+  return siteUrl(reviewPath(post, context.clipId));
 }
 
 /**

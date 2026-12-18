@@ -4,7 +4,7 @@ import type { Id } from "./_generated/dataModel";
 import { PIECE_BYTES } from "./lib/dropbox";
 import { GOOGLE_DRIVE_SCOPES } from "./lib/googleDrive";
 import { addPerson, addTeam, backend } from "./test.setup";
-import { connectToolkit, fakeToolkitStorage } from "./test.toolkit";
+import { bucketRead, connectToolkit, fakeToolkitStorage } from "./test.toolkit";
 
 // An automation switched to "Send to Google Drive" sends each finished run's files to a
 // "takewon/<automation>" folder the dashboard makes in the member's Drive, in pieces
@@ -19,6 +19,67 @@ let opened: { body: Record<string, unknown>; length: string | null }[] = [];
 let pieces: { range: string; bytes: number }[] = [];
 let forgetSession = false;
 let toolkit: ReturnType<typeof fakeToolkitStorage>;
+
+/** Google's sign-in: the token and who signed in. */
+function googleAnswer(url: URL): Response | null {
+  if (url.href === `${G}/token`) {
+    return Response.json({
+      access_token: "access-c1",
+      refresh_token: "refresh-1",
+      expires_in: 3599,
+      scope: GOOGLE_DRIVE_SCOPES.join(" "),
+    });
+  }
+  if (url.href === `${G}/v1/userinfo`) {
+    return Response.json({
+      sub: "google-jordan",
+      email: "jordan@salthouse.test",
+      name: "Jordan Lee",
+    });
+  }
+  return null;
+}
+
+/** Drive's folders, and resumable uploads sent in pieces. */
+function driveAnswer(url: URL, init?: RequestInit): Response | null {
+  const headers = new Headers(init?.headers);
+  if (url.pathname === "/drive/v3/files" && init?.method === "POST") {
+    const body = JSON.parse(String(init.body)) as { name: string; parents?: string[] };
+    const id = `folder-${folders.length + 1}`;
+    folders.push({ id, ...body });
+    return Response.json({ id });
+  }
+  const one = /^\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname);
+  if (one) {
+    return folders.some((f) => f.id === one[1])
+      ? Response.json({ id: one[1], trashed: trashed.has(one[1]) })
+      : new Response("no", { status: 404 });
+  }
+  if (url.pathname === "/upload/drive/v3/files") {
+    expect(url.searchParams.get("uploadType")).toBe("resumable");
+    opened.push({
+      body: JSON.parse(String(init?.body)),
+      length: headers.get("x-upload-content-length"),
+    });
+    return new Response(null, {
+      status: 200,
+      headers: { location: `${G}/session/${opened.length}` },
+    });
+  }
+  if (url.pathname.startsWith("/session/")) {
+    if (forgetSession) {
+      forgetSession = false;
+      return new Response("gone", { status: 404 });
+    }
+    const range = headers.get("content-range") ?? "";
+    const bytes = (init?.body as ArrayBuffer | undefined)?.byteLength ?? 0;
+    pieces.push({ range, bytes });
+    const [, , end, total] = /bytes (\d+)-(\d+)\/(\d+)/.exec(range) ?? [];
+    if (Number(end) + 1 >= Number(total)) return Response.json({ id: "drive-file-1" });
+    return new Response(null, { status: 308, headers: { range: `bytes=0-${end}` } });
+  }
+  return null;
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout"] });
@@ -35,70 +96,12 @@ beforeEach(() => {
   forgetSession = false;
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
     const url = new URL(String(input));
-    const headers = new Headers(init?.headers);
-    if (url.href === `${G}/token`) {
-      return Response.json({
-        access_token: "access-c1",
-        refresh_token: "refresh-1",
-        expires_in: 3599,
-        scope: GOOGLE_DRIVE_SCOPES.join(" "),
-      });
-    }
-    if (url.href === `${G}/v1/userinfo`) {
-      return Response.json({
-        sub: "google-jordan",
-        email: "jordan@salthouse.test",
-        name: "Jordan Lee",
-      });
-    }
-    if (url.pathname === "/drive/v3/files" && init?.method === "POST") {
-      const body = JSON.parse(String(init.body)) as { name: string; parents?: string[] };
-      const id = `folder-${folders.length + 1}`;
-      folders.push({ id, ...body });
-      return Response.json({ id });
-    }
-    const one = /^\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname);
-    if (one) {
-      return folders.some((f) => f.id === one[1])
-        ? Response.json({ id: one[1], trashed: trashed.has(one[1]) })
-        : new Response("no", { status: 404 });
-    }
-    if (url.pathname === "/upload/drive/v3/files") {
-      expect(url.searchParams.get("uploadType")).toBe("resumable");
-      opened.push({
-        body: JSON.parse(String(init?.body)),
-        length: headers.get("x-upload-content-length"),
-      });
-      return new Response(null, {
-        status: 200,
-        headers: { location: `${G}/session/${opened.length}` },
-      });
-    }
-    if (url.pathname.startsWith("/session/")) {
-      if (forgetSession) {
-        forgetSession = false;
-        return new Response("gone", { status: 404 });
-      }
-      const range = headers.get("content-range") ?? "";
-      const bytes = (init?.body as ArrayBuffer | undefined)?.byteLength ?? 0;
-      pieces.push({ range, bytes });
-      const [, , end, total] = /bytes (\d+)-(\d+)\/(\d+)/.exec(range) ?? [];
-      if (Number(end) + 1 >= Number(total)) return Response.json({ id: "drive-file-1" });
-      return new Response(null, { status: 308, headers: { range: `bytes=0-${end}` } });
-    }
-    if (url.href.startsWith("https://r2.example/")) {
-      const key = decodeURIComponent(url.pathname.split("/").slice(2).join("/"));
-      const size = bucketSizes[key];
-      if (size === undefined) return new Response("no", { status: 404 });
-      const range = /bytes=(\d+)-(\d+)/.exec(headers.get("range") ?? "");
-      const start = range ? Number(range[1]) : 0;
-      const end = range ? Math.min(Number(range[2]), size - 1) : size - 1;
-      return new Response(new Uint8Array(end - start + 1), {
-        status: range ? 206 : 200,
-        headers: { "content-range": `bytes ${start}-${end}/${size}` },
-      });
-    }
-    return new Response("unknown", { status: 404 });
+    return (
+      googleAnswer(url) ??
+      driveAnswer(url, init) ??
+      bucketRead(url.href, init, bucketSizes) ??
+      new Response("unknown", { status: 404 })
+    );
   });
   toolkit = fakeToolkitStorage();
 });

@@ -1,15 +1,19 @@
 import {
   type AutomationNode,
   fileNameOfLink,
+  sourceKey,
   subtitleFileName,
   subtitleLanguagesOf,
 } from "@takewon/automation-core";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { listenRequest, wordsFor } from "./moments";
 import { outputNamesOf, startingFileName } from "./outputs";
-import { enqueueAll, failStep, filesFor, incomingFiles } from "./runner";
+
+import { enqueueAll } from "./runToolkitStep";
+import { failStep } from "./runNodes";
+import { filesFor, incomingFiles } from "./runStart";
 
 /** Once the files are written: the step is done and hands on the files that reached it. */
 export async function finishSubtitles(
@@ -128,4 +132,25 @@ export async function startSubtitles(
 function incomingOfTrigger(run: Doc<"runs">): string[] {
   const { file_url: url } = (run.trigger ?? {}) as Record<string, unknown>;
   return typeof url === "string" ? [url] : [];
+}
+
+/**
+ * A video's words already translated into a language, kept so the same video is never
+ * translated twice into one language. Shared by captions and subtitles.
+ */
+export async function keptTranslation(
+  ctx: Pick<QueryCtx, "db">,
+  organizationId: string,
+  video: string,
+  language: string,
+): Promise<Doc<"captionTranslations"> | null> {
+  return await ctx.db
+    .query("captionTranslations")
+    .withIndex("by_source_and_language", (q) =>
+      q
+        .eq("organizationId", organizationId)
+        .eq("source", sourceKey(video))
+        .eq("language", language),
+    )
+    .first();
 }

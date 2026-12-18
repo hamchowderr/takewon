@@ -60,7 +60,7 @@ function need(id: string | undefined, open: string | null): string {
   return chosen;
 }
 
-export const dashOverview = createTool({
+const dashOverview = createTool({
   id: "dash_overview",
   description:
     "Where the person is in the dashboard: the automation open on their screen (if any) and every automation their team has, with whether each is on and how its last run went. Call this first when you don't know what they are looking at.",
@@ -114,7 +114,7 @@ export const dashOverview = createTool({
   },
 });
 
-export const describeAutomation = createTool({
+const describeAutomation = createTool({
   id: "describe_automation",
   description:
     "Read an automation as short text: what starts it, each step in running order with its id and settings, what still stops it running, and whether it is on. Always read before you change one.",
@@ -132,7 +132,7 @@ export const describeAutomation = createTool({
   },
 });
 
-export const listStepTypes = createTool({
+const listStepTypes = createTool({
   id: "list_step_types",
   description:
     "Every kind of trigger and step an automation can be built from, one line each: its type name, what it takes and gives, and what it does. Pass a type to get the settings that one accepts instead.",
@@ -336,7 +336,7 @@ export function asSent(op: z.infer<typeof operation>): z.infer<typeof operation>
   return { ...op, trigger: triggerAsSent(op.trigger) };
 }
 
-export const changeAutomation = createTool({
+const changeAutomation = createTool({
   id: "change_automation",
   description:
     "Change an automation: add, remove, connect or re-set steps, change what starts it, rename it. Send every change for one request together; they are made in order and either all are saved or none. Leave file settings empty: each step takes the nearest fitting file before it by itself, and brand settings (logo, colour, font, music) come from the team. Returns the automation as it now reads and what still stops it running.",
@@ -357,7 +357,7 @@ export const changeAutomation = createTool({
   },
 });
 
-export const createAutomation = createTool({
+const createAutomation = createTool({
   id: "create_automation",
   description:
     "Make a new, empty automation for the team (switched off) and return its id. Then build it with change_automation, passing that id.",
@@ -381,7 +381,7 @@ export const createAutomation = createTool({
   },
 });
 
-export const switchAutomation = createTool({
+const switchAutomation = createTool({
   id: "switch_automation",
   description:
     "Switch an automation on, so its trigger starts it with nobody logged in, or off. It can only be switched on once describe_automation reports no problems.",
@@ -1021,7 +1021,8 @@ ${MOTION_INSTRUCTIONS}
 - Automations can start other automations: a Run an automation step, or a trigger that starts one when another finishes. When describe_automation lists followOns for an automation you built or the person is looking at, mention the one or two that fit what they make, in a sentence, and set one up with set_up_follow_on if they want it. Never set one up without being asked; it switches itself on.
 - Workflows: automations linked into a chain can be one workflow with a single review just before the last files go out, instead of an Approval step in each piece. When the person asks for one review for the whole chain, wants to say who a chain is for, or asks to switch a whole chain on, use describe_workflow and set_up_workflow. Client work, UGC and their own content come with the review on; a quick personal job without. Ask which kind it is when you cannot tell. switch_workflow switches all of a chain's automations together.
 - Only switch an automation on when the person asked for it to run, and it has no problems.
-- Say what you built in plain words: what starts it and what each step does. No ids, no JSON, no jargon unless they ask. After making a new automation, link to it with the address create_automation returned, like [Open it](/automations/...).
+- Say what you built in plain words: what starts it and what each step does. No ids, no JSON, no jargon unless they ask.
+- Your replies show in a narrow side panel, so keep them short: lead with the answer in a sentence or two, then a short list only when there are several things. Name steps by their titles, never by their ids (such as chapters_1) or by number. Do not start every line with a bold label, and do not repeat what the steps you ran already show. After making a new automation, link to it with the address create_automation returned, like [Open it](/automations/...).
 - Knowledge: when someone tells you how their team likes things done, or what a client wants or avoids, offer to keep it: a page in the team's scope (team:...) for the team, in the client's scope (client:...) when that client's work is on screen, with what the client wants on its "brief" page. Read those pages before working for that team or client, and follow them. A page in one client's scope is about that client only.
 ${LIBRARY_INSTRUCTIONS}
 ${CHAT_UPLOAD_INSTRUCTIONS}

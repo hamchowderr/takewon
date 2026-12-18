@@ -1,5 +1,6 @@
 import type { Message } from "chat";
-import { convexSiteUrl, dashboardSecret, signForDashboard } from "./dashboard-site";
+
+import { postToDashboard } from "./dashboard-site";
 
 /**
  * Written answers to the dashboard's alerts in Discord and Telegram. Their messages can't
@@ -13,32 +14,17 @@ export type AlertReplyAnswer = { handled: boolean; message: string | null };
 
 type Ask = (body: Record<string, string>) => Promise<AlertReplyAnswer | null>;
 
-const askDashboard: Ask = async (body) => {
-  const site = convexSiteUrl();
-  const secret = dashboardSecret();
-  if (!site || !secret) return null;
-  try {
-    const response = await fetch(`${site}/chat/alert-reply`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${signForDashboard(secret)}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!response.ok) throw new Error(`The dashboard answered ${response.status}`);
-    return (await response.json()) as AlertReplyAnswer;
-  } catch (error) {
-    console.error("[alerts] could not pass a reply to the dashboard", error);
-    return null;
-  }
-};
+const askDashboard: Ask = (body) =>
+  postToDashboard<AlertReplyAnswer>(
+    "/chat/alert-reply",
+    body,
+    "[alerts] could not pass a reply to the dashboard",
+  );
 
 let ask: Ask = askDashboard;
 
 /** For tests: answer the dashboard's side without a deployment. Pass nothing to undo. */
-export function useDashboardForTests(answer?: Ask): void {
+export function useAlertRepliesDashboardForTests(answer?: Ask): void {
   ask = answer ?? askDashboard;
 }
 

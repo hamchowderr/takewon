@@ -7,7 +7,7 @@ const MOBILE_BREAKPOINT = 768;
  * leaves the page too little room beside a fixed menu), and a phone on its side, which is
  * wide enough for the menu but too short to show it and a page.
  */
-export const MOBILE_QUERY = [
+const MOBILE_QUERY = [
   `(max-width: ${MOBILE_BREAKPOINT - 1}px)`,
   "(pointer: coarse) and (max-width: 1023px)",
   "(pointer: coarse) and (max-height: 499px)",

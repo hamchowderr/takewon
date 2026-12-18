@@ -1,10 +1,13 @@
 import {
   BODY_ONLY,
   KEEP_DISCLOSURE,
+  HOOK_TITLE_STEP,
   VARIANT_MUSIC_STEP,
   beatRecipes,
   editingRecipes,
   micRecipes,
+  SPOTIFY_CANVAS_STEP,
+  spotifyCanvasStep,
   moreRecipes,
   recipes,
   SEPARATE_MIC_STEP,
@@ -107,10 +110,10 @@ const step = (
   input,
   position: { x: column * NODE_GAP, y: row * 150 },
 });
-const approval = (column: number): AutomationNode => ({
+const approval = (column: number, input: Record<string, unknown> = {}): AutomationNode => ({
   id: "approval",
   kind: "approval",
-  input: {},
+  input,
   position: { x: column * NODE_GAP, y: 0 },
 });
 /** Clean Up Pauses And Retakes, first in an automation. */
@@ -396,17 +399,19 @@ const WORKFLOWS: Starter[] = [
     category: "music",
     name: "Lyric Video With Highlighted Words",
     description:
-      "Upload a song. It becomes a video of the cover art with the words lighting up as they are sung, then waits for you to check the words before it is used.",
+      "Upload a song. You check its words and fix any it heard wrong, then it becomes a video of the cover art with the words lighting up as they are sung.",
     group: "workflow",
     trigger: { kind: "upload", fileType: "audio" },
+    // The words are checked before the captions are drawn, as lyric and caption tools do,
+    // so a fixed word is drawn at the time it was sung.
     nodes: [
       step("cover_1", "recipe-cover-art-video", 0, 0, { waveform: false }),
-      step("caption_1", "video-caption", 1, 0, {
+      approval(1, { fixWords: true }),
+      step("caption_1", "video-caption", 2, 0, {
         settings: { style: "karaoke", position: "middle_center" },
       }),
-      approval(2),
     ],
-    edges: chain("cover_1", "caption_1", "approval"),
+    edges: chain("cover_1", "approval", "caption_1"),
   },
   {
     id: "music-release-pack",
@@ -416,12 +421,18 @@ const WORKFLOWS: Starter[] = [
       "From one song and its cover art: a 16:9 video with a sound wave, a vertical version for Shorts and Reels, and a thumbnail.",
     group: "workflow",
     trigger: { kind: "upload", fileType: "audio" },
+    // Both shapes are drawn from the song and its art: a vertical made from the 16:9 video
+    // would show that video small inside a blur.
     nodes: [
-      step("cover_1", "recipe-cover-art-video", 0),
-      step("vertical_1", "recipe-blur-fill", 1, 0),
-      step("thumbnail_1", "video-thumbnail", 1, 1),
+      step("cover_1", "recipe-cover-art-video", 0, 0, { fill: "blur" }),
+      step("vertical_1", "recipe-cover-art-video", 0, 1, {
+        width: 1080,
+        height: 1920,
+        fill: "blur",
+      }),
+      step("thumbnail_1", "video-thumbnail", 1, 0),
     ],
-    edges: [...chain("cover_1", "vertical_1"), ...chain("cover_1", "thumbnail_1")],
+    edges: chain("cover_1", "thumbnail_1"),
   },
   {
     id: "podcast-master",
@@ -478,6 +489,46 @@ const WORKFLOWS: Starter[] = [
     ],
     edges: [
       ...chain("chapters_1", "moments_1", "caption_1"),
+      ...chain("chapters_1", "transcribe_1"),
+    ],
+  },
+  {
+    id: "old-talk-to-posts",
+    category: "clips",
+    name: "Old Talk To Posts",
+    description:
+      "Upload an old talk, webinar or keynote of 10 minutes or more. The best moments, each one whole point of 20 to 90 seconds ending on the speaker's closing line, are cut as vertical clips that follow the speaker, or show the whole slide when the talk is on a slide, with the clip's title as a hook where the captions sit for its first 3 seconds and captions after it, and the sound brought to the loudness Reels and TikTok play at. Moments on slides too crowded to read on a phone are skipped. A carousel is written from the same talk in your brand. You also get chapters and a transcript. The AI reads the transcript to pick the moments and write the slides; the cutting is plain editing.",
+    group: "workflow",
+    trigger: { kind: "upload", fileType: "video", minSeconds: 600 },
+    nodes: [
+      { id: "chapters_1", kind: "chapters", input: {}, position: { x: 0, y: 0 } },
+      {
+        id: "moments_1",
+        kind: "moments",
+        input: {
+          platform: "Instagram Reels",
+          count: 5,
+          minSeconds: 20,
+          maxSeconds: 90,
+          lookFor:
+            "One whole point the speaker makes: the setup and the payoff, so it makes sense to someone who never saw the talk. End on the speaker's closing line for that point, never in the middle of a story. Prefer a clear claim, a number, a story or a rule of thumb.",
+          skipCrowded: true,
+        },
+        position: { x: NODE_GAP, y: 0 },
+      },
+      step("follow_1", FOLLOW_SPEAKER_STEP, 2, 0, { screens: "fit" }),
+      // Captions wait while the hook title sits in their place, so one text shows at a time
+      // and nothing covers the speaker's face.
+      step("caption_1", "video-caption", 3, 0, {
+        exclude_time_ranges: [{ start: "00:00:00.000", end: "00:00:03.000" }],
+      }),
+      step("hook_1", HOOK_TITLE_STEP, 4, 0, { place: "captions" }),
+      step("loudness_1", "recipe-loudness", 5),
+      step("transcribe_1", "media-transcribe", 1, 1),
+      { id: "carousel_1", kind: "carousel", input: {}, position: { x: 0, y: 300 } },
+    ],
+    edges: [
+      ...chain("chapters_1", "moments_1", "follow_1", "caption_1", "hook_1", "loudness_1"),
       ...chain("chapters_1", "transcribe_1"),
     ],
   },
@@ -695,6 +746,17 @@ const WORKFLOWS: Starter[] = [
     ],
     edges: chain("teasers_1", "cover_1"),
   },
+  {
+    id: "spotify-canvas-from-cover-art",
+    category: "music",
+    name: "Spotify Canvas From Cover Art",
+    description:
+      "Upload your cover art. It comes back as an 8 second Spotify Canvas: the art kept whole over a soft blurred copy of itself, slowly zooming in and back out so it loops without a jump. Sized to Spotify's rules, ready to add in Spotify for Artists.",
+    group: "workflow",
+    trigger: { kind: "upload", fileType: "image" },
+    nodes: [step("canvas_1", SPOTIFY_CANVAS_STEP, 0)],
+    edges: [],
+  },
 ];
 
 /** Starts once a run of the automation it is set up after ends; that one is picked later. */
@@ -909,6 +971,7 @@ const RECIPE_CATEGORY: Record<string, StarterCategory> = {
   "recipe-opening-lines": "variants",
   "recipe-variant-music": "variants",
   "recipe-song-teasers": "music",
+  [SPOTIFY_CANVAS_STEP]: "music",
   "recipe-beat-cut": "music",
   "recipe-split-shots": "clips",
   "recipe-progress-bar": "clips",
@@ -923,6 +986,7 @@ const RECIPES: Starter[] = [
   ...variantRecipes,
   ...beatRecipes,
   ...micRecipes,
+  spotifyCanvasStep,
 ].map((recipe) => {
   // Cut To The Beat runs on an upload: the video is split at its own camera cuts first,
   // and those shots are what it cuts to the music.
@@ -955,7 +1019,7 @@ const RECIPES: Starter[] = [
     recipe.id === SEPARATE_MIC_STEP;
   return {
     id: recipe.id,
-    name: recipe.title,
+    name: recipe.id === SPOTIFY_CANVAS_STEP ? "Spotify Canvas From A Music Video" : recipe.title,
     description: recipe.description,
     group: "recipe" as const,
     // Every other recipe writes text on a picture or video.
@@ -964,13 +1028,16 @@ const RECIPES: Starter[] = [
       ? { kind: "manual" as const }
       : {
           kind: "upload" as const,
+          // A Canvas from cover art has its own ready-made, Spotify Canvas From Cover Art.
           fileType: IMAGE_FIRST.has(recipe.primaryInput ?? "")
             ? ("image" as const)
-            : recipe.id === "recipe-voice-master" || recipe.primaryInput === "media_url"
-              ? ("any" as const)
-              : recipe.primaryInput === "audio_url"
-                ? ("audio" as const)
-                : ("video" as const),
+            : recipe.id === SPOTIFY_CANVAS_STEP
+              ? ("video" as const)
+              : recipe.id === "recipe-voice-master" || recipe.primaryInput === "media_url"
+                ? ("any" as const)
+                : recipe.primaryInput === "audio_url"
+                  ? ("audio" as const)
+                  : ("video" as const),
         },
     nodes: [step(`${recipe.id.replace(/^recipe-/, "").replace(/-/g, "_")}_1`, recipe.id, 0)],
     edges: [],

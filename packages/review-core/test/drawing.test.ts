@@ -44,6 +44,15 @@ describe("cleanDrawing", () => {
     expect(cleanDrawing(null)).toBeNull();
   });
 
+  it("keeps a spot as its one point on the picture", () => {
+    expect(
+      cleanDrawing([
+        { tool: "spot", color: "red", points: [0.42, 1.3, 0.9, 0.9] },
+        { tool: "spot", color: "blue", points: [0.5] },
+      ]),
+    ).toEqual([{ tool: "spot", color: "red", points: [0.42, 1] }]);
+  });
+
   it("caps how many marks and points a drawing holds", () => {
     const long = Array.from({ length: POINT_LIMIT * 3 }, (_, at) => (at % 100) / 100);
     const many = Array.from({ length: SHAPE_LIMIT + 10 }, () => ({

@@ -105,69 +105,55 @@ const hold = (source: Source) =>
 const ROUND = `format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='if(lte(hypot(X-W/2,Y-H/2),W/2),255,0)'`;
 const FINISH = `fps=${RATE},format=yuv420p,setsar=1`;
 
-/** The picture part of a take, as filters ending in [v]. */
-function pictureOf(
-  scene: Scene,
-  you: number | null,
-  shown: { index: number; source: Source } | null,
-  width: number,
-  height: number,
-  accent: string,
-): string[] {
-  const tall = height > width;
-  const margin = even(Math.min(width, height) * MARGIN);
-  const background = `color=c=${BACKGROUND}:s=${width}x${height}:r=${RATE}`;
-  const g = shown ? `[${shown.index}:v]${hold(shown.source)}` : "";
-  const y = you !== null ? `[${you}:v]` : "";
+/** The frame a take is made in, and what the scene builders share. */
+type Frame = { width: number; height: number; tall: boolean; margin: number; background: string };
 
-  // Only one of you and what is shown is in: it fills the frame.
-  // A video alone plays its own length, so it is not held at its end.
-  if (you === null) return [`[${shown!.index}:v]${fit(width, height)},${FINISH}[v]`];
-  if (!shown || scene === "full") return [`${y}${cover(width, height)},${FINISH}[v]`];
+/** Panel: what is shown takes most of the frame; you are boxed beside it, or under it when tall. */
+function panelFilters(f: Frame, g: string, y: string, accent: string): string[] {
+  const { width, height, tall, margin } = f;
+  const inner = tall ? width - 2 * margin : height - 2 * margin;
+  const shownW = tall ? inner : even(width * 0.64 - 1.5 * margin);
+  const shownH = tall ? even(height * 0.56 - 1.5 * margin) : inner;
+  const youW = tall ? inner - 2 * BORDER : even(width - 3 * margin - shownW - 2 * BORDER);
+  const youH = tall ? even(height - 3 * margin - shownH - 2 * BORDER) : inner - 2 * BORDER;
+  const youX = tall ? margin : 2 * margin + shownW;
+  const youY = tall ? 2 * margin + shownH : margin;
+  return [
+    `${f.background}[bg]`,
+    `${g}${fit(shownW, shownH)}[shown]`,
+    `${y}${cover(youW, youH)},pad=${youW + 2 * BORDER}:${youH + 2 * BORDER}:${BORDER}:${BORDER}:color=${accent}[you]`,
+    `[bg][shown]overlay=${margin}:${margin}[base]`,
+    `[base][you]overlay=${youX}:${youY}:shortest=1,${FINISH}[v]`,
+  ];
+}
 
-  if (scene === "graphic") return [`${g}${fit(width, height)},${FINISH}[v]`];
+/** Centre: you in the middle; the graphic's two halves either side, for a comparison. */
+function centreFilters(f: Frame, g: string, y: string): string[] {
+  const { width, height, tall } = f;
+  const long = tall ? height : width;
+  const middle = even(long * 0.36);
+  const side = even((long - middle) / 2);
+  const halfA = tall ? "crop=iw:ih/2:0:0" : "crop=iw/2:ih:0:0";
+  const halfB = tall ? "crop=iw:ih/2:0:ih/2" : "crop=iw/2:ih:iw/2:0";
+  const sideBox = tall ? fit(width, side) : fit(side, height);
+  const youBox = tall ? cover(width, middle) : cover(middle, height);
+  const secondAt = tall ? `0:${side + middle}` : `${side + middle}:0`;
+  const youAt = tall ? `0:${side}` : `${side}:0`;
+  return [
+    `${f.background}[bg]`,
+    `${g}split[sa][sb]`,
+    `[sa]${halfA},${sideBox}[a]`,
+    `[sb]${halfB},${sideBox}[b]`,
+    `${y}${youBox}[you]`,
+    `[bg][a]overlay=0:0[ba]`,
+    `[ba][b]overlay=${secondAt}[bab]`,
+    `[bab][you]overlay=${youAt}:shortest=1,${FINISH}[v]`,
+  ];
+}
 
-  if (scene === "panel") {
-    // What is shown takes most of the frame; you are boxed beside it, or under it when tall.
-    const inner = tall ? width - 2 * margin : height - 2 * margin;
-    const shownW = tall ? inner : even(width * 0.64 - 1.5 * margin);
-    const shownH = tall ? even(height * 0.56 - 1.5 * margin) : inner;
-    const youW = tall ? inner - 2 * BORDER : even(width - 3 * margin - shownW - 2 * BORDER);
-    const youH = tall ? even(height - 3 * margin - shownH - 2 * BORDER) : inner - 2 * BORDER;
-    const youX = tall ? margin : 2 * margin + shownW;
-    const youY = tall ? 2 * margin + shownH : margin;
-    return [
-      `${background}[bg]`,
-      `${g}${fit(shownW, shownH)}[shown]`,
-      `${y}${cover(youW, youH)},pad=${youW + 2 * BORDER}:${youH + 2 * BORDER}:${BORDER}:${BORDER}:color=${accent}[you]`,
-      `[bg][shown]overlay=${margin}:${margin}[base]`,
-      `[base][you]overlay=${youX}:${youY}:shortest=1,${FINISH}[v]`,
-    ];
-  }
-
-  if (scene === "centre") {
-    // You in the middle; the graphic's two halves either side, for a comparison.
-    const middle = even((tall ? height : width) * 0.36);
-    const side = even(((tall ? height : width) - middle) / 2);
-    const halfA = tall ? "crop=iw:ih/2:0:0" : "crop=iw/2:ih:0:0";
-    const halfB = tall ? "crop=iw:ih/2:0:ih/2" : "crop=iw/2:ih:iw/2:0";
-    const sideBox = tall ? fit(width, side) : fit(side, height);
-    const youBox = tall ? cover(width, middle) : cover(middle, height);
-    const secondAt = tall ? `0:${side + middle}` : `${side + middle}:0`;
-    const youAt = tall ? `0:${side}` : `${side}:0`;
-    return [
-      `${background}[bg]`,
-      `${g}split[sa][sb]`,
-      `[sa]${halfA},${sideBox}[a]`,
-      `[sb]${halfB},${sideBox}[b]`,
-      `${y}${youBox}[you]`,
-      `[bg][a]overlay=0:0[ba]`,
-      `[ba][b]overlay=${secondAt}[bab]`,
-      `[bab][you]overlay=${youAt}:shortest=1,${FINISH}[v]`,
-    ];
-  }
-
-  // Circle: what is shown fills the frame, and a small circle of you sits in a corner.
+/** Circle: what is shown fills the frame, and a small circle of you sits in a corner. */
+function circleFilters(f: Frame, g: string, y: string, accent: string): string[] {
+  const { width, height, margin } = f;
   const size = even(Math.min(width, height) * 0.34);
   const ring = size + 2 * BORDER;
   const x = width - ring - margin;
@@ -179,6 +165,34 @@ function pictureOf(
     `[shown][ring]overlay=${x}:${top}[base]`,
     `[base][you]overlay=${x + BORDER}:${top + BORDER}:shortest=1,${FINISH}[v]`,
   ];
+}
+
+/** The picture part of a take, as filters ending in [v]. */
+function pictureOf(
+  scene: Scene,
+  you: number | null,
+  shown: { index: number; source: Source } | null,
+  width: number,
+  height: number,
+  accent: string,
+): string[] {
+  // Only one of you and what is shown is in: it fills the frame.
+  // A video alone plays its own length, so it is not held at its end.
+  if (you === null) return [`[${shown!.index}:v]${fit(width, height)},${FINISH}[v]`];
+  const y = `[${you}:v]`;
+  if (!shown || scene === "full") return [`${y}${cover(width, height)},${FINISH}[v]`];
+  const g = `[${shown.index}:v]${hold(shown.source)}`;
+  if (scene === "graphic") return [`${g}${fit(width, height)},${FINISH}[v]`];
+  const frame: Frame = {
+    width,
+    height,
+    tall: height > width,
+    margin: even(Math.min(width, height) * MARGIN),
+    background: `color=c=${BACKGROUND}:s=${width}x${height}:r=${RATE}`,
+  };
+  if (scene === "panel") return panelFilters(frame, g, y, accent);
+  if (scene === "centre") return centreFilters(frame, g, y);
+  return circleFilters(frame, g, y, accent);
 }
 
 /**

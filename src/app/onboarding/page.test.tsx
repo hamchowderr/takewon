@@ -7,13 +7,19 @@ import { TEAM } from "@/test/render";
 
 import OnboardingPage from "./page";
 
-// The team is made; these screens start at the brand.
+// The team is made, so these screens start at the brand, unless a test says it is not.
+const who = vi.hoisted(() => ({ hasTeam: true }));
 vi.mock("@/lib/use-team", () => ({
-  useTeam: () => ({
-    status: "ready",
-    user: { id: "u1", name: "Dana Reyes", email: "dana@example.test" },
-    team: TEAM,
-  }),
+  useTeam: () => {
+    const user = { id: "u1", name: "Dana Reyes", email: "dana@example.test" };
+    return who.hasTeam ? { status: "ready", user, team: TEAM } : { status: "no-team", user };
+  },
+}));
+vi.mock("@/components/onboarding/pending-invites.paid", () => ({
+  PendingInvites: ({ otherwise }: { otherwise: React.ReactNode }) => <>{otherwise}</>,
+}));
+vi.mock("@/components/onboarding/create-team-form", () => ({
+  CreateTeamForm: () => <p>Team form</p>,
 }));
 vi.mock("@/lib/use-guard-redirect", () => ({ useGuardRedirect: () => {} }));
 // The brand form, the business questions and the content goals screens have their own tests.
@@ -36,6 +42,7 @@ vi.mock("@/components/onboarding/content-goals-flow", () => ({
 }));
 
 beforeEach(() => {
+  who.hasTeam = true;
   answerQuery(api.toolkitConnections.list, []);
   answerQuery(api.teamSettings.get, { brand: null, music: null, canEdit: true });
   answerQuery(api.toolkitConnections.offersOurs, false);
@@ -118,5 +125,16 @@ describe("teams that set up before", () => {
     render(<OnboardingPage />);
     expect(replaced).not.toHaveBeenCalled();
     expect(screen.getByRole("heading", { name: "Add your brand" })).toBeTruthy();
+  });
+});
+
+describe("someone without a team", () => {
+  test("names a team first, as step 1 of 10", () => {
+    who.hasTeam = false;
+    render(<OnboardingPage />);
+    expect(screen.getByRole("heading", { name: "Name your team" })).toBeTruthy();
+    expect(screen.getByText("Step 1 of 10")).toBeTruthy();
+    expect(screen.getByText("Team form")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Add your brand" })).toBeNull();
   });
 });

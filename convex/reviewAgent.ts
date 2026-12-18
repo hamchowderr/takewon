@@ -19,8 +19,9 @@ import {
 import { callStep, getStep } from "@takewon/step-catalog";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { notify } from "./lib/alerts";
 import { decryptSecret } from "./lib/crypto";
 import { brandOf } from "./lib/queue";
@@ -47,6 +48,91 @@ export type ReviewQuestion = {
   askedBy: string;
 };
 
+type Comment = Doc<"reviewComments">;
+
+/** The thread the agent was asked in, without its own unfinished answers. */
+export function threadOf(comments: Comment[], rootId: Id<"reviewComments">) {
+  const shown = (comment: Comment) => !(comment.agent && comment.agent.state !== "answered");
+  return comments
+    .filter((comment) => (comment._id === rootId || comment.parentId === rootId) && shown(comment))
+    .map((comment) => ({
+      author: comment.authorName,
+      body: comment.body,
+      isAgent: comment.agent !== undefined,
+    }));
+}
+
+/** The other notes on the same version, shortened; with their moment on a video. */
+export function otherNotesOf(
+  comments: Comment[],
+  rootId: Id<"reviewComments">,
+  version: number,
+  isVideo: boolean,
+) {
+  return comments
+    .filter((comment) => !comment.parentId && comment._id !== rootId && comment.version === version)
+    .slice(0, 40)
+    .map((comment) => ({
+      at: isVideo ? formatMoment(comment.time) : null,
+      author: comment.authorName,
+      body: comment.body.slice(0, 500),
+      resolved: comment.resolved,
+    }));
+}
+
+/** The automation whose run made the clip, outlined, or null when there is none. */
+async function automationOf(
+  ctx: QueryCtx,
+  review: Doc<"reviews">,
+): Promise<ReviewQuestion["automation"]> {
+  if (!review.runId) return null;
+  const run = await ctx.db.get(review.runId);
+  const made = run ? await ctx.db.get(run.automationId) : null;
+  if (!run || !made) return null;
+  const brand = await brandOf(ctx, made.organizationId);
+  const live = {
+    name: made.name,
+    trigger: made.trigger,
+    nodes: made.nodes,
+    edges: made.edges,
+  } as AutomationDraft;
+  return { name: run.automationName, outline: outline(live, brand), runStatus: run.status };
+}
+
+/** What the agent is told: the clip at the asked version, the moment, the thread and notes. */
+export function questionOf(asked: {
+  review: Doc<"reviews">;
+  clip: Doc<"reviewClips">;
+  answer: Comment;
+  comments: Comment[];
+  rootId: Id<"reviewComments">;
+}): ReviewQuestion {
+  const { review, clip, answer, comments, rootId } = asked;
+  const root = comments.find((comment) => comment._id === rootId);
+  const versionNumber = root?.version ?? answer.version;
+  const version = clip.versions[(root?.version ?? clip.versions.length) - 1] ?? clip.versions[0];
+  const isVideo = isVideoUrl(version.url);
+  const seconds = root?.time ?? answer.time;
+  const asker = comments.find(
+    (comment) => comment.authorId === answer.agent?.askedBy && comment.parentId === rootId,
+  );
+  return {
+    review: { title: review.title, status: review.status },
+    clip: {
+      title: clip.title,
+      version: versionNumber,
+      versions: clip.versions.length,
+      url: version.url,
+      isVideo,
+    },
+    moment: isVideo ? { seconds, label: formatMoment(seconds) } : null,
+    thread: threadOf(comments, rootId),
+    otherNotes: otherNotesOf(comments, rootId, versionNumber, isVideo),
+    automation: null,
+    askedBy: asker?.authorName ?? root?.authorName ?? "A teammate",
+  };
+}
+
 export const load = internalQuery({
   args: { answerId: v.id("reviewComments") },
   handler: async (ctx, args) => {
@@ -62,76 +148,8 @@ export const load = internalQuery({
       .query("reviewComments")
       .withIndex("by_clip", (q) => q.eq("clipId", clip._id))
       .take(500);
-    const rootId = answer.parentId;
-    const shown = (comment: Doc<"reviewComments">) =>
-      !(comment.agent && comment.agent.state !== "answered");
-    const thread = comments
-      .filter(
-        (comment) => (comment._id === rootId || comment.parentId === rootId) && shown(comment),
-      )
-      .map((comment) => ({
-        author: comment.authorName,
-        body: comment.body,
-        isAgent: comment.agent !== undefined,
-      }));
-    const root = comments.find((comment) => comment._id === rootId);
-    const version = clip.versions[(root?.version ?? clip.versions.length) - 1] ?? clip.versions[0];
-    const isVideo = isVideoUrl(version.url);
-    const otherNotes = comments
-      .filter(
-        (comment) =>
-          !comment.parentId &&
-          comment._id !== rootId &&
-          comment.version === (root?.version ?? answer.version),
-      )
-      .slice(0, 40)
-      .map((comment) => ({
-        at: isVideo ? formatMoment(comment.time) : null,
-        author: comment.authorName,
-        body: comment.body.slice(0, 500),
-        resolved: comment.resolved,
-      }));
-
-    let automation: ReviewQuestion["automation"] = null;
-    if (review.runId) {
-      const run = await ctx.db.get(review.runId);
-      const made = run ? await ctx.db.get(run.automationId) : null;
-      if (run && made) {
-        const brand = await brandOf(ctx, made.organizationId);
-        const live = {
-          name: made.name,
-          trigger: made.trigger,
-          nodes: made.nodes,
-          edges: made.edges,
-        } as AutomationDraft;
-        automation = {
-          name: run.automationName,
-          outline: outline(live, brand),
-          runStatus: run.status,
-        };
-      }
-    }
-
-    const asker = comments.find(
-      (comment) => comment.authorId === answer.agent?.askedBy && comment.parentId === rootId,
-    );
-    const question: ReviewQuestion = {
-      review: { title: review.title, status: review.status },
-      clip: {
-        title: clip.title,
-        version: root?.version ?? answer.version,
-        versions: clip.versions.length,
-        url: version.url,
-        isVideo,
-      },
-      moment: isVideo
-        ? { seconds: root?.time ?? answer.time, label: formatMoment(root?.time ?? answer.time) }
-        : null,
-      thread,
-      otherNotes,
-      automation,
-      askedBy: asker?.authorName ?? root?.authorName ?? "A teammate",
-    };
+    const question = questionOf({ review, clip, answer, comments, rootId: answer.parentId });
+    question.automation = await automationOf(ctx, review);
 
     const connection = await ctx.db
       .query("toolkitConnections")

@@ -40,7 +40,7 @@ export function applyAppearance(look: Appearance, root: HTMLElement = document.d
 }
 
 /** The page's background in each mode, for the phone's own bars (globals.css --background). */
-export const THEME_COLOR = { light: "#ffffff", dark: "#0a0a0a" } as const;
+const THEME_COLOR = { light: "#ffffff", dark: "#0a0a0a" } as const;
 
 /** Keeps a look in this browser for the next page load. The app's own look is forgotten. */
 export function rememberAppearance(look: Appearance) {

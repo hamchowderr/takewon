@@ -197,6 +197,70 @@ export const arrival = internalQuery({
   },
 });
 
+/** What the thread hears when a file could not be copied, with Slack's reason when known. */
+export function notSavedText(fileName: string, caught: unknown): string {
+  const why =
+    caught instanceof ConvexError && typeof caught.data?.message === "string"
+      ? ` ${caught.data.message}`
+      : "";
+  return `${fileName} could not be saved to the Library.${why} Ask me for an upload page to send it another way.`;
+}
+
+type CopyArgs = { organizationId: string; userId: string };
+
+async function uploadOf(ctx: ActionCtx, uploadId: Id<"uploads">): Promise<Doc<"uploads"> | null> {
+  return await ctx.runQuery(internal.slackFiles.uploadById, { uploadId });
+}
+
+/**
+ * Streams the file from Slack into a new upload as that person. The upload is started
+ * first so a failure part-way can be cancelled: `started` hears its id.
+ */
+async function copyFromSlack(
+  ctx: ActionCtx,
+  args: CopyArgs,
+  token: string,
+  file: SlackFile & { download: string },
+  started: (uploadId: Id<"uploads">) => void,
+): Promise<Id<"uploads">> {
+  const { uploadId } = await startUploadAs(ctx, {
+    organizationId: args.organizationId,
+    userId: args.userId,
+    fileName: file.name,
+    contentType: file.mimetype,
+    size: Math.max(file.size, 1),
+    source: "slack",
+    inParts: true,
+  });
+  started(uploadId);
+  const response = await fetch(file.download, {
+    headers: { authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(9 * 60_000),
+  });
+  if (!response.ok || !response.body) {
+    throw new ConvexError({
+      code: "slack_refused",
+      message: "Slack did not hand the file over. The app may need the files:read permission.",
+    });
+  }
+  const upload = await uploadOf(ctx, uploadId);
+  if (!upload) throw new ConvexError({ code: "not_found", message: "The upload went." });
+  await copyIntoUpload(ctx, upload, response.body);
+  return uploadId;
+}
+
+/** The thread's note that the file is in, with a link to it in the Library when known. */
+async function arrivalText(ctx: ActionCtx, uploadId: Id<"uploads">): Promise<string | null> {
+  const found = await ctx.runQuery(internal.slackFiles.arrival, { uploadId });
+  if (!found) return null;
+  const site = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
+  return arrivedText("slack", {
+    fileName: found.fileName,
+    shortId: found.shortId,
+    libraryUrl: found.libraryPath && site ? `${site}${found.libraryPath}` : null,
+  });
+}
+
 /** Copies one Slack file into the team's bucket, then says so in the thread. */
 export const copy = internalAction({
   args: {
@@ -221,64 +285,29 @@ export const copy = internalAction({
 
     let uploadId: Id<"uploads"> | null = null;
     try {
-      const started = await startUploadAs(ctx, {
-        organizationId: args.organizationId,
-        userId: args.userId,
-        fileName: file.name,
-        contentType: file.mimetype,
-        size: Math.max(file.size, 1),
-        source: "slack",
-        inParts: true,
-      });
-      uploadId = started.uploadId;
-      const response = await fetch(file.download, {
-        headers: { authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(9 * 60_000),
-      });
-      if (!response.ok || !response.body) {
-        throw new ConvexError({
-          code: "slack_refused",
-          message: "Slack did not hand the file over. The app may need the files:read permission.",
-        });
-      }
-      const upload: Doc<"uploads"> | null = await ctx.runQuery(internal.slackFiles.uploadById, {
-        uploadId,
-      });
-      if (!upload) throw new ConvexError({ code: "not_found", message: "The upload went." });
-      await copyIntoUpload(ctx, upload, response.body);
+      uploadId = await copyFromSlack(
+        ctx,
+        args,
+        token,
+        { ...file, download: file.download },
+        (id) => {
+          uploadId = id;
+        },
+      );
       await ctx.runMutation(internal.slackFiles.copied, {
         slackTeamId: connection.slackTeamId,
         fileId: file.id,
         uploadId,
       });
     } catch (caught) {
-      if (uploadId) {
-        const upload: Doc<"uploads"> | null = await ctx.runQuery(internal.slackFiles.uploadById, {
-          uploadId,
-        });
-        if (upload) await cancelUploadOf(ctx, upload).catch(() => null);
-      }
-      const why =
-        caught instanceof ConvexError && typeof caught.data?.message === "string"
-          ? ` ${caught.data.message}`
-          : "";
-      await say(
-        `${file.name} could not be saved to the Library.${why} Ask me for an upload page to send it another way.`,
-      );
+      const upload = uploadId ? await uploadOf(ctx, uploadId) : null;
+      if (upload) await cancelUploadOf(ctx, upload).catch(() => null);
+      await say(notSavedText(file.name, caught));
       return null;
     }
 
-    const found = await ctx.runQuery(internal.slackFiles.arrival, { uploadId });
-    const site = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
-    if (found) {
-      await say(
-        arrivedText("slack", {
-          fileName: found.fileName,
-          shortId: found.shortId,
-          libraryUrl: found.libraryPath && site ? `${site}${found.libraryPath}` : null,
-        }),
-      );
-    }
+    const text = await arrivalText(ctx, uploadId);
+    if (text) await say(text);
     return null;
   },
 });

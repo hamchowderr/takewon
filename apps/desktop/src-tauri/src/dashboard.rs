@@ -2,7 +2,8 @@
 //! show an alert as a system notification, keep the number of unseen alerts on the tray
 //! and the Dock or taskbar, save a run for a video editor, send files chosen in the app's
 //! file picker, and bring in files from a folder on this computer chosen in its folder
-//! picker or found where another app saves (sources.rs). Nothing else, and only for the dashboard that is open.
+//! picker or found where another app saves (sources.rs), and write its upload steps to the
+//! app's log file (logs.rs). Nothing else, and only for the dashboard that is open.
 
 use tauri::Url;
 
@@ -10,7 +11,7 @@ use crate::NAME;
 
 /// The commands the dashboard may call (see `capability_for`). Everything else the app
 /// does stays with its own pages.
-pub const COMMANDS: [&str; 20] = [
+pub const COMMANDS: [&str; 21] = [
     "allow-notify",
     "allow-set-unseen",
     "allow-save-export",
@@ -22,6 +23,7 @@ pub const COMMANDS: [&str; 20] = [
     "allow-send-part",
     "allow-stopped-uploads",
     "allow-forget-upload",
+    "allow-write-log",
     "allow-choose-folder",
     "allow-watch-folder",
     "allow-watched-folders",

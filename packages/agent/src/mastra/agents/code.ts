@@ -1,5 +1,5 @@
-import type { AgentControllerSubagent } from '@mastra/core/agent-controller';
-import { env } from '../../lib/env';
+import type { AgentControllerSubagent } from "@mastra/core/agent-controller";
+import { env } from "../../lib/env";
 
 /**
  * # Code Subagent (mastra-chat-kit)
@@ -22,10 +22,10 @@ import { env } from '../../lib/env';
  * needs the parent's conversation context.
  */
 export const codeSubagent: AgentControllerSubagent = {
-  id: 'code',
-  name: 'Code',
+  id: "code",
+  name: "Code",
   description:
-    'Coding subagent that builds and runs code inside the sandboxed workspace (files + shell). Delegate substantial multi-step build/run/fix tasks to it.',
+    "Coding subagent that builds and runs code inside the sandboxed workspace (files + shell). Delegate substantial multi-step build/run/fix tasks to it.",
   instructions: `You are a coding subagent working inside a sandboxed workspace with a real filesystem and shell.
 
 Workflow:

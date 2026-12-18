@@ -38,6 +38,9 @@ test("a Translate Subtitles step keeps the languages picked across a reload", as
   await page.keyboard.press("Escape");
   const picked = panel.getByRole("list", { name: "Languages picked" });
   await expect(picked.getByRole("listitem")).toHaveText(["Spanish (Latin America)", "Japanese"]);
+  // Each language picked shows its flag next to its name.
+  await expect(picked.locator("[data-flag]")).toHaveCount(2);
+  await expect(picked.getByRole("listitem").first().locator('[data-flag="mx"]')).toBeVisible();
   // The panel never runs sideways on a phone or a narrow window.
   const overflow = await panel.evaluate((element) => element.scrollWidth - element.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);

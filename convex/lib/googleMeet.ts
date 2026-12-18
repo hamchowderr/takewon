@@ -46,22 +46,16 @@ export function minutesOfFile(file: DriveFile): number | null {
 }
 
 /**
- * Reading calendar events, only to name recordings Meet saved under a meeting code: the
- * dashboard works without it, so someone can untick it.
- */
-export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events.owned.readonly";
-
-/**
  * The one the dashboard cannot work without: reading the recordings Meet saved to Drive,
  * and nothing else in Drive. Google lets people untick it.
  */
 export const NEEDED_SCOPES = ["https://www.googleapis.com/auth/drive.meet.readonly"];
 
 /**
- * What the dashboard asks Google for: who you are, the recordings Meet saved to Drive,
- * and the names of the meetings on your own calendar.
+ * What the dashboard asks Google for: who you are and the recordings Meet saved to Drive.
+ * Nothing on the person's calendar: recordings of meetings with no title keep Meet's code.
  */
-export const GOOGLE_MEET_SCOPES = ["openid", "email", "profile", ...NEEDED_SCOPES, CALENDAR_SCOPE];
+export const GOOGLE_MEET_SCOPES = ["openid", "email", "profile", ...NEEDED_SCOPES];
 
 function grantedSet(scope: string | undefined): Set<string> {
   return new Set((scope ?? "").split(/\s+/).filter(Boolean));
@@ -71,11 +65,6 @@ function grantedSet(scope: string | undefined): Set<string> {
 export function grantedAll(scope: string | undefined): boolean {
   const granted = grantedSet(scope);
   return NEEDED_SCOPES.every((one) => granted.has(one));
-}
-
-/** Whether Google let the dashboard read calendar events, by the scopes it reports. */
-export function grantedCalendar(scope: string | undefined): boolean {
-  return grantedSet(scope).has(CALENDAR_SCOPE);
 }
 
 /**
@@ -92,7 +81,6 @@ export function googleUrls() {
       userinfo: `${standIn}/v1/userinfo`,
       drive: `${standIn}/drive/v3`,
       driveUpload: `${standIn}/upload/drive/v3`,
-      calendar: `${standIn}/calendar/v3`,
     };
   }
   return {
@@ -102,7 +90,6 @@ export function googleUrls() {
     userinfo: "https://openidconnect.googleapis.com/v1/userinfo",
     drive: "https://www.googleapis.com/drive/v3",
     driveUpload: "https://www.googleapis.com/upload/drive/v3",
-    calendar: "https://www.googleapis.com/calendar/v3",
   };
 }
 
@@ -134,55 +121,4 @@ export function meetingTitle(driveName: string | undefined): string {
 export function timeOf(text: string | undefined, fallback: number): number {
   const at = Date.parse(text ?? "");
   return Number.isFinite(at) ? at : fallback;
-}
-
-/**
- * The meeting code Meet names a recording with when the meeting had no calendar invite
- * ("abc-defg-hij"), or null for a title someone gave.
- */
-export function meetCodeOf(title: string): string | null {
-  return /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(title) ? title : null;
-}
-
-/** One event on the person's calendar, as far as naming a recording goes. */
-export interface CalendarEvent {
-  summary?: string;
-  hangoutLink?: string;
-  conferenceData?: { conferenceId?: string };
-  attendees?: { displayName?: string; email?: string; self?: boolean; resource?: boolean }[];
-}
-
-/** The Calendar fields read about an event. */
-export const CALENDAR_EVENT_FIELDS =
-  "nextPageToken,items(summary,hangoutLink,conferenceData(conferenceId),attendees(displayName,email,self,resource))";
-
-/** The Meet code of the call an event links to, or null when it has none. */
-export function eventMeetCode(event: CalendarEvent): string | null {
-  const id = event.conferenceData?.conferenceId;
-  if (id && meetCodeOf(id)) return id;
-  const link = /meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})\b/.exec(event.hangoutLink ?? "");
-  return link ? link[1] : null;
-}
-
-/**
- * What to call a recording from its calendar event: the event's title, or else who was
- * invited besides the person ("Call with Andrew Fink and Pat Rivera"). Null when the event
- * says neither.
- */
-export function titleFromEvent(event: CalendarEvent): string | null {
-  const summary = event.summary?.trim();
-  if (summary) return summary;
-  const names = (event.attendees ?? [])
-    .filter((one) => !one.self && !one.resource)
-    .map((one) => one.displayName?.trim() || one.email?.split("@")[0] || "")
-    .filter(Boolean);
-  if (names.length === 0) return null;
-  if (names.length <= 2) return `Call with ${names.join(" and ")}`;
-  return `Call with ${names[0]}, ${names[1]} and ${names.length - 2} more`;
-}
-
-/** The months (as UTC "YYYY-MM") a set of times fall in, newest first. */
-export function monthsOf(times: number[]): string[] {
-  const months = new Set(times.map((at) => new Date(at).toISOString().slice(0, 7)));
-  return [...months].sort().reverse();
 }

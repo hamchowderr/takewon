@@ -45,7 +45,12 @@ describe("sharing Library files in a chat app", () => {
       shortIds: ["c99", "C404"],
     });
     expect(shared).toHaveLength(1);
-    expect(shared[0]).toMatchObject({ shortId: "C99", title: "Hook 1", kind: "video", size: 4_000_000 });
+    expect(shared[0]).toMatchObject({
+      shortId: "C99",
+      title: "Hook 1",
+      kind: "video",
+      size: 4_000_000,
+    });
     expect(shared[0]!.url).toContain("Clips/Hook 1.mp4");
     expect(shared[0]!.url).toContain(`expires=${7 * 24 * 60 * 60}`);
     expect(shared[0]!.expiresAt - Date.now()).toBeGreaterThan(6 * 24 * 60 * 60 * 1000);

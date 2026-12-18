@@ -15,7 +15,7 @@ import {
 
 describe("languages", () => {
   it("finds a language by its code, whatever its case", () => {
-    expect(languageOf("es")).toEqual({ code: "es", name: "Spanish" });
+    expect(languageOf("es")).toEqual({ code: "es", name: "Spanish", flag: "es" });
     expect(languageOf("PT-br")?.name).toBe("Portuguese (Brazil)");
     expect(languageOf("xx")).toBeNull();
     expect(languageName("ja")).toBe("Japanese");

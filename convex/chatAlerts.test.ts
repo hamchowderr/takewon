@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { type ChatAlert, type ChatSender, type ChatTarget, SENDERS } from "./lib/chatAlerts";
 import { wants } from "./lib/notifications";
-import { startRun } from "./lib/runner";
+
 import { addPerson, addTeam, backend } from "./test.setup";
+import { startRun } from "./lib/runStart";
 
 /**
  * A stand-in chat app: members in `linked` have linked it, and everything it is asked to

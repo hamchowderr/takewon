@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import type { AutomationNode } from "@takewon/automation-core";
 import { api } from "../_generated/api";
-import { automationProblem } from "../automations";
+import { automationProblem } from "../lib/automationRules";
 import { EDITION_FEATURES, type Feature } from "@takewon/license";
 import { hasFeature, planFor, requireFeature } from "../lib/plan";
 import { addPerson, addTeam, backend } from "../test.setup";

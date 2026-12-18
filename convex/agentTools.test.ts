@@ -27,7 +27,7 @@ describe("agent tool settings", () => {
     const { team, owner, member } = await setUp();
     await owner.as.mutation(api.agentTools.set, {
       organizationId: team,
-      tool: "pictures",
+      tool: "browser",
       setting: "off",
     });
     await owner.as.mutation(api.agentTools.set, {
@@ -36,12 +36,12 @@ describe("agent tool settings", () => {
       setting: "allow",
     });
     const brief = await member.as.query(api.teamSettings.agentBrief, { organizationId: team });
-    expect(brief.tools).toMatchObject({ pictures: "off", build: "allow" });
+    expect(brief.tools).toMatchObject({ browser: "off", build: "allow" });
     const tried = await member.as.query(api.teamAgent.tryBrief, {
       organizationId: team,
       version: "draft",
     });
-    expect(tried.tools).toMatchObject({ pictures: "off", build: "allow" });
+    expect(tried.tools).toMatchObject({ browser: "off", build: "allow" });
     // The instructions and skills are untouched: nothing became a draft.
     const agent = await owner.as.query(api.teamAgent.get, { organizationId: team });
     expect(agent.hasDraft).toBe(false);

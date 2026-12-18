@@ -12,7 +12,7 @@ const SHOWN = 4;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const hourLabel = new Intl.DateTimeFormat(undefined, { hour: "numeric" });
 
-type Shared = {
+export type GridShared = {
   byDay: Map<string, Entry[]>;
   selectedKey: string | null;
   today: string;
@@ -44,7 +44,7 @@ function useDropTarget(onDrop: () => void) {
   };
 }
 
-function Chips({ entries, shared }: { entries: Entry[]; shared: Shared }) {
+function Chips({ entries, shared }: { entries: Entry[]; shared: GridShared }) {
   return entries.map((entry) => (
     <li key={entry.key}>
       <EntryChip
@@ -66,7 +66,7 @@ function MonthCell({
 }: {
   day: Date;
   inMonth: boolean;
-  shared: Shared;
+  shared: GridShared;
   onMore: (day: Date) => void;
 }) {
   const key = dayKey(day);
@@ -115,7 +115,7 @@ export function MonthGrid({
   month,
   onMore,
   ...shared
-}: Shared & { days: Date[]; month: number; onMore: (day: Date) => void }) {
+}: GridShared & { days: Date[]; month: number; onMore: (day: Date) => void }) {
   return (
     <div className="flex min-w-[36rem] flex-col gap-1">
       <div className="grid grid-cols-7 gap-1" aria-hidden="true">
@@ -149,7 +149,7 @@ function HourCell({
   day: Date;
   hour: number;
   entries: Entry[];
-  shared: Shared;
+  shared: GridShared;
 }) {
   const { over, handlers } = useDropTarget(() => shared.onDrop(day, hour));
   return (
@@ -170,7 +170,7 @@ function HourCell({
   );
 }
 
-function AllDayCell({ day, entries, shared }: { day: Date; entries: Entry[]; shared: Shared }) {
+function AllDayCell({ day, entries, shared }: { day: Date; entries: Entry[]; shared: GridShared }) {
   const { over, handlers } = useDropTarget(() => shared.onDrop(day, null));
   return (
     <div
@@ -192,7 +192,7 @@ function AllDayCell({ day, entries, shared }: { day: Date; entries: Entry[]; sha
  * A week as hours down and days across. Due slots and all-day runs sit in a row above the
  * hours; dropping on an hour sets that hour. Opens scrolled to the working morning.
  */
-export function WeekGrid({ days, ...shared }: Shared & { days: Date[] }) {
+export function WeekGrid({ days, ...shared }: GridShared & { days: Date[] }) {
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const morning = scroller.current?.querySelector<HTMLElement>('[data-row="7"]');
@@ -264,7 +264,7 @@ export function WeekGrid({ days, ...shared }: Shared & { days: Date[] }) {
 const FULL_DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "full" });
 
 /** One day's entries as spaced rows, or a quiet line when the day is empty. */
-function DayList({ day, shared }: { day: Date; shared: Shared }) {
+function DayList({ day, shared }: { day: Date; shared: GridShared }) {
   const entries = shared.byDay.get(dayKey(day)) ?? [];
   const { over, handlers } = useDropTarget(() => shared.onDrop(day, null));
   return (
@@ -293,7 +293,7 @@ export function PhoneMonthGrid({
   days,
   month,
   ...shared
-}: Shared & { days: Date[]; month: number }) {
+}: GridShared & { days: Date[]; month: number }) {
   const first = days.find((day) => day.getMonth() === month) ?? days[0];
   const inView = (key: string) =>
     days.some((day) => dayKey(day) === key && day.getMonth() === month);
@@ -353,7 +353,7 @@ export function PhoneMonthGrid({
 }
 
 /** A week on a phone: the seven days one under another, each with its things listed. */
-export function PhoneWeekList({ days, ...shared }: Shared & { days: Date[] }) {
+export function PhoneWeekList({ days, ...shared }: GridShared & { days: Date[] }) {
   return (
     <div data-phone-week className="flex flex-col gap-5">
       {days.map((day) => (

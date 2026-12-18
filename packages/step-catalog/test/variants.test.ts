@@ -503,6 +503,36 @@ describe("reading pauses", () => {
     );
     expect(asked).toEqual(["/v1/media/metadata"]);
   });
+
+  it("leaves pauses out when the toolkit cannot find them, and skips long or silent files", async () => {
+    const asked: string[] = [];
+    let length = 12;
+    let sound = true;
+    const fetch = (async (address: string) => {
+      const route = new URL(address).pathname;
+      asked.push(route);
+      if (route === "/v1/media/silence") return new Response("busy", { status: 503 });
+      const response = { duration: length, width: 1080, height: 1920, has_audio: sound };
+      return new Response(JSON.stringify({ code: 200, response }));
+    }) as typeof globalThis.fetch;
+    const connection = { baseUrl: "https://toolkit.example.com", apiKey: "k" };
+    const step = getStep("recipe-length-cuts")!;
+    const input = { video_url: at("base.mp4") };
+
+    const facts = await readFacts(connection, step, input, { fetch });
+    expect(facts.video_url).toMatchObject({ duration: 12 });
+    expect(facts.video_url).not.toHaveProperty("pauses");
+
+    // Too long to read pauses in, or no sound: the length is all that is asked.
+    for ([length, sound] of [
+      [60 * 60 * 3, true],
+      [12, false],
+    ] as const) {
+      asked.length = 0;
+      await readFacts(connection, step, input, { fetch });
+      expect(asked).toEqual(["/v1/media/metadata"]);
+    }
+  });
 });
 
 describe("music under each variant", () => {

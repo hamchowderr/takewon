@@ -6,6 +6,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { brandOfKit, resolveBrandKit } from "./brandKits";
 import { onOperatorToolkit } from "./edition";
 import { lookSettingFor, teamLooksOf } from "./looks";
+import { finishFromEarlier, reuseFor } from "./knownResults";
 import { withKeptMask } from "./masks";
 import { toolkitPool } from "./pools";
 import { ownToolkitJobs, sharedToolkitJobs } from "./queues";
@@ -144,6 +145,9 @@ export async function enqueueJob(
     step.id,
     parsed.data as Record<string, unknown>,
   );
+  // A file transcribed before with the same settings takes that result, not the toolkit's
+  // time: the job starts as sent and its result is recorded at once (lib/knownResults.ts).
+  const reuse = await reuseFor(ctx, args.organizationId, step.id, input);
   const jobId = await ctx.db.insert("jobs", {
     organizationId: args.organizationId,
     connectionId: connection._id,
@@ -158,7 +162,9 @@ export async function enqueueJob(
     startedAt: null,
     finishedAt: null,
     runStepId: args.runStepId,
+    ...reuse.fields,
   });
+  await finishFromEarlier(ctx, jobId, reuse.earlier);
   return { ok: true, jobId };
 }
 

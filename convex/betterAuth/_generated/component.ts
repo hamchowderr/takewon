@@ -4312,7 +4312,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "query",
         "internal",
         { clientId: string; organizationId: string; userId: string },
-        null | { clientName: string; consentId: string },
+        null | {
+          clientName: string;
+          consentId: string;
+          redirectUris: Array<string>;
+        },
         Name
       >;
       countForTeam: FunctionReference<

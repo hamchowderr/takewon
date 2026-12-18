@@ -3,7 +3,7 @@ import type { Infer } from "convex/values";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import type { brandKitValidator } from "../schema";
+import type { brandKitValidator } from "../tables/validators";
 import { checkedMusic, checkFile, goneMessage } from "./brand";
 import { membersOf } from "./members";
 

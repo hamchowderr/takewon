@@ -53,7 +53,10 @@ test("a video is translated once, keeps its times, and a line can be corrected",
   // Translated once, into a language picked from the list.
   await page.getByRole("button", { name: "Translate", exact: true }).click();
   await page.getByRole("combobox", { name: "Find a language" }).fill("Spanish");
-  await page.getByRole("option", { name: "Spanish", exact: true }).click();
+  const spanishOption = page.getByRole("option", { name: "Spanish", exact: true });
+  // Each language in the list has its flag next to its name.
+  await expect(spanishOption.locator('[data-flag="es"]')).toBeVisible();
+  await spanishOption.click();
   const lines = page.getByTestId("translation");
   await expect(lines).toBeVisible({ timeout: 60_000 });
   await expect(lines.getByRole("listitem")).toHaveCount(originalTimes.length);

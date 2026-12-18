@@ -1,4 +1,4 @@
-import { cleanDrawing, COMMENT_LIMIT } from "@takewon/review-core";
+import { cleanDrawing } from "@takewon/review-core";
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -13,7 +13,13 @@ import {
 import { notify } from "../lib/alerts";
 import { clientBrand, signLogo, teamLogoFile } from "../lib/clientLinks.paid";
 import { drawingValidator } from "../lib/drawing";
-import { CLIP_LIMIT, shareEnded } from "../lib/reviews";
+import {
+  CLIP_LIMIT,
+  checkNewComment,
+  COMMENTS_SHOWN,
+  deleteComment,
+  shareEnded,
+} from "../lib/reviews";
 import { toReviewChannels } from "../lib/reviewChannels";
 
 // The client's side of a review's share link (/share/<token>). Nobody here is signed in:
@@ -22,7 +28,6 @@ import { toReviewChannels } from "../lib/reviewChannels";
 // it, say whether they approve. They cannot resolve threads, tag anyone or ask the agent,
 // and their verdict tells the team rather than deciding the review.
 
-const COMMENTS_SHOWN = 500;
 export const GUEST_NAME_LIMIT = 60;
 
 const closed = () =>
@@ -221,21 +226,9 @@ export const comment = mutation({
     if (!clip || clip.reviewId !== review._id) {
       throw new ConvexError({ code: "not_found", message: "That clip is gone." });
     }
-    const body = args.body.trim();
-    if (body === "") throw new ConvexError({ code: "invalid", message: "Write something first." });
-    if (body.length > COMMENT_LIMIT) {
-      throw new ConvexError({ code: "invalid", message: "That comment is too long." });
-    }
-    const existing = await ctx.db
-      .query("reviewComments")
-      .withIndex("by_review", (q) => q.eq("reviewId", review._id))
-      .take(COMMENTS_SHOWN);
-    if (existing.length >= COMMENTS_SHOWN) {
-      throw new ConvexError({ code: "limit", message: "This review has too many comments." });
-    }
-
-    let time = Math.max(0, Number.isFinite(args.time) ? args.time : 0);
-    let version = Math.min(clip.versions.length, Math.max(1, Math.round(args.version)));
+    const checked = await checkNewComment(ctx, clip, args);
+    const body = checked.body;
+    let { time, version } = checked;
     let parentId: Id<"reviewComments"> | undefined;
     if (args.parentId) {
       const parent = await ctx.db.get(args.parentId);
@@ -278,16 +271,7 @@ export const removeComment = mutation({
     if (found.authorId !== guestAuthor(args.guestId)) {
       throw new ConvexError({ code: "forbidden", message: "You can only delete your own." });
     }
-    if (!found.parentId) {
-      const all = await ctx.db
-        .query("reviewComments")
-        .withIndex("by_clip", (q) => q.eq("clipId", found.clipId))
-        .take(COMMENTS_SHOWN);
-      for (const reply of all) {
-        if (reply.parentId === found._id) await ctx.db.delete(reply._id);
-      }
-    }
-    await ctx.db.delete(found._id);
+    await deleteComment(ctx, found);
   },
 });
 
