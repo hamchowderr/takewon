@@ -16,7 +16,7 @@ beforeEach(setUpLibrary);
 describe("a library file", () => {
   beforeEach(() => {
     answerQuery(api.library.get, DETAIL);
-    answerQuery(api.automations.list, [{ _id: "a1", name: "Podcast clips" }]);
+    answerQuery(api.automations.automations.list, [{ _id: "a1", name: "Podcast clips" }]);
   });
 
   test("Delete asks first, then deletes the file from storage", async () => {

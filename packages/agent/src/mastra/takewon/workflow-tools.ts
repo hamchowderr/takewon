@@ -22,7 +22,7 @@ export const setUpFollowOn = createTool({
     const { client, session } = dashFor(userOf(ctx));
     const id = need(input.automationId, workingAutomationOf(session));
     try {
-      const made = (await client.mutation(dash.automations.setUpFollowOn, {
+      const made = (await client.mutation(dash.automations.automations.setUpFollowOn, {
         automationId: id,
         starterId: input.followOn,
       })) as { automationId: string; on: boolean; problem: string | null };
@@ -62,7 +62,7 @@ export const describeWorkflow = createTool({
     const { client, session } = dashFor(userOf(ctx));
     const id = need(input.automationId, workingAutomationOf(session));
     try {
-      return await client.query(dash.workflows.describeFor, { automationId: id });
+      return await client.query(dash.automations.workflows.describeFor, { automationId: id });
     } catch (caught) {
       throw new Error(plainError(caught));
     }
@@ -93,7 +93,7 @@ export const setUpWorkflow = createTool({
     const { client, session } = dashFor(userOf(ctx));
     const id = need(input.automationId, workingAutomationOf(session));
     try {
-      return await client.mutation(dash.workflows.setUp, {
+      return await client.mutation(dash.automations.workflows.setUp, {
         automationId: id,
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.kind !== undefined ? { kind: input.kind } : {}),
@@ -118,7 +118,10 @@ export const switchWorkflow = createTool({
   execute: async (input, ctx) => {
     const { client } = dashFor(userOf(ctx));
     try {
-      await client.mutation(dash.workflows.setOn, { workflowId: input.workflowId, on: input.on });
+      await client.mutation(dash.automations.workflows.setOn, {
+        workflowId: input.workflowId,
+        on: input.on,
+      });
       return { workflowId: input.workflowId, on: input.on };
     } catch (caught) {
       throw new Error(plainError(caught));

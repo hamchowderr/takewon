@@ -36,11 +36,11 @@ export function useEditorActions({
   triggers: TriggerSet;
 }) {
   const router = useRouter();
-  const save = useMutation(api.automations.save);
-  const setEnabled = useMutation(api.automations.setEnabled);
-  const runNow = useMutation(api.automations.runNow);
-  const publish = useMutation(api.automations.publish);
-  const discardDraft = useMutation(api.automations.discardDraft);
+  const save = useMutation(api.automations.automations.save);
+  const setEnabled = useMutation(api.automations.automations.setEnabled);
+  const runNow = useMutation(api.automations.automations.runNow);
+  const publish = useMutation(api.automations.automations.publish);
+  const discardDraft = useMutation(api.automations.automations.discardDraft);
   const [busy, setBusy] = useState(false);
 
   async function persist(quiet = false): Promise<boolean> {

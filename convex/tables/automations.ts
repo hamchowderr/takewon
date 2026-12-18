@@ -228,7 +228,7 @@ export const automationsTables = {
     keptLinks: v.optional(v.array(v.string())),
     // Set while its finished files are being copied into the team's folder: when the
     // copy last started, and how many times it was started again because the backend
-    // restarted in the middle of it (convex/keepAgain.ts).
+    // restarted in the middle of it (convex/automations/keepAgain.ts).
     keepPending: v.optional(v.boolean()),
     keepTriedAt: v.optional(v.number()),
     keepTries: v.optional(v.number()),
@@ -277,7 +277,7 @@ export const automationsTables = {
     .index("by_organization_and_status", ["organizationId", "status"])
     // Runs as they end, for the MCP server's run.finished events.
     .index("by_organization_and_finishedAt", ["organizationId", "finishedAt"])
-    // Runs whose files are still being kept, oldest attempt first (convex/keepAgain.ts).
+    // Runs whose files are still being kept, oldest attempt first (convex/automations/keepAgain.ts).
     .index("by_keepPending_and_keepTriedAt", ["keepPending", "keepTriedAt"]),
 
   // Webhook calls that sent an Idempotency-Key, so the same call sent again within a day

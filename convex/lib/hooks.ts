@@ -5,7 +5,7 @@ import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 
 // The Webhook trigger's address: reading what a call sends, and the rules for answering
-// it. The routes are in convex/http.ts, the work in convex/hooks.ts.
+// it. The routes are in convex/http.ts, the work in convex/automations/hooks.ts.
 
 /** How long a call's Idempotency-Key is remembered. */
 export const HOOK_KEY_MS = 24 * 60 * 60 * 1000;
@@ -90,5 +90,7 @@ export async function signCallback(body: string, token: string): Promise<string>
 /** When a run ends: books the report to its callback address, if its webhook gave one. */
 export async function reportRunEnd(ctx: MutationCtx, run: Doc<"runs">): Promise<void> {
   if (!run.callbackUrl || run.test) return;
-  await outboundPool.enqueueAction(ctx, internal.hooks.sendCallback, { runId: run._id });
+  await outboundPool.enqueueAction(ctx, internal.automations.hooks.sendCallback, {
+    runId: run._id,
+  });
 }

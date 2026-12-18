@@ -26,7 +26,7 @@ function done(outputs: string[]) {
 
 describe("a finished job's returned data", () => {
   test("shows open when the job made no files", () => {
-    answerQuery(api.jobs.get, done([]));
+    answerQuery(api.automations.jobs.get, done([]));
     renderInApp(<JobResult jobId={"j1" as Id<"jobs">} />);
     expect(screen.getByRole("button", { name: "Returned Data" })).toHaveAttribute(
       "aria-expanded",
@@ -36,7 +36,7 @@ describe("a finished job's returned data", () => {
   });
 
   test("stays closed beside the files until asked for, and closes again", async () => {
-    answerQuery(api.jobs.get, done(["https://example.test/a.jpg"]));
+    answerQuery(api.automations.jobs.get, done(["https://example.test/a.jpg"]));
     renderInApp(<JobResult jobId={"j1" as Id<"jobs">} />);
     const toggle = screen.getByRole("button", { name: "Returned Data" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");

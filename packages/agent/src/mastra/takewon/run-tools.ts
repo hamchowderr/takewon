@@ -64,7 +64,7 @@ export const tryAutomation = createTool({
     const { client, session } = dashFor(userOf(ctx));
     const id = need(input.automationId, workingAutomationOf(session));
     try {
-      const { runId, fileName } = (await client.action(dash.automations.tryOnUpload, {
+      const { runId, fileName } = (await client.action(dash.automations.automations.tryOnUpload, {
         automationId: id,
         ...(input.uploadId ? { uploadId: input.uploadId } : {}),
       })) as { runId: string; fileName: string };
@@ -197,7 +197,7 @@ export const checkRun = createTool({
     const until = Date.now() + (waitSeconds ?? 60) * 1000;
     try {
       for (;;) {
-        const run = (await client.query(dash.runs.get, { runId })) as RunView | null;
+        const run = (await client.query(dash.automations.runs.get, { runId })) as RunView | null;
         if (!run) throw new Error("There is no such run for this team.");
         // "waiting" means a person or a timer has to act, so there is no point waiting.
         if (run.status !== "running" || Date.now() >= until) return runReport(run);
@@ -248,7 +248,7 @@ export const listRuns = createTool({
     const { client, session } = dashFor(userOf(ctx));
     if (!session.organizationId) return { runs: [] };
     try {
-      const listed = (await client.query(dash.runs.listForTeam, {
+      const listed = (await client.query(dash.automations.runs.listForTeam, {
         organizationId: session.organizationId,
         status: status ?? "all",
       })) as { runs: TeamRunRow[] };

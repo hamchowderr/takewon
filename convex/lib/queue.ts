@@ -274,11 +274,13 @@ async function send(ctx: MutationCtx, job: Doc<"jobs">): Promise<void> {
   // The toolkit pool calls jobs.sent when sending ends, even if the send crashed.
   await toolkitPool.enqueueAction(
     ctx,
-    internal.jobs.dispatch,
+    internal.automations.jobs.dispatch,
     { jobId: job._id },
-    { onComplete: internal.jobs.sent, context: { jobId: job._id } },
+    { onComplete: internal.automations.jobs.sent, context: { jobId: job._id } },
   );
-  await ctx.scheduler.runAfter(GIVE_UP_AFTER_MS, internal.jobs.giveUp, { jobId: job._id });
+  await ctx.scheduler.runAfter(GIVE_UP_AFTER_MS, internal.automations.jobs.giveUp, {
+    jobId: job._id,
+  });
 }
 
 /**
@@ -347,7 +349,7 @@ export async function pump(ctx: MutationCtx, organizationId: string): Promise<vo
       if (shared) await ctx.db.patch(job._id, { sharedToolkit: true });
       const itemId = await queueOf(shared).enqueue(
         ctx,
-        internal.jobs.start,
+        internal.automations.jobs.start,
         { jobId: job._id, shared },
         { key: organizationId, limit, running },
       );

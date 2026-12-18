@@ -50,7 +50,7 @@ const team = [
 ];
 
 function show(seen: unknown, clients: unknown[] = []) {
-  answerQuery(api.workflows.forAutomation, seen);
+  answerQuery(api.automations.workflows.forAutomation, seen);
   answerQuery(api.teams.members, team);
   answerQuery(api.clients.list, clients);
   renderInApp(<WorkflowBar automationId={CAPTIONS} />);
@@ -81,7 +81,7 @@ describe("the workflow bar on the Chain tab", () => {
     await userEvent.type(within(dialog).getByLabelText("Name"), "Weekly UGC");
     await userEvent.click(within(dialog).getByLabelText("Jon Bell"));
     await userEvent.click(within(dialog).getByRole("button", { name: "Make workflow" }));
-    expect(mutationOf(api.workflows.create)).toHaveBeenCalledWith({
+    expect(mutationOf(api.automations.workflows.create)).toHaveBeenCalledWith({
       automationId: CAPTIONS,
       name: "Weekly UGC",
       kind: "ugc",
@@ -116,14 +116,14 @@ describe("the workflow bar on the Chain tab", () => {
     ).toBeInTheDocument();
     expect(within(bar).getByText("Partly on")).toBeInTheDocument();
     await userEvent.click(within(bar).getByRole("switch", { name: "Weekly UGC is partly on" }));
-    expect(mutationOf(api.workflows.setOn)).toHaveBeenCalledWith({
+    expect(mutationOf(api.automations.workflows.setOn)).toHaveBeenCalledWith({
       workflowId: WORKFLOW,
       on: true,
     });
   });
 
   test("says which automation stops it switching on", async () => {
-    mutationOf(api.workflows.setOn).mockRejectedValue({
+    mutationOf(api.automations.workflows.setOn).mockRejectedValue({
       data: { message: "Captions: Connect a toolkit in Settings, under Toolkit, first." },
     });
     show({ workflow, proposal });
@@ -142,7 +142,7 @@ describe("the workflow bar on the Chain tab", () => {
     );
     await userEvent.click(within(dialog).getByRole("radio", { name: /Client work/ }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(mutationOf(api.workflows.update)).toHaveBeenCalledWith({
+    expect(mutationOf(api.automations.workflows.update)).toHaveBeenCalledWith({
       workflowId: WORKFLOW,
       name: "Weekly UGC",
       kind: "client",
@@ -160,7 +160,9 @@ describe("the workflow bar on the Chain tab", () => {
     dialog = screen.getByRole("dialog", { name: "Workflow settings" });
     expect(within(dialog).getByRole("combobox", { name: "Client" })).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Take the workflow away" }));
-    expect(mutationOf(api.workflows.remove)).toHaveBeenCalledWith({ workflowId: WORKFLOW });
+    expect(mutationOf(api.automations.workflows.remove)).toHaveBeenCalledWith({
+      workflowId: WORKFLOW,
+    });
   });
 
   test("a review off reads plainly", () => {

@@ -25,7 +25,7 @@ beforeEach(() => {
     files: [],
     next: null,
   });
-  answerQuery(api.automations.list, [{ _id: "auto_1", name: "Shorts" }]);
+  answerQuery(api.automations.automations.list, [{ _id: "auto_1", name: "Shorts" }]);
   answerQuery(api.outputs.byRun, []);
   answerQuery(api.outputs.byHand, []);
 });

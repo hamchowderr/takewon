@@ -65,7 +65,9 @@ const EMPTY_BRAND: Brand = {};
 const EMPTY_MUSIC: { name: string; file: string }[] = [];
 export const FIT = { ...FIT_VIEW, duration: 200 };
 
-export type Loaded = NonNullable<ReturnType<typeof useQuery<typeof api.automations.get>>>;
+export type Loaded = NonNullable<
+  ReturnType<typeof useQuery<typeof api.automations.automations.get>>
+>;
 
 /**
  * Everything the automation editor keeps and does: the canvas, undo, saving, the step list

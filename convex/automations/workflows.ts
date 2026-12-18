@@ -13,7 +13,7 @@ import {
   getNodeType,
 } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import {
   internalMutation,
   internalQuery,
@@ -21,12 +21,12 @@ import {
   type MutationCtx,
   query,
   type QueryCtx,
-} from "./_generated/server";
+} from "../_generated/server";
 
-import { NOT_IN_CHATGPT, stepsNotForChatgpt } from "./lib/mcpChatgpt";
-import { requireMember } from "./lib/teamAuthz";
-import { chainMembersOf, MAX_WORKFLOWS, placedWorkflows, teamAutomations } from "./lib/workflows";
-import { switchAutomation } from "./lib/automationEdits";
+import { NOT_IN_CHATGPT, stepsNotForChatgpt } from "../lib/mcpChatgpt";
+import { requireMember } from "../lib/teamAuthz";
+import { chainMembersOf, MAX_WORKFLOWS, placedWorkflows, teamAutomations } from "../lib/workflows";
+import { switchAutomation } from "../lib/automationEdits";
 import {
   fail,
   memberValidator,
@@ -42,7 +42,7 @@ import {
   applyClient,
   kindValidator,
   reviewValidator,
-} from "./lib/workflows/view";
+} from "../lib/workflows/view";
 
 /**
  * Workflows: a chain of linked automations with a name, a kind of work, a client, and one

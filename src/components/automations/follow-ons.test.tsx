@@ -14,18 +14,18 @@ const CLIPS = "auto_clips" as Id<"automations">;
 
 describe("what runs after an automation", () => {
   test("builds one in one click, wired after this automation, and opens it", async () => {
-    mutationOf(api.automations.setUpFollowOn).mockResolvedValue({
+    mutationOf(api.automations.automations.setUpFollowOn).mockResolvedValue({
       automationId: "auto_brand",
       on: true,
       problem: null,
     });
-    answerQuery(api.automationFollowOns.followOns, {
+    answerQuery(api.automations.automationFollowOns.followOns, {
       following: [],
       suggestions: ["brand-every-clip"],
     });
     renderInApp(<FollowOnsAfterRun automationId={CLIPS} automationName="Clips For Social" />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Build Brand Every Clip" }));
-    expect(mutationOf(api.automations.setUpFollowOn)).toHaveBeenCalledWith({
+    expect(mutationOf(api.automations.automations.setUpFollowOn)).toHaveBeenCalledWith({
       automationId: CLIPS,
       starterId: "brand-every-clip",
     });
@@ -36,12 +36,12 @@ describe("what runs after an automation", () => {
   });
 
   test("says what is missing when the one built has to stay off", async () => {
-    mutationOf(api.automations.setUpFollowOn).mockResolvedValue({
+    mutationOf(api.automations.automations.setUpFollowOn).mockResolvedValue({
       automationId: "auto_brand",
       on: false,
       problem: "Add a logo needs your team's logo. Add it on the Brand page.",
     });
-    answerQuery(api.automationFollowOns.followOns, {
+    answerQuery(api.automations.automationFollowOns.followOns, {
       following: [],
       suggestions: ["brand-every-clip"],
     });
@@ -53,7 +53,7 @@ describe("what runs after an automation", () => {
   });
 
   test("under a finished run, shows suggestions, and nothing when there are none", () => {
-    answerQuery(api.automationFollowOns.followOns, {
+    answerQuery(api.automations.automationFollowOns.followOns, {
       following: [],
       suggestions: ["ready-to-post"],
     });
@@ -63,7 +63,7 @@ describe("what runs after an automation", () => {
     expect(screen.getByRole("region", { name: "Goes well after this" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Build Ready To Post" })).toBeInTheDocument();
     unmount();
-    answerQuery(api.automationFollowOns.followOns, { following: [], suggestions: [] });
+    answerQuery(api.automations.automationFollowOns.followOns, { following: [], suggestions: [] });
     renderInApp(<FollowOnsAfterRun automationId={CLIPS} automationName="Brand Every Clip" />);
     expect(screen.queryByRole("region", { name: "Goes well after this" })).toBeNull();
   });
@@ -85,10 +85,10 @@ describe("the ready-made list", () => {
 
 describe("on the Automations page", () => {
   test("suggests follow-ons for the team's automations, saying which each goes after", async () => {
-    answerQuery(api.automationFollowOns.teamFollowOns, [
+    answerQuery(api.automations.automationFollowOns.teamFollowOns, [
       { automationId: "auto_clips", automationName: "Shorts clips", starterId: "brand-every-clip" },
     ]);
-    mutationOf(api.automations.setUpFollowOn).mockResolvedValue({
+    mutationOf(api.automations.automations.setUpFollowOn).mockResolvedValue({
       automationId: "auto_brand",
       on: true,
       problem: null,
@@ -97,14 +97,14 @@ describe("on the Automations page", () => {
     const section = screen.getByRole("region", { name: "Goes well with what you have" });
     expect(within(section).getByText("After Shorts clips")).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Build Brand Every Clip" }));
-    expect(mutationOf(api.automations.setUpFollowOn)).toHaveBeenCalledWith({
+    expect(mutationOf(api.automations.automations.setUpFollowOn)).toHaveBeenCalledWith({
       automationId: "auto_clips",
       starterId: "brand-every-clip",
     });
   });
 
   test("shows nothing when there is nothing to suggest", () => {
-    answerQuery(api.automationFollowOns.teamFollowOns, []);
+    answerQuery(api.automations.automationFollowOns.teamFollowOns, []);
     renderInApp(<TeamFollowOns organizationId="team_1" />);
     expect(screen.queryByRole("region", { name: "Goes well with what you have" })).toBeNull();
   });

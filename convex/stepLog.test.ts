@@ -82,11 +82,11 @@ describe("a step's log", () => {
       vi.advanceTimersByTime(1000);
       await t.finishInProgressScheduledFunctions();
     }
-    const run = (await maya.as.query(api.runs.get, { runId }))!;
+    const run = (await maya.as.query(api.automations.runs.get, { runId }))!;
     const step = run.steps.find((each) => each.nodeId === "trim")!;
     expect(step.status).toBe("done");
 
-    const log = (await maya.as.query(api.runs.stepLog, { runStepId: step._id }))!;
+    const log = (await maya.as.query(api.automations.runs.stepLog, { runStepId: step._id }))!;
     expect(log.tries).toHaveLength(1);
     expect(log.tries[0].error).toMatch(/503|busy/);
     expect(log.jobs.map((job) => job.status)).toEqual(["failed", "done"]);
@@ -107,7 +107,9 @@ describe("a step's log", () => {
       expect.objectContaining({ url: step.outputs[0], from: FILE, source: FILE, kind: "video" }),
     ]);
     // Nobody outside the team reads it.
-    expect(await stranger.as.query(api.runs.stepLog, { runStepId: step._id })).toBeNull();
+    expect(
+      await stranger.as.query(api.automations.runs.stepLog, { runStepId: step._id }),
+    ).toBeNull();
   });
 
   test("hides secrets and cuts long text", () => {

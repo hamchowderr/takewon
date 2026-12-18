@@ -1,18 +1,19 @@
+import type { WorkId } from "@convex-dev/workpool";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
-import { encryptSecret } from "./lib/crypto";
+import { internal } from "../_generated/api";
+import type { Doc } from "../_generated/dataModel";
+import { encryptSecret } from "../lib/crypto";
 
-import { STUCK_AFTER_MS, STUCK_ERROR } from "./stuck";
-import { addPerson, addTeam, backend } from "./test.setup";
-import { startRun } from "./lib/runStart";
+import { STAGE_ERROR } from "./stages";
+import { addPerson, addTeam, backend } from "../test.setup";
+import { startRun } from "../lib/runStart";
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
-// A webhook brings a video in and Best Moments works on it. Nothing is sent anywhere:
-// held clocks keep every booked call from running, so each test sets the step up by hand.
+// A webhook brings a video in and a step works on it. Nothing is sent anywhere: held
+// clocks keep every booked call from running, so each test sets the step up by hand.
 async function setUp() {
   vi.useFakeTimers({ toFake: ["setTimeout"] });
   process.env.CONNECTIONS_SECRET ??= "a-test-secret-that-is-long-enough-1234";
@@ -88,46 +89,62 @@ async function setUp() {
       });
     });
   };
-  const check = () => t.mutation(internal.stuck.endStuckSteps, {});
-  return { t, look, leave, check };
+  /** The pool says the step's background work is over, as it does after the last try. */
+  const ended = async (
+    result: { kind: "success"; returnValue: null } | { kind: "failed"; error: string },
+    context: { stage: string | null; retries: number },
+  ) => {
+    const { step } = await look();
+    await t.mutation(internal.automations.stages.ended, {
+      workId: "work" as WorkId,
+      context: { runStepId: step._id, ...context },
+      result,
+    });
+  };
+  return { t, look, leave, ended };
 }
 
-describe("a step that stopped moving", () => {
-  test("is ended as failed, and the run with it, once nothing has been heard for an hour", async () => {
-    const { look, leave, check } = await setUp();
-    // Its job finished long ago, but whatever was to move the step on never did.
-    await leave(STUCK_AFTER_MS + 60_000, "done", { stage: "listen" });
-    await check();
+const BROKE = {
+  kind: "failed" as const,
+  error: "Your request timed out performing too many system operations.",
+};
+
+describe("background work a step started", () => {
+  test("that broke ends its step at once, and the run with it", async () => {
+    const { look, leave, ended } = await setUp();
+    // The transcript was read, but saving it timed out, so nothing moved the step on.
+    await leave(60_000, "done", { stage: "place" });
+    await ended(BROKE, { stage: "place", retries: 0 });
     const { run, step } = await look();
-    expect(step).toMatchObject({ status: "failed", error: STUCK_ERROR });
+    expect(step).toMatchObject({ status: "failed", error: STAGE_ERROR });
     expect(run.status).toBe("failed");
   });
 
-  test("is left alone while one of its jobs is still going", async () => {
-    const { look, leave, check } = await setUp();
-    await leave(STUCK_AFTER_MS * 3, "running");
-    await check();
+  test("that reported back leaves its step alone", async () => {
+    const { look, leave, ended } = await setUp();
+    await leave(60_000, "done", { stage: "place" });
+    await ended({ kind: "success", returnValue: null }, { stage: "place", retries: 0 });
     expect((await look()).step.status).toBe("running");
   });
 
-  test("is left alone while it waits to try again", async () => {
-    const { look, leave, check } = await setUp();
-    await leave(STUCK_AFTER_MS * 3, "failed", { retryAt: Date.now() + 60_000, retries: 1 });
-    await check();
+  test("leaves a step alone that has moved to another stage since", async () => {
+    const { look, leave, ended } = await setUp();
+    await leave(60_000, "done", { stage: "render" });
+    await ended(BROKE, { stage: "place", retries: 0 });
     expect((await look()).step.status).toBe("running");
   });
 
-  test("is left alone when its last news is recent", async () => {
-    const { look, leave, check } = await setUp();
-    await leave(STUCK_AFTER_MS / 2, "done", { stage: "listen" });
-    await check();
+  test("leaves a step alone that booked a try of its own", async () => {
+    const { look, leave, ended } = await setUp();
+    await leave(60_000, "failed", { stage: "pick", retryAt: Date.now() + 60_000, retries: 1 });
+    await ended(BROKE, { stage: "pick", retries: 0 });
     expect((await look()).step.status).toBe("running");
   });
 
-  test("is left alone while it holds a Wait", async () => {
-    const { look, leave, check } = await setUp();
-    await leave(STUCK_AFTER_MS * 3, "done", { stage: "wait" });
-    await check();
+  test("leaves a step alone that was tried again since", async () => {
+    const { look, leave, ended } = await setUp();
+    await leave(60_000, "done", { stage: "pick", retries: 1 });
+    await ended(BROKE, { stage: "pick", retries: 0 });
     expect((await look()).step.status).toBe("running");
   });
 });

@@ -58,11 +58,15 @@ describe("a job's result", () => {
     try {
       const { t, running, waiting, dispatched } = await team();
       expect(
-        await t.mutation(internal.jobs.finish, { jobId: running, ok: true, result: "done" }),
+        await t.mutation(internal.automations.jobs.finish, {
+          jobId: running,
+          ok: true,
+          result: "done",
+        }),
       ).toBe("recorded");
       expect(await dispatched(waiting)).not.toBeTypeOf("number");
       const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
-      expect(scheduled.map((one) => one.name)).toContain("jobs:pumpTeam");
+      expect(scheduled.map((one) => one.name)).toContain("automations/jobs:pumpTeam");
     } finally {
       vi.useRealTimers();
     }
@@ -72,17 +76,21 @@ describe("a job's result", () => {
     vi.useFakeTimers();
     try {
       const { t, running, waiting, dispatched } = await team();
-      await t.mutation(internal.jobs.finish, { jobId: running, ok: true, result: "done" });
+      await t.mutation(internal.automations.jobs.finish, {
+        jobId: running,
+        ok: true,
+        result: "done",
+      });
       // Only the queue's own mutation; sending to the toolkit is left out of this test.
       // The pump finish scheduled, with the arguments it was given.
       const [next] = await t.run((ctx) =>
         ctx.db.system
           .query("_scheduled_functions")
-          .filter((q) => q.eq(q.field("name"), "jobs:pumpTeam"))
+          .filter((q) => q.eq(q.field("name"), "automations/jobs:pumpTeam"))
           .collect(),
       );
       expect(next.args[0]).toMatchObject({ endedJobId: running });
-      await t.mutation(internal.jobs.pumpTeam, next.args[0]);
+      await t.mutation(internal.automations.jobs.pumpTeam, next.args[0]);
       expect(await dispatched(waiting)).toBeTypeOf("number");
     } finally {
       vi.useRealTimers();

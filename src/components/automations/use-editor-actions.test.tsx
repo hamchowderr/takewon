@@ -41,10 +41,13 @@ afterEach(resetConvex);
 
 describe("the editor's actions", () => {
   test("Save keeps the canvas and says so", async () => {
-    mutationOf(api.automations.save).mockResolvedValue({ draft: false, enabled: false });
+    mutationOf(api.automations.automations.save).mockResolvedValue({
+      draft: false,
+      enabled: false,
+    });
     const { props, hook } = renderActions();
     await act(() => hook.result.current.onSave());
-    expect(mutationOf(api.automations.save)).toHaveBeenCalledWith(
+    expect(mutationOf(api.automations.automations.save)).toHaveBeenCalledWith(
       expect.objectContaining({ automationId, name: "Clips" }),
     );
     expect(props.setSavedJson).toHaveBeenCalled();
@@ -53,19 +56,22 @@ describe("the editor's actions", () => {
   });
 
   test("a failed save says why and does not run", async () => {
-    mutationOf(api.automations.save).mockRejectedValue(new Error("offline"));
+    mutationOf(api.automations.automations.save).mockRejectedValue(new Error("offline"));
     const { hook } = renderActions();
     await act(() => hook.result.current.onRun());
     expect(toastError).toHaveBeenCalled();
-    expect(mutationOf(api.automations.runNow)).not.toHaveBeenCalled();
+    expect(mutationOf(api.automations.automations.runNow)).not.toHaveBeenCalled();
   });
 
   test("Run now saves first, then opens the run", async () => {
-    mutationOf(api.automations.save).mockResolvedValue({ draft: false, enabled: false });
-    mutationOf(api.automations.runNow).mockResolvedValue("run_1");
+    mutationOf(api.automations.automations.save).mockResolvedValue({
+      draft: false,
+      enabled: false,
+    });
+    mutationOf(api.automations.automations.runNow).mockResolvedValue("run_1");
     const { hook } = renderActions();
     await act(() => hook.result.current.onRun("https://example.com/a.mp4"));
-    expect(mutationOf(api.automations.runNow)).toHaveBeenCalledWith({
+    expect(mutationOf(api.automations.automations.runNow)).toHaveBeenCalledWith({
       automationId,
       fileUrl: "https://example.com/a.mp4",
     });
@@ -79,7 +85,9 @@ describe("the editor's actions", () => {
     const { props, hook } = renderActions({ savedJson: JSON.stringify(saved) });
     await act(() => hook.result.current.onDiscard());
     expect(props.show).toHaveBeenCalledWith(saved);
-    expect(mutationOf(api.automations.discardDraft)).toHaveBeenCalledWith({ automationId });
+    expect(mutationOf(api.automations.automations.discardDraft)).toHaveBeenCalledWith({
+      automationId,
+    });
   });
 
   test("starts by itself on a dropped file only when on, saved and started by uploads", () => {

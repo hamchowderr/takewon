@@ -131,14 +131,14 @@ describe("a run page's steps", () => {
         file_name: "station_interview.mp4",
       },
     );
-    const run = await maya.as.query(api.runs.get, { runId });
+    const run = await maya.as.query(api.automations.runs.get, { runId });
     expect(run?.startedWith).toBe("station_interview.mp4");
     expect(run?.steps[0].facts).toEqual([{ label: "Duration", value: "12" }]);
   });
 
   test("a run with no starting file says so, and a file result gives no facts", async () => {
     const { maya, runId } = await runWithJob("https://files.example/out.mp4", {});
-    const run = await maya.as.query(api.runs.get, { runId });
+    const run = await maya.as.query(api.automations.runs.get, { runId });
     expect(run?.startedWith).toBeNull();
     expect(run?.steps[0].facts).toEqual([]);
   });
@@ -164,7 +164,9 @@ describe("the newest run, for the editor's canvas", () => {
         updatedAt: Date.now(),
       }),
     );
-    expect(await maya.as.query(api.runs.latestForAutomation, { automationId })).toBeNull();
+    expect(
+      await maya.as.query(api.automations.runs.latestForAutomation, { automationId }),
+    ).toBeNull();
 
     await t.run(async (ctx) => {
       const automation = (await ctx.db.get(automationId))!;
@@ -172,13 +174,15 @@ describe("the newest run, for the editor's canvas", () => {
       // A second run starts later; the canvas follows the newest.
       await startRun(ctx, automation, "webhook", { file_url: "https://files.example/b.mp4" }, null);
     });
-    const latest = await maya.as.query(api.runs.latestForAutomation, { automationId });
-    const runs = await maya.as.query(api.runs.listForAutomation, { automationId });
+    const latest = await maya.as.query(api.automations.runs.latestForAutomation, { automationId });
+    const runs = await maya.as.query(api.automations.runs.listForAutomation, { automationId });
     expect(latest?._id).toBe(runs[0]._id);
     expect(latest).toMatchObject({
       status: "waiting",
       steps: [{ nodeId: "approval", status: "waiting_approval", jobCount: 0, retryAt: null }],
     });
-    expect(await outsider.as.query(api.runs.latestForAutomation, { automationId })).toBeNull();
+    expect(
+      await outsider.as.query(api.automations.runs.latestForAutomation, { automationId }),
+    ).toBeNull();
   });
 });

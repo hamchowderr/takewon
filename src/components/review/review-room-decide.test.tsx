@@ -172,7 +172,7 @@ describe("who is here and new versions", () => {
   });
 
   test("New version offers each recent file once, without the ones already used", async () => {
-    answerQuery(api.jobs.outputs, [
+    answerQuery(api.automations.jobs.outputs, [
       {
         jobId: "j2",
         stepId: "video-trim",
@@ -201,7 +201,7 @@ describe("who is here and new versions", () => {
 
   test("New version lists files by their readable names", async () => {
     const made = "https://files.example/ca4934e3-5b1f-4c3e-9a77-0d2f1b6e8a10_output_0.mp4";
-    answerQuery(api.jobs.outputs, [
+    answerQuery(api.automations.jobs.outputs, [
       {
         jobId: "j3",
         stepId: "video-split",
@@ -220,7 +220,7 @@ describe("who is here and new versions", () => {
   test("New version names each file's step as the automation does, and offers only videos", async () => {
     const clip = "https://files.example/0b1c2d3e_output_0.mp4";
     const edit = "https://files.example/9f8e7d6c_output_0.mp4";
-    answerQuery(api.jobs.outputs, [
+    answerQuery(api.automations.jobs.outputs, [
       {
         jobId: "j5",
         stepId: "ffmpeg-compose",
@@ -266,7 +266,7 @@ describe("who is here and new versions", () => {
   });
 
   test("New version says so when there is nothing to pick", async () => {
-    answerQuery(api.jobs.outputs, []);
+    answerQuery(api.automations.jobs.outputs, []);
     const { user } = open();
     await user.click(screen.getByRole("button", { name: "New version" }));
     expect(await screen.findByText(/No other files yet/)).toBeInTheDocument();

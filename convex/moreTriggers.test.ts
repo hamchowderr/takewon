@@ -77,8 +77,11 @@ afterEach(() => {
 describe("an automation with more than one trigger", () => {
   test("Run now does only the chosen trigger's steps and says which trigger it was", async () => {
     const { maya, automationId, runsOf } = await setUp();
-    await maya.as.mutation(api.automations.runNow, { automationId, fileUrl: FILE });
-    await maya.as.mutation(api.automations.runNow, { automationId, triggerId: "__trigger_2" });
+    await maya.as.mutation(api.automations.automations.runNow, { automationId, fileUrl: FILE });
+    await maya.as.mutation(api.automations.automations.runNow, {
+      automationId,
+      triggerId: "__trigger_2",
+    });
     const [first, second] = await runsOf();
     expect(ids(first)).toEqual(["transcribe", "thumb"]);
     expect(first.triggerId).toBeUndefined();
@@ -86,20 +89,23 @@ describe("an automation with more than one trigger", () => {
     expect(second.edges).toEqual([]);
     expect(second.triggerId).toBe("__trigger_2");
     await expect(
-      maya.as.mutation(api.automations.runNow, { automationId, triggerId: "__trigger_7" }),
+      maya.as.mutation(api.automations.automations.runNow, {
+        automationId,
+        triggerId: "__trigger_7",
+      }),
     ).rejects.toThrow(/no longer on this automation/);
   });
 
   test("switching on schedules each schedule trigger, and the tick runs only its branch", async () => {
     vi.useFakeTimers();
     const { t, maya, automationId, runsOf } = await setUp();
-    await maya.as.mutation(api.automations.setEnabled, { automationId, enabled: true });
+    await maya.as.mutation(api.automations.automations.setEnabled, { automationId, enabled: true });
     const on = await t.run((ctx) => ctx.db.get(automationId));
     expect(on?.scheduleTimes).toEqual([{ triggerId: "__trigger_2", at: on!.nextRunAt }]);
     expect(on?.nextRunAt).toBeGreaterThan(Date.now());
 
     vi.setSystemTime(on!.nextRunAt! + 1000);
-    await t.mutation(internal.automations.tick, {});
+    await t.mutation(internal.automations.automations.tick, {});
     const [run] = await runsOf();
     expect(run.triggerKind).toBe("schedule");
     expect(run.triggerId).toBe("__trigger_2");
@@ -110,7 +116,7 @@ describe("an automation with more than one trigger", () => {
 
   test("an upload starts only the upload trigger's branch", async () => {
     const { t, team, maya, automationId, runsOf } = await setUp();
-    await maya.as.mutation(api.automations.setEnabled, { automationId, enabled: true });
+    await maya.as.mutation(api.automations.automations.setEnabled, { automationId, enabled: true });
     const uploadId = await t.run((ctx) =>
       ctx.db.insert("uploads", {
         organizationId: team,
@@ -122,9 +128,11 @@ describe("an automation with more than one trigger", () => {
         createdBy: maya.id,
       }),
     );
-    const found = await t.query(internal.automations.loadUploadForTrigger, { uploadId });
+    const found = await t.query(internal.automations.automations.loadUploadForTrigger, {
+      uploadId,
+    });
     expect(found?.starts).toEqual([{ automationId, triggerId: "__trigger" }]);
-    await t.mutation(internal.automations.startFromUpload, {
+    await t.mutation(internal.automations.automations.startFromUpload, {
       starts: found!.starts,
       trigger: { file_url: FILE },
     });
@@ -151,7 +159,7 @@ describe("an automation with more than one trigger", () => {
         return Response.json({ response: { url: `https://files.example/${key}?signed` } });
       }),
     );
-    await maya.as.mutation(api.automations.setEnabled, { automationId, enabled: true });
+    await maya.as.mutation(api.automations.automations.setEnabled, { automationId, enabled: true });
     const automation = (await t.run((ctx) => ctx.db.get(automationId)))!;
     const { _id, _creationTime, ...copy } = automation;
     const secondId = await t.run((ctx) =>
@@ -168,7 +176,7 @@ describe("an automation with more than one trigger", () => {
         createdBy: maya.id,
       }),
     );
-    await t.action(internal.automations.uploadFinished, { uploadId });
+    await t.action(internal.automations.automations.uploadFinished, { uploadId });
     // Nothing has started yet: one start is waiting for each automation.
     expect(await runsOf()).toHaveLength(0);
     const waiting = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
@@ -178,7 +186,7 @@ describe("an automation with more than one trigger", () => {
       [{ automationId: secondId, triggerId: "__trigger" }],
     ]);
     for (const each of starts) {
-      await t.mutation(internal.automations.startFromUpload, each.args[0] as never);
+      await t.mutation(internal.automations.automations.startFromUpload, each.args[0] as never);
     }
     const runs = await t.run((ctx) => ctx.db.query("runs").collect());
     expect(runs.map((run) => run.automationId).sort()).toEqual([automationId, secondId].sort());
@@ -190,7 +198,7 @@ describe("an automation with more than one trigger", () => {
   test("saving keeps every trigger and refuses one that starts nothing when switching on", async () => {
     const { t, maya, automationId } = await setUp();
     const automation = (await t.run((ctx) => ctx.db.get(automationId)))!;
-    const saved = await maya.as.mutation(api.automations.save, {
+    const saved = await maya.as.mutation(api.automations.automations.save, {
       automationId,
       name: automation.name,
       trigger: automation.trigger,
@@ -206,13 +214,13 @@ describe("an automation with more than one trigger", () => {
     expect(stored?.moreTriggers?.map((each) => each.id)).toEqual(["__trigger_2", "__trigger_3"]);
     expect(stored?.multiTrigger).toBe(true);
     await expect(
-      maya.as.mutation(api.automations.setEnabled, { automationId, enabled: true }),
+      maya.as.mutation(api.automations.automations.setEnabled, { automationId, enabled: true }),
     ).rejects.toThrow(/not connected to a step/);
   });
 
   test("the agent's changes add a trigger and hang a step off it", async () => {
     const { t, maya, automationId } = await setUp();
-    const described = await maya.as.mutation(api.automations.change, {
+    const described = await maya.as.mutation(api.automations.automations.change, {
       automationId,
       operations: [
         { op: "addTrigger", trigger: { kind: "webhook" } },
@@ -228,8 +236,8 @@ describe("an automation with more than one trigger", () => {
       starts: ["hook_thumb"],
     });
     // The webhook address starts only its own branch.
-    await maya.as.mutation(api.automations.setEnabled, { automationId, enabled: true });
-    const started = await t.mutation(internal.automations.startFromHook, {
+    await maya.as.mutation(api.automations.automations.setEnabled, { automationId, enabled: true });
+    const started = await t.mutation(internal.automations.automations.startFromHook, {
       automationId,
       token: "token",
       body: { file_url: FILE },
@@ -242,7 +250,7 @@ describe("an automation with more than one trigger", () => {
 
   test("a folder trigger after the first is watched too", async () => {
     const { t, maya, automationId } = await setUp();
-    await maya.as.mutation(api.automations.change, {
+    await maya.as.mutation(api.automations.automations.change, {
       automationId,
       operations: [
         {
@@ -252,7 +260,7 @@ describe("an automation with more than one trigger", () => {
         },
       ],
     });
-    await maya.as.mutation(api.automations.setEnabled, { automationId, enabled: true });
+    await maya.as.mutation(api.automations.automations.setEnabled, { automationId, enabled: true });
     const first = await t.query(internal.watch.watchers, {});
     expect(first.found).toEqual([]);
     expect(first.next).toEqual({ source: "several", cursor: null });
@@ -267,7 +275,7 @@ describe("an automation with more than one trigger", () => {
     async function watchingDrop() {
       const set = await setUp();
       const { t, team, maya, automationId } = set;
-      await maya.as.mutation(api.automations.change, {
+      await maya.as.mutation(api.automations.automations.change, {
         automationId,
         operations: [
           {
@@ -277,7 +285,10 @@ describe("an automation with more than one trigger", () => {
           },
         ],
       });
-      await maya.as.mutation(api.automations.setEnabled, { automationId, enabled: true });
+      await maya.as.mutation(api.automations.automations.setEnabled, {
+        automationId,
+        enabled: true,
+      });
       const uploadId = await t.run((ctx) =>
         ctx.db.insert("uploads", {
           organizationId: team,
@@ -290,7 +301,7 @@ describe("an automation with more than one trigger", () => {
         }),
       );
       const asUpload = () =>
-        t.mutation(internal.automations.startFromUpload, {
+        t.mutation(internal.automations.automations.startFromUpload, {
           starts: [{ automationId, triggerId: "__trigger" }],
           trigger: { file_url: FILE, upload_id: uploadId },
         });
@@ -369,7 +380,7 @@ describe("an automation with more than one trigger", () => {
         updatedAt: Date.now(),
       }),
     );
-    await maya.as.mutation(api.automations.change, {
+    await maya.as.mutation(api.automations.automations.change, {
       automationId,
       operations: [
         {
@@ -379,8 +390,11 @@ describe("an automation with more than one trigger", () => {
         },
       ],
     });
-    await maya.as.mutation(api.automations.setEnabled, { automationId, enabled: true });
-    await maya.as.mutation(api.automations.runNow, { automationId: leader, fileUrl: FILE });
+    await maya.as.mutation(api.automations.automations.setEnabled, { automationId, enabled: true });
+    await maya.as.mutation(api.automations.automations.runNow, {
+      automationId: leader,
+      fileUrl: FILE,
+    });
     const [run] = await runsOf();
     expect(run?.triggerKind).toBe("finished");
     expect(run?.triggerId).toBe("__trigger_2");

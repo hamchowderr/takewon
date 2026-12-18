@@ -58,7 +58,7 @@ describe("testing one step from its panel", () => {
       { _id: "u1", fileName: "short-teaser.mp4", size: 1000, status: "ready" },
     ]);
     actionOf(api.storage.linkFor).mockResolvedValue("https://files.example/short-teaser.mp4");
-    mutationOf(api.automationTries.testStep).mockResolvedValue("run_9");
+    mutationOf(api.automations.automationTries.testStep).mockResolvedValue("run_9");
     const onStarted = vi.fn();
     show(undefined, onStarted);
 
@@ -68,7 +68,7 @@ describe("testing one step from its panel", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: /short-teaser\.mp4/ }));
 
     await waitFor(() => expect(onStarted).toHaveBeenCalledWith("run_9"));
-    expect(mutationOf(api.automationTries.testStep)).toHaveBeenCalledWith({
+    expect(mutationOf(api.automations.automationTries.testStep)).toHaveBeenCalledWith({
       automationId: AUTOMATION,
       node: { ...NODE, position: { x: 0, y: 0 } },
       fileUrl: "https://files.example/short-teaser.mp4",
@@ -76,7 +76,7 @@ describe("testing one step from its panel", () => {
   });
 
   test("while it works, it says so and cannot be started twice", () => {
-    answerQuery(api.runs.get, testRun({ status: "running", finishedAt: null }));
+    answerQuery(api.automations.runs.get, testRun({ status: "running", finishedAt: null }));
     show("run_9");
     expect(screen.getByText("Working on it. This updates by itself.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Test again" }).hasAttribute("disabled")).toBe(true);
@@ -84,7 +84,7 @@ describe("testing one step from its panel", () => {
 
   test("when done, it shows what the step made and found out", () => {
     answerQuery(
-      api.runs.get,
+      api.automations.runs.get,
       testRun({ outputs: [CLIP], facts: [{ label: "Duration", value: "8" }] }),
     );
     show("run_9");
@@ -100,7 +100,10 @@ describe("testing one step from its panel", () => {
   });
 
   test("when it fails, it shows why", () => {
-    answerQuery(api.runs.get, testRun({ status: "failed", error: "Connect a toolkit first." }));
+    answerQuery(
+      api.automations.runs.get,
+      testRun({ status: "failed", error: "Connect a toolkit first." }),
+    );
     show("run_9");
     expect(screen.getByText("Connect a toolkit first.")).toBeTruthy();
   });
@@ -137,7 +140,7 @@ describe("testing an Agent step", () => {
 
   test("shows the answer, the tools used, what was not sent and the spend", () => {
     answerQuery(
-      api.runs.get,
+      api.automations.runs.get,
       testRun({
         nodeId: "agent",
         answer: { post: "The one rule I keep.", score: 8, ready: true },
@@ -177,7 +180,7 @@ describe("testing a step with a past run", () => {
   ];
 
   test("with no past run that reached the step, only the file test is offered", () => {
-    answerQuery(api.runs.reachedStep, []);
+    answerQuery(api.automations.runs.reachedStep, []);
     show();
     expect(screen.queryByRole("button", { name: "Use a Past Run" })).toBeNull();
     expect(
@@ -186,8 +189,8 @@ describe("testing a step with a past run", () => {
   });
 
   test("picking a past run tests the step as it is in the editor with that run's steps", async () => {
-    answerQuery(api.runs.reachedStep, PAST);
-    mutationOf(api.automationTries.testStepFromRun).mockResolvedValue("run_10");
+    answerQuery(api.automations.runs.reachedStep, PAST);
+    mutationOf(api.automations.automationTries.testStepFromRun).mockResolvedValue("run_10");
     const onStarted = vi.fn();
     show(undefined, onStarted);
 
@@ -196,7 +199,7 @@ describe("testing a step with a past run", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: /episode-12\.mp4/ }));
 
     await waitFor(() => expect(onStarted).toHaveBeenCalledWith("run_10"));
-    expect(mutationOf(api.automationTries.testStepFromRun)).toHaveBeenCalledWith({
+    expect(mutationOf(api.automations.automationTries.testStepFromRun)).toHaveBeenCalledWith({
       automationId: AUTOMATION,
       node: { ...NODE, position: { x: 0, y: 0 } },
       runId: "run_4",
@@ -204,8 +207,8 @@ describe("testing a step with a past run", () => {
   });
 
   test("a run that cannot be used says why", async () => {
-    answerQuery(api.runs.reachedStep, PAST);
-    mutationOf(api.automationTries.testStepFromRun).mockRejectedValue({
+    answerQuery(api.automations.runs.reachedStep, PAST);
+    mutationOf(api.automations.automationTries.testStepFromRun).mockRejectedValue({
       data: { message: "That run did not finish the steps before this one." },
     });
     show();
@@ -217,7 +220,7 @@ describe("testing a step with a past run", () => {
   });
 
   test("the result is the tested step's, and says it used a past run", () => {
-    answerQuery(api.runs.get, {
+    answerQuery(api.automations.runs.get, {
       ...testRun({ outputs: [CLIP] }),
       testNode: "caption",
       testFrom: "run_4",
@@ -242,7 +245,7 @@ describe("testing a step with a past run", () => {
 
 describe("testing with an earlier step's test", () => {
   test("a test of an earlier step is offered by the step's name", () => {
-    answerQuery(api.runs.reachedStep, [
+    answerQuery(api.automations.runs.reachedStep, [
       {
         runId: "run_5",
         startedAt: Date.UTC(2026, 11, 5, 18, 0),

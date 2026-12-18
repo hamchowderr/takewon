@@ -26,7 +26,7 @@ import { toInput, useStepFields } from "./step-fields";
 export function StepForm({ stepId }: { stepId: string }) {
   const team = useActiveTeam();
   const step = getStep(stepId);
-  const run = useMutation(api.jobs.run);
+  const run = useMutation(api.automations.jobs.run);
   const allFields = useStepFields(stepId);
   // The saved look is picked by name from the team's looks, never typed.
   const picksLook = stepId === SAVED_LOOK_STEP;

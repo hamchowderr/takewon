@@ -69,7 +69,7 @@ export const startTranscript = internalMutation({
       transcript: { status: "working", jobId: queued.jobId, at: Date.now() },
     });
     // Sent on separately, so starting a transcript never clashes with a job finishing.
-    await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, {
+    await ctx.scheduler.runAfter(0, internal.automations.jobs.pumpTeam, {
       organizationId: item.organizationId,
     });
     return true;

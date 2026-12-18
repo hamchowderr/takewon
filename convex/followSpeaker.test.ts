@@ -82,7 +82,7 @@ async function clipsThenFollow(
       return { step, jobs: jobs.filter((job) => job !== null) };
     });
   const finish = async (jobId: Id<"jobs">, result: unknown) =>
-    t.mutation(internal.jobs.finish, { jobId, ok: true, result, permanent: true });
+    t.mutation(internal.automations.jobs.finish, { jobId, ok: true, result, permanent: true });
 
   // Clips reads the video (its length, then its pauses), then cuts it.
   for (const job of (await stepOf("clips")).jobs) {

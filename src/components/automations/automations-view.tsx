@@ -31,12 +31,12 @@ import { WaitingApprovals } from "./waiting-approvals";
 export function AutomationsView() {
   const team = useActiveTeam();
   const router = useRouter();
-  const automations = useQuery(api.automations.list, { organizationId: team.id });
-  const create = useMutation(api.automations.create);
-  const setEnabled = useMutation(api.automations.setEnabled);
+  const automations = useQuery(api.automations.automations.list, { organizationId: team.id });
+  const create = useMutation(api.automations.automations.create);
+  const setEnabled = useMutation(api.automations.automations.setEnabled);
   const clients = useQuery(api.clients.list, { organizationId: team.id });
-  const teamFolders = useQuery(api.automationFolders.list, { organizationId: team.id });
-  const moveTo = useMutation(api.automationFolders.moveAutomation);
+  const teamFolders = useQuery(api.automations.automationFolders.list, { organizationId: team.id });
+  const moveTo = useMutation(api.automations.automationFolders.moveAutomation);
   const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
   const [folderName, setFolderName] = useState("");
   // ?folder= is the folder that is open.

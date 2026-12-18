@@ -328,7 +328,7 @@ describe("a OneDrive file's job", () => {
   test("the toolkit is sent a fresh download link as the job goes, never a sign-in", async () => {
     const { t, job } = await started();
     expect(job.oneDriveImportId).toBeDefined();
-    await t.action(internal.jobs.dispatch, { jobId: job._id });
+    await t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     expect(toolkitCalls).toHaveLength(1);
     expect(toolkitCalls[0].body.file_url).toBe("https://onedrive.test/dl/v3");
     expect(JSON.stringify(toolkitCalls[0].body)).not.toContain("access-");
@@ -337,7 +337,7 @@ describe("a OneDrive file's job", () => {
   test("a file deleted from OneDrive fails for good, saying so", async () => {
     const { t, team, owner, job } = await started();
     gone.add("v3");
-    await t.action(internal.jobs.dispatch, { jobId: job._id });
+    await t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     expect(toolkitCalls).toEqual([]);
     const view = await owner.as.query(api.integrations.oneDrive.forTeam, args(team));
     expect(view?.imports).toMatchObject([
@@ -347,7 +347,7 @@ describe("a OneDrive file's job", () => {
 
   test("once the file is in, it is a ready upload in the Library, from OneDrive", async () => {
     const { t, team, owner, job } = await started();
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: job._id,
       ok: true,
       result: { file_url: "https://r2.example/x.mp4" },
@@ -359,12 +359,16 @@ describe("a OneDrive file's job", () => {
     expect(item.importedFrom).toBe("onedrive");
     const view = await owner.as.query(api.integrations.oneDrive.forTeam, args(team));
     expect(view?.imports).toMatchObject([{ name: "Walk.mp4", status: "done" }]);
-    expect(await owner.as.query(api.jobs.outputs, args(team))).toEqual([]);
+    expect(await owner.as.query(api.automations.jobs.outputs, args(team))).toEqual([]);
   });
 
   test("a failed copy says why and takes the upload away", async () => {
     const { t, team, owner, job } = await started();
-    await t.mutation(internal.jobs.finish, { jobId: job._id, ok: false, error: "403 Forbidden" });
+    await t.mutation(internal.automations.jobs.finish, {
+      jobId: job._id,
+      ok: false,
+      error: "403 Forbidden",
+    });
     expect(await t.run((ctx) => ctx.db.query("uploads").collect())).toEqual([]);
     const view = await owner.as.query(api.integrations.oneDrive.forTeam, args(team));
     expect(view?.imports).toMatchObject([{ status: "failed", error: "403 Forbidden" }]);

@@ -68,7 +68,8 @@ describe("the toolkit teams share", () => {
       }
       return ids;
     }
-    const pump = (organizationId: string) => t.mutation(internal.jobs.pumpTeam, { organizationId });
+    const pump = (organizationId: string) =>
+      t.mutation(internal.automations.jobs.pumpTeam, { organizationId });
     const sent = (organizationId: string) =>
       t.run(
         async (ctx) =>
@@ -91,7 +92,7 @@ describe("the toolkit teams share", () => {
         return job._id;
       });
       // As jobs.finish has it done: the ended job's place is freed, then the team pumps.
-      await t.mutation(internal.jobs.pumpTeam, { organizationId, endedJobId });
+      await t.mutation(internal.automations.jobs.pumpTeam, { organizationId, endedJobId });
     }
     return { t, team, wait, pump, sent, finishOne };
   }
@@ -270,7 +271,7 @@ describe("the total taken from the toolkit's workers", () => {
     const t = backend();
     await t.mutation(internal.integrations.toolkitHealth.recordShared, { workers: 1 });
     const { organizationId, sent } = await shop(t, 3);
-    await t.mutation(internal.jobs.pumpTeam, { organizationId });
+    await t.mutation(internal.automations.jobs.pumpTeam, { organizationId });
     expect(await sent()).toBe(1);
   });
 
@@ -278,7 +279,7 @@ describe("the total taken from the toolkit's workers", () => {
     const t = backend();
     await t.mutation(internal.integrations.toolkitHealth.recordShared, { workers: 1 });
     const { organizationId, sent } = await shop(t, 3);
-    await t.mutation(internal.jobs.pumpTeam, { organizationId });
+    await t.mutation(internal.automations.jobs.pumpTeam, { organizationId });
     await t.mutation(internal.integrations.toolkitHealth.recordShared, { workers: 2 });
     expect(await sent()).toBe(2);
   });
@@ -288,7 +289,7 @@ describe("the total taken from the toolkit's workers", () => {
     await t.mutation(internal.integrations.toolkitHealth.recordShared, { workers: 1 });
     vi.advanceTimersByTime(31 * 60 * 1000);
     const { organizationId, sent } = await shop(t, 4);
-    await t.mutation(internal.jobs.pumpTeam, { organizationId });
+    await t.mutation(internal.automations.jobs.pumpTeam, { organizationId });
     // Back to the team's own limit of 3.
     expect(await sent()).toBe(3);
   });
@@ -298,7 +299,7 @@ describe("the total taken from the toolkit's workers", () => {
     const t = backend();
     await t.mutation(internal.integrations.toolkitHealth.recordShared, { workers: 1 });
     const { organizationId, sent } = await shop(t, 3);
-    await t.mutation(internal.jobs.pumpTeam, { organizationId });
+    await t.mutation(internal.automations.jobs.pumpTeam, { organizationId });
     expect(await sent()).toBe(2);
   });
 });
@@ -360,7 +361,7 @@ describe("backing off when the toolkit struggles", () => {
             (job) => job.dispatchedAt !== undefined && job.status === "queued",
           ).length,
       );
-    const pump = () => t.mutation(internal.jobs.pumpTeam, { organizationId });
+    const pump = () => t.mutation(internal.automations.jobs.pumpTeam, { organizationId });
     const trouble = () => t.mutation(internal.integrations.toolkitHealth.sharedTrouble, {});
     const fine = () => t.mutation(internal.integrations.toolkitHealth.sharedWentFine, {});
     const state = () => t.run((ctx) => ctx.db.query("sharedToolkitWorkers").first());
@@ -460,9 +461,9 @@ describe("jobs that wait", () => {
         }),
       );
     }
-    await t.mutation(internal.jobs.pumpTeam, { organizationId });
+    await t.mutation(internal.automations.jobs.pumpTeam, { organizationId });
     const reasons = async () => {
-      const jobs = await person.as.query(api.jobs.list, { organizationId });
+      const jobs = await person.as.query(api.automations.jobs.list, { organizationId });
       return jobs.map((job) => job.waiting?.reason ?? null).filter((one) => one !== null);
     };
     return { organizationId, reasons };
@@ -496,7 +497,7 @@ describe("jobs that wait", () => {
       ).find((job) => job.dispatchedAt === undefined),
     );
     vi.advanceTimersByTime(6 * 60 * 60 * 1000 + 1000);
-    await t.mutation(internal.jobs.ageOut, {});
+    await t.mutation(internal.automations.jobs.ageOut, {});
     await t.finishInProgressScheduledFunctions();
     vi.advanceTimersByTime(1);
     await t.finishInProgressScheduledFunctions();
@@ -511,7 +512,7 @@ describe("jobs that wait", () => {
     const t = backend();
     const { organizationId } = await shopWith(t, "Small Shop", 2, 1);
     vi.advanceTimersByTime(60 * 60 * 1000);
-    await t.mutation(internal.jobs.ageOut, {});
+    await t.mutation(internal.automations.jobs.ageOut, {});
     vi.advanceTimersByTime(1);
     await t.finishInProgressScheduledFunctions();
     const jobs = await t.run((ctx) =>

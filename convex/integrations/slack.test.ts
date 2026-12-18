@@ -414,14 +414,14 @@ describe("the agent in Slack once nothing new can start", () => {
       });
 
     expect(await person()).toMatchObject({ ok: true, organizationId: team });
-    await t.mutation(internal.blocks.blockTeam, { organizationId: team });
+    await t.mutation(internal.automations.blocks.blockTeam, { organizationId: team });
     expect(await person()).toMatchObject({
       ok: false,
       reason: "refused",
       email: null,
       message: expect.stringMatching(/paused/),
     });
-    await t.mutation(internal.blocks.unblockTeam, { organizationId: team });
+    await t.mutation(internal.automations.blocks.unblockTeam, { organizationId: team });
     turnTrialsOn();
     await t.run((ctx) =>
       ctx.db.insert("teamTrials", { organizationId: team, startedAt: 0, endsAt: 1 }),

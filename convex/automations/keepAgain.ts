@@ -1,5 +1,5 @@
-import { internal } from "./_generated/api";
-import { internalMutation } from "./_generated/server";
+import { internal } from "../_generated/api";
+import { internalMutation } from "../_generated/server";
 
 /**
  * When a run finishes, `files.keepFinished` copies its files into the team's folder and

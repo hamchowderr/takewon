@@ -28,7 +28,11 @@ async function setUp() {
     });
   });
   const make = (starterId: string, name = "") =>
-    owner.as.mutation(api.automations.create, { organizationId: team, name, starterId });
+    owner.as.mutation(api.automations.automations.create, {
+      organizationId: team,
+      name,
+      starterId,
+    });
   const get = (id: Id<"automations">) => t.run((ctx) => ctx.db.get(id));
   return { t, team, owner, stranger, make, get };
 }
@@ -60,13 +64,13 @@ describe("ready-made follow-ons", () => {
     const { owner, make, get } = await setUp();
     const lyric = await make("lyric-video");
     expect(
-      await owner.as.query(api.automationFollowOns.followOns, { automationId: lyric }),
+      await owner.as.query(api.automations.automationFollowOns.followOns, { automationId: lyric }),
     ).toEqual({
       following: [],
       suggestions: ["lyric-video-vertical"],
     });
 
-    const made = await owner.as.mutation(api.automations.setUpFollowOn, {
+    const made = await owner.as.mutation(api.automations.automations.setUpFollowOn, {
       automationId: lyric,
       starterId: "lyric-video-vertical",
     });
@@ -79,7 +83,7 @@ describe("ready-made follow-ons", () => {
 
     // Once it is set up it is no longer suggested, and shows as running after it instead.
     expect(
-      await owner.as.query(api.automationFollowOns.followOns, { automationId: lyric }),
+      await owner.as.query(api.automations.automationFollowOns.followOns, { automationId: lyric }),
     ).toEqual({
       following: [
         {
@@ -96,7 +100,7 @@ describe("ready-made follow-ons", () => {
   test("one that needs the brand is built but left off, saying what is missing", async () => {
     const { owner, make, get } = await setUp();
     const clips = await make("social-clips");
-    const made = await owner.as.mutation(api.automations.setUpFollowOn, {
+    const made = await owner.as.mutation(api.automations.automations.setUpFollowOn, {
       automationId: clips,
       starterId: "brand-every-clip",
     });
@@ -108,7 +112,7 @@ describe("ready-made follow-ons", () => {
   test("the backup starts only when following the speaker fails", async () => {
     const { owner, make, get } = await setUp();
     const follow = await make("follow-speaker-vertical");
-    const made = await owner.as.mutation(api.automations.setUpFollowOn, {
+    const made = await owner.as.mutation(api.automations.automations.setUpFollowOn, {
       automationId: follow,
       starterId: "backup-follow-speaker",
     });
@@ -123,11 +127,11 @@ describe("ready-made follow-ons", () => {
     const { owner, make, get } = await setUp();
     const first = await make("social-clips", "Shorts clips");
     const second = await make("clips-follow-speaker", "Podcast clips");
-    await owner.as.mutation(api.automations.setUpFollowOn, {
+    await owner.as.mutation(api.automations.automations.setUpFollowOn, {
       automationId: first,
       starterId: "brand-every-clip",
     });
-    const again = await owner.as.mutation(api.automations.setUpFollowOn, {
+    const again = await owner.as.mutation(api.automations.automations.setUpFollowOn, {
       automationId: second,
       starterId: "brand-every-clip",
     });
@@ -165,11 +169,13 @@ describe("ready-made follow-ons", () => {
         updatedAt: Date.now(),
       }),
     );
-    const followOns = await owner.as.query(api.automationFollowOns.followOns, {
+    const followOns = await owner.as.query(api.automations.automationFollowOns.followOns, {
       automationId: older,
     });
     expect(followOns.suggestions).toEqual(["episode-video-youtube"]);
-    const described = await owner.as.query(api.automations.describe, { automationId: older });
+    const described = await owner.as.query(api.automations.automations.describe, {
+      automationId: older,
+    });
     expect(described.followOns).toEqual([
       expect.objectContaining({ id: "episode-video-youtube", name: "Episode Video For YouTube" }),
     ]);
@@ -179,25 +185,25 @@ describe("ready-made follow-ons", () => {
     const { owner, stranger, make } = await setUp();
     const clips = await make("social-clips");
     await expect(
-      owner.as.mutation(api.automations.setUpFollowOn, {
+      owner.as.mutation(api.automations.automations.setUpFollowOn, {
         automationId: clips,
         starterId: "caption-uploads",
       }),
     ).rejects.toThrow(/starts by itself/);
     await expect(
-      owner.as.mutation(api.automations.setUpFollowOn, {
+      owner.as.mutation(api.automations.automations.setUpFollowOn, {
         automationId: clips,
         starterId: "nothing-like-it",
       }),
     ).rejects.toThrow(/Unknown/);
     await expect(
-      stranger.as.mutation(api.automations.setUpFollowOn, {
+      stranger.as.mutation(api.automations.automations.setUpFollowOn, {
         automationId: clips,
         starterId: "brand-every-clip",
       }),
     ).rejects.toThrow();
     await expect(
-      stranger.as.query(api.automationFollowOns.followOns, { automationId: clips }),
+      stranger.as.query(api.automations.automationFollowOns.followOns, { automationId: clips }),
     ).rejects.toThrow();
   });
 });
@@ -221,7 +227,7 @@ describe("a follow-on's run", () => {
         updatedAt: Date.now(),
       }),
     );
-    const made = await owner.as.mutation(api.automations.setUpFollowOn, {
+    const made = await owner.as.mutation(api.automations.automations.setUpFollowOn, {
       automationId: trim,
       starterId: "every-shape-after-captions",
     });
@@ -246,7 +252,12 @@ describe("a follow-on's run", () => {
         .collect();
       return step.jobIds[0];
     });
-    await t.mutation(internal.jobs.finish, { jobId, ok: true, result: TRIMMED, permanent: true });
+    await t.mutation(internal.automations.jobs.finish, {
+      jobId,
+      ok: true,
+      result: TRIMMED,
+      permanent: true,
+    });
 
     const [follower] = await t.run((ctx) =>
       ctx.db
@@ -325,14 +336,14 @@ describe("a follow-on that wants another kind of file", () => {
         const jobId = steps.find((step) => step.nodeId === nodeId)!.jobIds[0];
         return (await ctx.db.get(jobId))!;
       });
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: (await jobOf(runId, "trim"))._id,
       ok: true,
       result: TRIMMED,
       permanent: true,
     });
     const MP3 = "https://files.example/out/episode.mp3";
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: (await jobOf(runId, "mp3"))._id,
       ok: true,
       result: MP3,
@@ -370,17 +381,22 @@ describe("follow-ons for automations built from scratch, and on Home", () => {
       }),
     );
     expect(
-      (await owner.as.query(api.automationFollowOns.followOns, { automationId: own })).suggestions,
+      (await owner.as.query(api.automations.automationFollowOns.followOns, { automationId: own }))
+        .suggestions,
     ).toEqual(["ready-to-post", "every-shape-after-captions", "thumbnail-choices-after"]);
 
     // Off automations are not suggested on Home; on ones get one each, never the same twice.
     const clips = await make("social-clips");
     expect(
-      await owner.as.query(api.automationFollowOns.teamFollowOns, { organizationId: team }),
+      await owner.as.query(api.automations.automationFollowOns.teamFollowOns, {
+        organizationId: team,
+      }),
     ).toEqual([{ automationId: own, automationName: "My trims", starterId: "ready-to-post" }]);
     await t.run((ctx) => ctx.db.patch(clips, { enabled: true, updatedAt: Date.now() + 1000 }));
     expect(
-      await owner.as.query(api.automationFollowOns.teamFollowOns, { organizationId: team }),
+      await owner.as.query(api.automations.automationFollowOns.teamFollowOns, {
+        organizationId: team,
+      }),
     ).toEqual([
       { automationId: clips, automationName: "Clips For Social", starterId: "brand-every-clip" },
       { automationId: own, automationName: "My trims", starterId: "ready-to-post" },
@@ -390,7 +406,9 @@ describe("follow-ons for automations built from scratch, and on Home", () => {
   test("Home's picks are only for the team's own members", async () => {
     const { team, stranger } = await setUp();
     await expect(
-      stranger.as.query(api.automationFollowOns.teamFollowOns, { organizationId: team }),
+      stranger.as.query(api.automations.automationFollowOns.teamFollowOns, {
+        organizationId: team,
+      }),
     ).rejects.toThrow();
   });
 });

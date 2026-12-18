@@ -1,7 +1,7 @@
-import { sameSecret } from "./lib/hmac";
-import { onCarouselJob } from "./lib/carousel";
-import { onStoryboardVideoJob } from "./lib/storyboardVideos";
-import { onTipPreviewJob } from "./trialTips";
+import { sameSecret } from "../lib/hmac";
+import { onCarouselJob } from "../lib/carousel";
+import { onStoryboardVideoJob } from "../lib/storyboardVideos";
+import { onTipPreviewJob } from "../trialTips";
 import {
   failsTheSameEveryTime,
   getNodeType,
@@ -11,8 +11,8 @@ import {
 import { getStep, jobStatus } from "@takewon/step-catalog";
 import { vOnCompleteArgs } from "@convex-dev/workpool";
 import { ConvexError, v } from "convex/values";
-import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import { internal } from "../_generated/api";
+import type { Doc, Id } from "../_generated/dataModel";
 import {
   internalAction,
   internalMutation,
@@ -20,26 +20,26 @@ import {
   type MutationCtx,
   mutation,
   query,
-} from "./_generated/server";
-import { requireMember } from "./lib/teamAuthz";
-import { teamSpelling } from "./lib/brandKits";
-import { decryptSecret } from "./lib/crypto";
-import { keepMaskFrom } from "./lib/masks";
-import { collectUrls } from "./lib/outputs";
-import { brandOf, enqueueJob, pump, releaseEndedJob, startJob, waitReason } from "./lib/queue";
-import { toolkitPool } from "./lib/pools";
+} from "../_generated/server";
+import { requireMember } from "../lib/teamAuthz";
+import { teamSpelling } from "../lib/brandKits";
+import { decryptSecret } from "../lib/crypto";
+import { keepMaskFrom } from "../lib/masks";
+import { collectUrls } from "../lib/outputs";
+import { brandOf, enqueueJob, pump, releaseEndedJob, startJob, waitReason } from "../lib/queue";
+import { toolkitPool } from "../lib/pools";
 import { vStartArgs } from "convex-fair-queue";
 
-import { onLinkJobFinished } from "./links";
-import { onLookJobFinished } from "./looks";
-import { onStylePreviewJob } from "./stylePreviews";
-import { wordsForJob } from "./lib/disclosure";
-import { keepEnds, toolkitMessageText } from "./lib/toolkitMessage";
-import { onJobFinished } from "./lib/runFinish";
-import { onImportJobFinished } from "./lib/importJobs";
-import { linkJobOf, toPublic, madeForOf, namesOfJob } from "./lib/jobs/views";
-import { stopSlowTranscript } from "./lib/jobs/send";
-import { dispatchJob } from "./lib/jobs/dispatch";
+import { onLinkJobFinished } from "../links";
+import { onLookJobFinished } from "../looks";
+import { onStylePreviewJob } from "../stylePreviews";
+import { wordsForJob } from "../lib/disclosure";
+import { keepEnds, toolkitMessageText } from "../lib/toolkitMessage";
+import { onJobFinished } from "../lib/runFinish";
+import { onImportJobFinished } from "../lib/importJobs";
+import { linkJobOf, toPublic, madeForOf, namesOfJob } from "../lib/jobs/views";
+import { stopSlowTranscript } from "../lib/jobs/send";
+import { dispatchJob } from "../lib/jobs/dispatch";
 
 // A Convex document holds at most 1 MB, so a larger result is kept as its links only.
 const MAX_RESULT_CHARS = 700_000;
@@ -302,7 +302,7 @@ async function afterJobFinished(ctx: MutationCtx, job: Doc<"jobs">, args: Ending
   // made this mutation clash with every job being added or finished at the same moment
   // (several recordings coming in, each then sent to be transcribed), and a result lost
   // that way left an upload "on its way" until the late check.
-  await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, {
+  await ctx.scheduler.runAfter(0, internal.automations.jobs.pumpTeam, {
     organizationId: job.organizationId,
     endedJobId: job._id,
   });
@@ -350,7 +350,7 @@ export const ageOut = internalMutation({
     const cutoff = Date.now() - WAIT_AT_MOST_MS;
     for (const job of oldest) {
       if (job._creationTime > cutoff) break;
-      await ctx.scheduler.runAfter(0, internal.jobs.finish, {
+      await ctx.scheduler.runAfter(0, internal.automations.jobs.finish, {
         jobId: job._id,
         ok: false,
         error:
@@ -399,7 +399,7 @@ export const giveUp = internalMutation({
     if (job.libraryItemId) {
       await ctx.scheduler.runAfter(0, internal.library.readTranscript, { jobId: job._id });
     }
-    await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, {
+    await ctx.scheduler.runAfter(0, internal.automations.jobs.pumpTeam, {
       organizationId: job.organizationId,
       endedJobId: job._id,
     });
@@ -434,7 +434,7 @@ export const sent = internalMutation({
     if (result.kind === "success") return;
     const job = await ctx.db.get(context.jobId);
     if (!job || job.status !== "queued") return;
-    await ctx.scheduler.runAfter(0, internal.jobs.finish, {
+    await ctx.scheduler.runAfter(0, internal.automations.jobs.finish, {
       jobId: job._id,
       ok: false,
       error: NOT_SENT_ERROR,
@@ -457,7 +457,9 @@ export const checkLate = internalMutation({
       if ((job.startedAt ?? now) > now - ASK_AFTER_MS) continue;
       if ((job.lastAskedAt ?? 0) > now - ASK_EVERY_MS) continue;
       await ctx.db.patch(job._id, { lastAskedAt: now });
-      await toolkitPool.enqueueAction(ctx, internal.jobs.askToolkit, { jobId: job._id });
+      await toolkitPool.enqueueAction(ctx, internal.automations.jobs.askToolkit, {
+        jobId: job._id,
+      });
     }
   },
 });
@@ -477,7 +479,9 @@ export const loadForAsking = internalQuery({
 export const askToolkit = internalAction({
   args: { jobId: v.id("jobs") },
   handler: async (ctx, args) => {
-    const loaded = await ctx.runQuery(internal.jobs.loadForAsking, { jobId: args.jobId });
+    const loaded = await ctx.runQuery(internal.automations.jobs.loadForAsking, {
+      jobId: args.jobId,
+    });
     if (!loaded) return;
     const { job, connection } = loaded;
     let answer;
@@ -493,7 +497,7 @@ export const askToolkit = internalAction({
     }
     if (answer.state === "finished") {
       const ok = answer.envelope.code === 200;
-      await ctx.runMutation(internal.jobs.finish, {
+      await ctx.runMutation(internal.automations.jobs.finish, {
         jobId: job._id,
         ok,
         result: ok ? answer.envelope.response : undefined,
@@ -504,7 +508,7 @@ export const askToolkit = internalAction({
       (job.startedAt ?? Date.now()) <= Date.now() - LOST_AFTER_MS
     ) {
       // Not permanent: the same job sent again may well work.
-      await ctx.runMutation(internal.jobs.finish, {
+      await ctx.runMutation(internal.automations.jobs.finish, {
         jobId: job._id,
         ok: false,
         error: LOST_JOB_ERROR,

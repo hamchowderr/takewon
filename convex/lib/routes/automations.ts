@@ -35,7 +35,7 @@ export function automationRoutes(http: HttpRouter): void {
       const ok = payload.code === 200;
       let outcome: "recorded" | "ignored" | "forbidden";
       try {
-        outcome = await ctx.runMutation(internal.jobs.finish, {
+        outcome = await ctx.runMutation(internal.automations.jobs.finish, {
           jobId: jobId as Id<"jobs">,
           token,
           ok,
@@ -83,7 +83,7 @@ export function automationRoutes(http: HttpRouter): void {
         }
       }
 
-      const result = await ctx.runMutation(internal.automations.startFromHook, {
+      const result = await ctx.runMutation(internal.automations.automations.startFromHook, {
         automationId,
         token,
         body,
@@ -128,7 +128,7 @@ export function automationRoutes(http: HttpRouter): void {
       if (!automationId || !runId || !token) {
         return new Response("Missing id, run or token", { status: 400 });
       }
-      const answer = await ctx.runQuery(internal.hooks.runForCaller, {
+      const answer = await ctx.runQuery(internal.automations.hooks.runForCaller, {
         automationId,
         runId,
         token,

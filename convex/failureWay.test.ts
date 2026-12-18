@@ -86,7 +86,7 @@ async function setUp({ fallback = true } = {}) {
       return { run, byNode, jobs, alerts };
     });
   const finishJob = async (jobId: Id<"jobs">, ok: boolean, error = "FFmpeg gave up.") =>
-    t.mutation(internal.jobs.finish, {
+    t.mutation(internal.automations.jobs.finish, {
       jobId,
       ok,
       ...(ok ? { result: "https://files.example/out/done.mp4" } : { error }),

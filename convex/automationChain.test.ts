@@ -103,7 +103,7 @@ async function setUp() {
     );
 
   const finish = (jobId: Id<"jobs">, result: string | null) =>
-    t.mutation(internal.jobs.finish, {
+    t.mutation(internal.automations.jobs.finish, {
       jobId,
       ok: result !== null,
       ...(result !== null ? { result } : { error: "FFmpeg gave up." }),
@@ -155,12 +155,12 @@ describe("a Run an automation step", () => {
     expect(thumbJob?.input).toMatchObject({ video_url: CAPTIONED });
 
     // The run pages link the two runs both ways.
-    const page = await maya.as.query(api.runs.get, { runId });
+    const page = await maya.as.query(api.automations.runs.get, { runId });
     expect(page?.startedRuns).toEqual([
       expect.objectContaining({ runId: child._id, automationName: "Captions", how: "step" }),
     ]);
     expect(page?.steps.find((one) => one.nodeId === "run")?.childRunId).toBe(child._id);
-    const childPage = await maya.as.query(api.runs.get, { runId: child._id });
+    const childPage = await maya.as.query(api.automations.runs.get, { runId: child._id });
     expect(childPage?.startedByRun).toMatchObject({ runId, automationName: "Clips" });
   });
 
@@ -225,7 +225,7 @@ describe("a Run an automation step", () => {
     const captions = await add("Captions", [step("caption", "video-caption", 0)]);
     const clips = await add("Clips", [runs("run", captions, 0)]);
     const runId = await start(clips);
-    await maya.as.mutation(api.runs.cancel, { runId });
+    await maya.as.mutation(api.automations.runs.cancel, { runId });
     const [child] = await runsOf(captions);
     expect(child.status).toBe("cancelled");
     expect((await look(runId)).run.status).toBe("cancelled");
@@ -233,7 +233,7 @@ describe("a Run an automation step", () => {
     // Stopping the other run on its own fails the step waiting on it.
     const again = await start(clips);
     const [, second] = await runsOf(captions);
-    await maya.as.mutation(api.runs.cancel, { runId: second._id });
+    await maya.as.mutation(api.automations.runs.cancel, { runId: second._id });
     const after = await look(again);
     expect(after.byNode.run).toMatchObject({
       status: "failed",
@@ -272,7 +272,7 @@ describe("a When another automation finishes trigger", () => {
     expect(await runsOf(onFailed)).toHaveLength(0);
     expect(await runsOf(off)).toHaveLength(0);
 
-    const page = await maya.as.query(api.runs.get, { runId });
+    const page = await maya.as.query(api.automations.runs.get, { runId });
     expect(page?.startedRuns.map((run) => run.how)).toEqual(["followed", "followed"]);
   });
 
@@ -303,7 +303,7 @@ describe("saving links between automations", () => {
     const first = await add("First", []);
     const second = await add("Second", [runs("go", first, 0)]);
 
-    const saved = await maya.as.mutation(api.automations.save, {
+    const saved = await maya.as.mutation(api.automations.automations.save, {
       automationId: first,
       name: "First",
       trigger: { kind: "manual" },
@@ -314,7 +314,7 @@ describe("saving links between automations", () => {
       "This would make automations start each other in a loop: First → Second → First. Remove one of those links.",
     );
 
-    const self = await maya.as.mutation(api.automations.save, {
+    const self = await maya.as.mutation(api.automations.automations.save, {
       automationId: second,
       name: "Second",
       trigger: { kind: "finished", automationId: second, when: "done" },
@@ -325,7 +325,7 @@ describe("saving links between automations", () => {
     expect(self.links).toBe("Second cannot start itself.");
 
     // The agent is told too, with the rest of what stops it running.
-    const changed = await maya.as.mutation(api.automations.change, {
+    const changed = await maya.as.mutation(api.automations.automations.change, {
       automationId: second,
       operations: [{ op: "name", name: "Second" }],
     });
@@ -333,7 +333,10 @@ describe("saving links between automations", () => {
       "Second cannot start itself.",
     );
     await expect(
-      maya.as.mutation(api.automations.setEnabled, { automationId: second, enabled: true }),
+      maya.as.mutation(api.automations.automations.setEnabled, {
+        automationId: second,
+        enabled: true,
+      }),
     ).rejects.toThrow(/cannot start itself/);
   });
 
@@ -342,7 +345,7 @@ describe("saving links between automations", () => {
     const first = await add("First", [step("thumb", "video-thumbnail", 0)]);
     const second = await add("Second", [step("thumb", "video-thumbnail", 0)]);
 
-    const blank = await maya.as.mutation(api.automations.save, {
+    const blank = await maya.as.mutation(api.automations.automations.save, {
       automationId: second,
       name: "Second",
       trigger: { kind: "finished", automationId: "", when: "done" },
@@ -351,7 +354,7 @@ describe("saving links between automations", () => {
     });
     expect(blank.problem).toBe("Pick which automation it waits for.");
 
-    const fine = await maya.as.mutation(api.automations.save, {
+    const fine = await maya.as.mutation(api.automations.automations.save, {
       automationId: second,
       name: "Second",
       trigger: { kind: "finished", automationId: first, when: "either" },
@@ -360,10 +363,13 @@ describe("saving links between automations", () => {
     });
     expect(fine.problem).toBeNull();
     expect(fine.links).toBeNull();
-    await maya.as.mutation(api.automations.setEnabled, { automationId: second, enabled: true });
+    await maya.as.mutation(api.automations.automations.setEnabled, {
+      automationId: second,
+      enabled: true,
+    });
 
-    await maya.as.mutation(api.automations.remove, { automationId: first });
-    const gone = await maya.as.mutation(api.automations.save, {
+    await maya.as.mutation(api.automations.automations.remove, { automationId: first });
+    const gone = await maya.as.mutation(api.automations.automations.save, {
       automationId: second,
       name: "Second",
       trigger: { kind: "finished", automationId: first, when: "either" },

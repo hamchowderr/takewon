@@ -1,8 +1,8 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
-import { internalMutation } from "./_generated/server";
-import { reuseKeyOf } from "./lib/knownResults";
+import { internal } from "../_generated/api";
+import { internalMutation } from "../_generated/server";
+import { reuseKeyOf } from "../lib/knownResults";
 
 /**
  * Gives finished jobs from before lib/knownResults.ts their reuse key, a page at a time,
@@ -27,7 +27,7 @@ export const addKeys = internalMutation({
       keyed += 1;
     }
     if (!page.isDone) {
-      await ctx.scheduler.runAfter(0, internal.knownResults.addKeys, {
+      await ctx.scheduler.runAfter(0, internal.automations.knownResults.addKeys, {
         paginationOpts: { numItems: args.paginationOpts.numItems, cursor: page.continueCursor },
       });
     }

@@ -48,7 +48,7 @@ type WorkflowView = NonNullable<Seen["workflow"]>;
 
 /** The workflow an automation is part of, and what a new one would start with. */
 export function useWorkflowOf(automationId: Id<"automations">) {
-  return useQuery(api.workflows.forAutomation, { automationId });
+  return useQuery(api.automations.workflows.forAutomation, { automationId });
 }
 
 /** What the Chain tab marks on each automation's card while the review is on. */
@@ -74,7 +74,7 @@ const posthogConfigured = Boolean(
  */
 export function WorkflowBar({ automationId }: { automationId: Id<"automations"> }) {
   const seen = useWorkflowOf(automationId);
-  const setOn = useMutation(api.workflows.setOn);
+  const setOn = useMutation(api.automations.workflows.setOn);
   const [open, setOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
   if (!seen) return null;
@@ -204,9 +204,9 @@ function WorkflowDialog({
   const team = useActiveTeam();
   const members = useQuery(api.teams.members, { organizationId: team.id }) as Member[] | undefined;
   const clients = useQuery(api.clients.list, { organizationId: team.id });
-  const create = useMutation(api.workflows.create);
-  const update = useMutation(api.workflows.update);
-  const remove = useMutation(api.workflows.remove);
+  const create = useMutation(api.automations.workflows.create);
+  const update = useMutation(api.automations.workflows.update);
+  const remove = useMutation(api.automations.workflows.remove);
 
   const start = workflow ?? proposal;
   const [name, setName] = useState(start.name);

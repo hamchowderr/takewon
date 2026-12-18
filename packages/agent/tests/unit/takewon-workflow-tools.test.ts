@@ -43,7 +43,9 @@ describe("workflow tools", () => {
   it("reads the workflow of the open automation", async () => {
     answer = { workflow: null, proposal: { name: "Cut" } };
     expect(await run(describeWorkflow, {})).toEqual(answer);
-    expect(calls).toEqual([{ name: "workflows:describeFor", args: { automationId: "auto_open" } }]);
+    expect(calls).toEqual([
+      { name: "automations/workflows:describeFor", args: { automationId: "auto_open" } },
+    ]);
   });
 
   it("sets one up with only what was given", async () => {
@@ -54,7 +56,7 @@ describe("workflow tools", () => {
     });
     expect(calls).toEqual([
       {
-        name: "workflows:setUp",
+        name: "automations/workflows:setUp",
         args: {
           automationId: "auto_open",
           kind: "ugc",
@@ -73,7 +75,9 @@ describe("workflow tools", () => {
       workflowId: "w1",
       on: true,
     });
-    expect(calls).toEqual([{ name: "workflows:setOn", args: { workflowId: "w1", on: true } }]);
+    expect(calls).toEqual([
+      { name: "automations/workflows:setOn", args: { workflowId: "w1", on: true } },
+    ]);
     answer = new Error("Thumbnail: A step has no action chosen.");
     await expect(run(switchWorkflow, { workflowId: "w1", on: true })).rejects.toThrow(/Thumbnail/);
   });

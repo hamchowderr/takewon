@@ -46,7 +46,7 @@ export function OnThisUpload({
   editStyle?: UploadStyle;
   onEditStyleChange?: (editStyle: UploadStyle) => void;
 }) {
-  const automations = useQuery(api.automations.runOnUpload, { organizationId });
+  const automations = useQuery(api.automations.automations.runOnUpload, { organizationId });
   const picker = useQuery(api.brandKits.picker, { organizationId });
   const showBrand = Boolean(onAsMeChange && picker?.canUseMine && automations?.length);
   return (

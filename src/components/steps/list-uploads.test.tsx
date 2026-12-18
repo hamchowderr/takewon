@@ -36,7 +36,7 @@ describe("lists of files on the Steps page", () => {
     // Music is left empty: the team's first track is used.
     expect(screen.getByRole("textbox", { name: /^Music/ }).hasAttribute("required")).toBe(false);
     await user.click(screen.getByRole("button", { name: "Run step" }));
-    expect(mutationOf(api.jobs.run)).toHaveBeenCalledWith(
+    expect(mutationOf(api.automations.jobs.run)).toHaveBeenCalledWith(
       expect.objectContaining({
         organizationId: TEAM.id,
         stepId: "recipe-beat-cut",

@@ -7,7 +7,7 @@ describe("the motion guide the agent reads", () => {
     const t = backend();
     const team = await addTeam(t, "Salt House");
     const maya = await addPerson(t, "Maya Ortiz", [team]);
-    const { text } = await maya.as.query(api.automations.motionGuide, {});
+    const { text } = await maya.as.query(api.automations.automations.motionGuide, {});
     expect(text).toContain("## Preset styles");
     expect(text).toContain("- clean-talking-head (");
     expect(text).toContain("## Pieces");
@@ -15,6 +15,6 @@ describe("the motion guide the agent reads", () => {
 
   test("is closed to visitors", async () => {
     const t = backend();
-    await expect(t.query(api.automations.motionGuide, {})).rejects.toThrow(/Sign in/);
+    await expect(t.query(api.automations.automations.motionGuide, {})).rejects.toThrow(/Sign in/);
   });
 });

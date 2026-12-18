@@ -209,10 +209,15 @@ describe("the operator blocks a team", () => {
   test("nothing new runs and the agent and MCP say why; unblocking undoes it", async () => {
     const { t, team, maya, start } = await setUp("self-hosted");
     expect(
-      await t.mutation(internal.blocks.blockTeam, { organizationId: team, reason: "Spam" }),
+      await t.mutation(internal.automations.blocks.blockTeam, {
+        organizationId: team,
+        reason: "Spam",
+      }),
     ).toBe(true);
     // Blocking twice changes nothing.
-    expect(await t.mutation(internal.blocks.blockTeam, { organizationId: team })).toBe(false);
+    expect(await t.mutation(internal.automations.blocks.blockTeam, { organizationId: team })).toBe(
+      false,
+    );
     expect(await start()).toEqual({ ok: false, message: TEAM_BLOCKED_MESSAGE });
     expect(await maya.as.mutation(api.access.agentTurn, { organizationId: team })).toEqual({
       ok: false,
@@ -228,11 +233,13 @@ describe("the operator blocks a team", () => {
     expect(await maya.as.query(api.access.mine, { organizationId: team })).toMatchObject({
       reason: "team_blocked",
     });
-    expect(await t.query(internal.blocks.list, {})).toMatchObject([
+    expect(await t.query(internal.automations.blocks.list, {})).toMatchObject([
       { kind: "team", targetId: team, reason: "Spam" },
     ]);
 
-    expect(await t.mutation(internal.blocks.unblockTeam, { organizationId: team })).toBe(true);
+    expect(
+      await t.mutation(internal.automations.blocks.unblockTeam, { organizationId: team }),
+    ).toBe(true);
     expect((await start()).ok).toBe(true);
     expect(await maya.as.query(api.access.mine, { organizationId: team })).toBeNull();
   });
@@ -252,7 +259,9 @@ describe("the operator blocks a team", () => {
 describe("the operator blocks a person", () => {
   test("by email: they are signed out everywhere, refused, and can be let back", async () => {
     const { t, team, maya, start } = await setUp("self-hosted");
-    const blocked = await t.action(internal.blocks.blockUser, { email: "Maya.Ortiz@example.test" });
+    const blocked = await t.action(internal.automations.blocks.blockUser, {
+      email: "Maya.Ortiz@example.test",
+    });
     expect(blocked).toBe(maya.id);
     const sessions = await t.run((ctx) =>
       ctx.runQuery(components.betterAuth.adapter.findMany, {
@@ -270,18 +279,22 @@ describe("the operator blocks a person", () => {
     // The team's own automations still run for everyone else.
     expect((await start(null)).ok).toBe(true);
 
-    expect(await t.action(internal.blocks.unblockUser, { userId: maya.id })).toBe(maya.id);
+    expect(await t.action(internal.automations.blocks.unblockUser, { userId: maya.id })).toBe(
+      maya.id,
+    );
     expect(await t.query(internal.access.userBlocked, { userId: maya.id })).toBe(false);
   });
 
   test("someone unknown is reported as not found", async () => {
     const { t } = await setUp();
-    expect(await t.action(internal.blocks.blockUser, { email: "nobody@example.test" })).toBeNull();
+    expect(
+      await t.action(internal.automations.blocks.blockUser, { email: "nobody@example.test" }),
+    ).toBeNull();
   });
 
   test("a blocked person can't sign in again", async () => {
     const { t, maya } = await setUp("self-hosted");
-    await t.mutation(internal.blocks.put, { kind: "user", targetId: maya.id });
+    await t.mutation(internal.automations.blocks.put, { kind: "user", targetId: maya.id });
     const { createAuthOptions } = await import("./auth");
     const options = createAuthOptions({
       runQuery: (_ref: unknown, args: { userId: string }) =>
@@ -499,9 +512,9 @@ describe("the agent's own schedules", () => {
       const token = await agentToken(process.env.MASTRA_JWT_SECRET);
       expect(await (await ask(token)).json()).toEqual({ ok: true });
 
-      await t.mutation(internal.blocks.blockTeam, { organizationId: team });
+      await t.mutation(internal.automations.blocks.blockTeam, { organizationId: team });
       expect(await (await ask(token)).json()).toMatchObject({ ok: false, reason: "team_blocked" });
-      await t.mutation(internal.blocks.unblockTeam, { organizationId: team });
+      await t.mutation(internal.automations.blocks.unblockTeam, { organizationId: team });
 
       await t.run((ctx) =>
         ctx.db.insert("teamTrials", { organizationId: team, startedAt: 0, endsAt: 1 }),

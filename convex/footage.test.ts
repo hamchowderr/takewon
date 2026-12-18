@@ -141,7 +141,7 @@ async function setUp(check: Record<string, unknown> = {}) {
       if (!started.ok) throw new Error(started.message);
       return started.runId;
     });
-  const runOf = (runId: Id<"runs">) => maya.as.query(api.runs.get, { runId });
+  const runOf = (runId: Id<"runs">) => maya.as.query(api.automations.runs.get, { runId });
   /** No more tries for a failed job, so a test need not wait them out. */
   const noRetries = () =>
     t.run((ctx) =>

@@ -26,9 +26,9 @@ describe("the new automation page", () => {
 
   test("picking the empty canvas makes the automation and opens it in place of this page", async () => {
     renderInApp(<NewAutomationView />);
-    mutationOf(api.automations.create).mockResolvedValueOnce("auto_7");
+    mutationOf(api.automations.automations.create).mockResolvedValueOnce("auto_7");
     await userEvent.setup().click(screen.getAllByRole("button", { name: /Empty canvas/ })[0]);
-    expect(mutationOf(api.automations.create)).toHaveBeenCalledWith({
+    expect(mutationOf(api.automations.automations.create)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       name: "New automation",
       starterId: undefined,
@@ -42,7 +42,7 @@ describe("the new automation page", () => {
 
   test("says so when the automation could not be made", async () => {
     renderInApp(<NewAutomationView />);
-    mutationOf(api.automations.create).mockRejectedValueOnce(new Error("offline"));
+    mutationOf(api.automations.automations.create).mockRejectedValueOnce(new Error("offline"));
     await userEvent.setup().click(screen.getAllByRole("button", { name: /Empty canvas/ })[0]);
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(replaced).not.toHaveBeenCalled();
@@ -83,7 +83,7 @@ describe("a template picked before the tour shows", () => {
     // Whether the tour was had is not known yet, as on a slow connection.
     answerQuery(api.tours.ended, undefined);
     let made: (id: string) => void = () => {};
-    mutationOf(api.automations.create).mockReturnValueOnce(
+    mutationOf(api.automations.automations.create).mockReturnValueOnce(
       new Promise<string>((resolve) => (made = resolve)),
     );
     const view = renderInApp(

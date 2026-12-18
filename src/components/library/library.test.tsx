@@ -205,7 +205,7 @@ describe("the Library's Recently Made tab", () => {
   beforeEach(() => {
     place.pathname = "/library";
     place.search = "";
-    answerQuery(api.automations.list, [{ _id: "auto_1", name: "Shorts" }]);
+    answerQuery(api.automations.automations.list, [{ _id: "auto_1", name: "Shorts" }]);
     answerQuery(api.outputs.byRun, []);
     answerQuery(api.outputs.byHand, []);
   });

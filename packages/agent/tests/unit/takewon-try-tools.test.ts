@@ -109,25 +109,35 @@ describe("list_uploads", () => {
 
 describe("try_automation", () => {
   it("tries the open automation and gives the address of the run", async () => {
-    answers["automations:tryOnUpload"] = () => ({ runId: "run_1", fileName: "talk.mp4" });
+    answers["automations/automations:tryOnUpload"] = () => ({
+      runId: "run_1",
+      fileName: "talk.mp4",
+    });
     expect(await run(tryAutomation, {})).toEqual({
       runId: "run_1",
       fileName: "talk.mp4",
       address: "/automations/auto_1/runs/run_1",
     });
     expect(calls).toEqual([
-      { kind: "action", name: "automations:tryOnUpload", args: { automationId: "auto_1" } },
+      {
+        kind: "action",
+        name: "automations/automations:tryOnUpload",
+        args: { automationId: "auto_1" },
+      },
     ]);
   });
 
   it("passes on the upload asked for", async () => {
-    answers["automations:tryOnUpload"] = () => ({ runId: "run_2", fileName: "song.mp3" });
+    answers["automations/automations:tryOnUpload"] = () => ({
+      runId: "run_2",
+      fileName: "song.mp3",
+    });
     await run(tryAutomation, { automationId: "auto_9", uploadId: "up_1" });
     expect(calls[0]?.args).toEqual({ automationId: "auto_9", uploadId: "up_1" });
   });
 
   it("gives the dashboard's own reason when it cannot", async () => {
-    answers["automations:tryOnUpload"] = () => {
+    answers["automations/automations:tryOnUpload"] = () => {
       throw Object.assign(new Error("x"), {
         data: {
           message: "There are no uploads to try it on. Add a file to the Library first.",
@@ -214,7 +224,7 @@ describe("check_run", () => {
 
   it("waits while the run is going, and answers once it stops", async () => {
     let asked = 0;
-    answers["runs:get"] = () =>
+    answers["automations/runs:get"] = () =>
       ++asked < 2
         ? runView("running", [
             { nodeId: "clips", status: "running", error: null, outputs: [], retries: 0 },
@@ -238,7 +248,7 @@ describe("check_run", () => {
   }, 15_000);
 
   it("does not wait on a run that is waiting for a person", async () => {
-    answers["runs:get"] = () => runView("waiting", []);
+    answers["automations/runs:get"] = () => runView("waiting", []);
     const report = (await run(checkRun, { runId: "run_1", waitSeconds: 60 })) as ReturnType<
       typeof runReport
     >;
@@ -248,7 +258,7 @@ describe("check_run", () => {
   });
 
   it("says so when there is no such run", async () => {
-    answers["runs:get"] = () => null;
+    answers["automations/runs:get"] = () => null;
     await expect(run(checkRun, { runId: "nope", waitSeconds: 0 })).rejects.toThrow(/no such run/);
   });
 });
@@ -278,7 +288,7 @@ describe("list_runs", () => {
   ];
 
   it("lists the team's runs newest first, with the address of each", async () => {
-    answers["runs:listForTeam"] = () => ({ runs: rows, failedCount: 0 });
+    answers["automations/runs:listForTeam"] = () => ({ runs: rows, failedCount: 0 });
     const out = (await run(listRuns, { status: "all", limit: 10 })) as {
       runs: {
         runId: string;
@@ -297,7 +307,7 @@ describe("list_runs", () => {
   });
 
   it("finds one automation's runs by its name, whatever the case", async () => {
-    answers["runs:listForTeam"] = () => ({ runs: rows, failedCount: 0 });
+    answers["automations/runs:listForTeam"] = () => ({ runs: rows, failedCount: 0 });
     const out = (await run(listRuns, {
       automation: "approval TEST",
       status: "all",

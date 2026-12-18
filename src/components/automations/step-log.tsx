@@ -69,7 +69,7 @@ export function StepLog({ runStepId, title }: { runStepId: Id<"runSteps">; title
 }
 
 function LogBody({ runStepId, title }: { runStepId: Id<"runSteps">; title: string }) {
-  const log = useQuery(api.runs.stepLog, { runStepId });
+  const log = useQuery(api.automations.runs.stepLog, { runStepId });
   const nameOf = useFileName();
   if (log === undefined) return <Spinner className="mt-2 size-4" />;
   if (log === null || (log.jobs.length === 0 && log.tries.length === 0)) {

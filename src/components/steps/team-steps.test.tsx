@@ -38,7 +38,7 @@ function Picker() {
 
 describe("the team's steps in the browser's catalog", () => {
   test("are known to the catalog the canvas draws from", () => {
-    answerQuery(api.teamSteps.list, [BLUR]);
+    answerQuery(api.automations.teamSteps.list, [BLUR]);
     renderInApp(
       <TeamStepsSync organizationId={TEAM.id}>
         <Picker />

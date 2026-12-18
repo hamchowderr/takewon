@@ -46,7 +46,7 @@ describe("set_up_follow_on", () => {
     });
     expect(calls).toEqual([
       {
-        name: "automations:setUpFollowOn",
+        name: "automations/automations:setUpFollowOn",
         args: { automationId: "auto_open", starterId: "brand-every-clip" },
       },
     ]);

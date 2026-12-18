@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { logicNote } from "./step-sentence";
 import { type ShownStepStatus, shownStatus, StatusIcon } from "./run-status";
 
-type Latest = NonNullable<FunctionReturnType<typeof api.runs.latestForAutomation>>;
+type Latest = NonNullable<FunctionReturnType<typeof api.automations.runs.latestForAutomation>>;
 
 /** How long a finished run is still pointed to on the canvas. */
 const RECENT_MS = 2 * 60_000;
@@ -26,7 +26,7 @@ type LiveStep = { status: ShownStepStatus; jobCount: number; note?: string };
  * and the run itself, for the badge. Steps are empty once the run has finished.
  */
 export function useLiveRun(automationId: Id<"automations">) {
-  const latest = useQuery(api.runs.latestForAutomation, { automationId }) ?? null;
+  const latest = useQuery(api.automations.runs.latestForAutomation, { automationId }) ?? null;
   const active = latest !== null && (latest.status === "running" || latest.status === "waiting");
   // One map per change to the run, so the canvas only redraws when the run moves on.
   const steps = useMemo(() => {

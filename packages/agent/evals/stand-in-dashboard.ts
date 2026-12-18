@@ -58,18 +58,18 @@ export function standInDashboard() {
 
   async function answer(name: string, args: Record<string, unknown>): Promise<unknown> {
     switch (name) {
-      case "automations:nodeTypes": {
+      case "automations/automations:nodeTypes": {
         const { getNodeType, nodeTypeIndex } = await loadCatalogue();
         if (typeof args.type !== "string") return { index: nodeTypeIndex() };
         const found = getNodeType(args.type);
         if (!found) throw new Error(`There is no step type called ${args.type}.`);
         return { type: found };
       }
-      case "automations:platformGuide":
+      case "automations/automations:platformGuide":
         return (await loadCatalogue()).platformGuideText(args.platforms as string[] | undefined);
-      case "automations:motionGuide":
+      case "automations/automations:motionGuide":
         return { text: (await loadCatalogue()).motionGuideText() };
-      case "automations:list":
+      case "automations/automations:list":
         return [
           {
             _id: "auto_open",
@@ -80,14 +80,14 @@ export function standInDashboard() {
             lastRun: { status: "done" },
           },
         ];
-      case "automations:create": {
+      case "automations/automations:create": {
         const name = String(args.name ?? "New automation");
         drafts.set("auto_new", { name, trigger: { kind: "manual" }, nodes: [], edges: [] });
         return "auto_new";
       }
-      case "automations:describe":
+      case "automations/automations:describe":
         return describe(String(args.automationId));
-      case "automations:change": {
+      case "automations/automations:change": {
         const { applyOperations } = await loadCatalogue();
         const id = String(args.automationId);
         const next = applyOperations(await draftOf(id), args.operations as unknown[]);
@@ -105,10 +105,10 @@ export function standInDashboard() {
             details: { duration: 81 },
           },
         ];
-      case "automations:tryOnUpload":
+      case "automations/automations:tryOnUpload":
         tried = String(args.automationId);
         return { runId: "run_1", fileName: "talk.mp4" };
-      case "runs:get": {
+      case "automations/runs:get": {
         // The try ran every step and stopped at the approval, as a real run would.
         const draft = await draftOf(tried ?? "auto_open");
         const nodes = draft.nodes as { id: string; kind: string }[];
@@ -127,7 +127,7 @@ export function standInDashboard() {
           })),
         };
       }
-      case "workflows:describeFor":
+      case "automations/workflows:describeFor":
         // In no workflow yet; one made from it would be the automation alone.
         return {
           workflow: null,

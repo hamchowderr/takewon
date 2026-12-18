@@ -76,7 +76,7 @@ async function captionRun(
       return { step, jobs: jobs.filter((job) => job !== null) };
     });
   const finish = (jobId: Id<"jobs">, result: unknown, ok = true) =>
-    t.mutation(internal.jobs.finish, {
+    t.mutation(internal.automations.jobs.finish, {
       jobId,
       ok,
       result,

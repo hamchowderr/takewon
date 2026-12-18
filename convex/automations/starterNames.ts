@@ -1,7 +1,7 @@
 import { STARTERS } from "@takewon/automation-core";
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
-import { internalMutation } from "./_generated/server";
+import { internal } from "../_generated/api";
+import { internalMutation } from "../_generated/server";
 
 const PAGE = 200;
 
@@ -36,7 +36,7 @@ export const titleCase = internalMutation({
       if (name) await ctx.db.patch(automation._id, { name });
     }
     if (!page.isDone) {
-      await ctx.scheduler.runAfter(0, internal.starterNames.titleCase, {
+      await ctx.scheduler.runAfter(0, internal.automations.starterNames.titleCase, {
         cursor: page.continueCursor,
       });
     }

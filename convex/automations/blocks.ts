@@ -1,15 +1,15 @@
 import { v } from "convex/values";
 
-import { components, internal } from "./_generated/api";
+import { components, internal } from "../_generated/api";
 import {
   type ActionCtx,
   internalAction,
   internalMutation,
   internalQuery,
   type MutationCtx,
-} from "./_generated/server";
-import { createAuth } from "./auth";
-import { blockOf } from "./lib/access";
+} from "../_generated/server";
+import { createAuth } from "../auth";
+import { blockOf } from "../lib/access";
 
 // For the operator: block a team or a person, and take it back.
 //
@@ -95,7 +95,7 @@ export const blockUser = internalAction({
   handler: async (ctx, args): Promise<string | null> => {
     const userId = await personId(ctx, args);
     if (!userId) return null;
-    await ctx.runMutation(internal.blocks.put, {
+    await ctx.runMutation(internal.automations.blocks.put, {
       kind: "user",
       targetId: userId,
       reason: args.reason,
@@ -113,7 +113,7 @@ export const unblockUser = internalAction({
   handler: async (ctx, args): Promise<string | null> => {
     const userId = await personId(ctx, args);
     if (!userId) return null;
-    await ctx.runMutation(internal.blocks.remove, { kind: "user", targetId: userId });
+    await ctx.runMutation(internal.automations.blocks.remove, { kind: "user", targetId: userId });
     return userId;
   },
 });

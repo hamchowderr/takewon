@@ -46,7 +46,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("the live run on the editor's canvas", () => {
   test("while a run goes, each step it reached carries its state", () => {
-    answerQuery(api.runs.latestForAutomation, latest());
+    answerQuery(api.automations.runs.latestForAutomation, latest());
     const { result } = renderHook(() => useLiveRun(AUTOMATION));
     expect(result.current.active).toBe(true);
     expect(result.current.steps.get("caption")).toMatchObject({ status: "running", jobCount: 1 });
@@ -55,7 +55,7 @@ describe("the live run on the editor's canvas", () => {
 
   test("a step waiting to try again shows as trying again", () => {
     answerQuery(
-      api.runs.latestForAutomation,
+      api.automations.runs.latestForAutomation,
       latest({ steps: [{ nodeId: "caption", status: "running", jobCount: 1, retryAt: NOW }] }),
     );
     const { result } = renderHook(() => useLiveRun(AUTOMATION));
@@ -63,7 +63,10 @@ describe("the live run on the editor's canvas", () => {
   });
 
   test("once the run has finished, the canvas goes back to plain steps", () => {
-    answerQuery(api.runs.latestForAutomation, latest({ status: "done", finishedAt: NOW }));
+    answerQuery(
+      api.automations.runs.latestForAutomation,
+      latest({ status: "done", finishedAt: NOW }),
+    );
     const { result } = renderHook(() => useLiveRun(AUTOMATION));
     expect(result.current.active).toBe(false);
     expect(result.current.steps.size).toBe(0);

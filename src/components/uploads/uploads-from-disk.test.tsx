@@ -199,7 +199,7 @@ describe("uploading in the desktop app", () => {
       files: [],
       next: null,
     });
-    answerQuery(api.automations.list, []);
+    answerQuery(api.automations.automations.list, []);
     answerQuery(api.outputs.byRun, []);
     answerQuery(api.outputs.byHand, []);
     answerQuery(api.storage.listUploads, [row("u9", "Keynote.mov", "uploading")]);

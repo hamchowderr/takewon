@@ -112,7 +112,7 @@ describe("meetings shared with you", () => {
     expect(job.input).toMatchObject({
       file_url: `${GRAPH}/drives/drive-ana/items/shared-1/content`,
     });
-    await setup.t.action(internal.jobs.dispatch, { jobId: job._id });
+    await setup.t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     expect(toolkitCalls[0].body.file_url).toBe("https://onedrive.test/dl/shared-1?t=shared");
 
     // Switched off, a new shared recording waits.
@@ -167,7 +167,7 @@ describe("meetings shared with you", () => {
     await setup.t.action(internal.integrations.microsoft.check, { connectionId: row._id });
     const [job] = await jobs(setup.t);
     setSharedFiles([]);
-    await setup.t.action(internal.jobs.dispatch, { jobId: job._id });
+    await setup.t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     const [one] = await setup.t.run((ctx) => ctx.db.query("microsoftImports").collect());
     expect(one).toMatchObject({
       status: "failed",
@@ -262,7 +262,7 @@ describe("channel meetings", () => {
     expect(job.input).toMatchObject({
       file_url: `${GRAPH}/drives/drive-video/items/chan-1/content`,
     });
-    await setup.t.action(internal.jobs.dispatch, { jobId: job._id });
+    await setup.t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     expect(toolkitCalls[0].body.file_url).toBe("https://sharepoint.test/dl/chan-1?t=channel");
 
     // Looking again brings nothing in twice.

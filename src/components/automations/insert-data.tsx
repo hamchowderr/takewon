@@ -22,7 +22,7 @@ export interface InsertSource {
 export function useLastRun(automationId: string | undefined): LastRunData | null {
   return (
     useQuery(
-      api.insertData.lastRun,
+      api.automations.insertData.lastRun,
       automationId ? { automationId: automationId as Id<"automations"> } : "skip",
     ) ?? null
   );

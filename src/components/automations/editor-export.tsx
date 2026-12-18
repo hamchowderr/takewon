@@ -94,7 +94,7 @@ function Row(props: { name: string; note: string; busy?: boolean; onDownload: ()
 export function EditorExport({ runId }: { runId: Id<"runs"> }) {
   const [open, setOpen] = useState(false);
   // The files are made when asked for, so nothing is fetched until the dialog opens.
-  const result = useQuery(api.runs.editorFiles, open ? { runId } : "skip");
+  const result = useQuery(api.automations.runs.editorFiles, open ? { runId } : "skip");
   const [saving, setSaving] = useState(false);
   // In the desktop app everything can go straight into one folder on this computer.
   const [desktop] = useState(inDesktopApp);

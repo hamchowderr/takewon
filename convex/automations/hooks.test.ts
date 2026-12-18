@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
-import { sameSecret } from "./lib/hmac";
-import { readHookCall, signCallback } from "./lib/hooks";
-import { addPerson, addTeam, backend } from "./test.setup";
+import { internal } from "../_generated/api";
+import type { Doc, Id } from "../_generated/dataModel";
+import { sameSecret } from "../lib/hmac";
+import { readHookCall, signCallback } from "../lib/hooks";
+import { addPerson, addTeam, backend } from "../test.setup";
 
 type Node = Doc<"automations">["nodes"][number];
 
@@ -113,7 +113,7 @@ describe("the webhook address", () => {
     });
     expect((await call({}, { "idempotency-key": "weekly" })).status).toBe(202);
     expect(await runs()).toHaveLength(2);
-    await t.mutation(internal.hooks.forgetOldCalls, {});
+    await t.mutation(internal.automations.hooks.forgetOldCalls, {});
     expect(await t.run((ctx) => ctx.db.query("hookCalls").collect())).toHaveLength(1);
   });
 

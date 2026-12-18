@@ -55,7 +55,7 @@ async function clipsFor(platform: string, duration: number) {
   // The step first reads the video (its length, then its pauses).
   const probes = (await look()).jobs;
   for (const job of probes) {
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: job._id as Id<"jobs">,
       ok: true,
       result: job.stepId === "media-metadata" ? { duration, width: 1920, height: 1080 } : [],
@@ -107,7 +107,7 @@ describe("clips made to fit each platform", () => {
 describe("the platform guide the agent reads", () => {
   test("gives the platforms asked for, from their own specs", async () => {
     const { maya } = await clipsFor("TikTok", 30);
-    const { text, unknown } = await maya.as.query(api.automations.platformGuide, {
+    const { text, unknown } = await maya.as.query(api.automations.automations.platformGuide, {
       platforms: ["TikTok", "instagram reels"],
     });
     expect(unknown).toEqual([]);
@@ -119,15 +119,17 @@ describe("the platform guide the agent reads", () => {
 
   test("gives every platform when none is named, and names the ones it does not know", async () => {
     const { maya } = await clipsFor("TikTok", 30);
-    const all = await maya.as.query(api.automations.platformGuide, {});
+    const all = await maya.as.query(api.automations.automations.platformGuide, {});
     expect(all.text).toContain("## YouTube Shorts");
     expect(all.text).toContain("## Twitch clips");
-    const odd = await maya.as.query(api.automations.platformGuide, { platforms: ["Myspace"] });
+    const odd = await maya.as.query(api.automations.automations.platformGuide, {
+      platforms: ["Myspace"],
+    });
     expect(odd.unknown).toEqual(["Myspace"]);
   });
 
   test("is closed to visitors", async () => {
     const { t } = await clipsFor("TikTok", 30);
-    await expect(t.query(api.automations.platformGuide, {})).rejects.toThrow(/Sign in/);
+    await expect(t.query(api.automations.automations.platformGuide, {})).rejects.toThrow(/Sign in/);
   });
 });

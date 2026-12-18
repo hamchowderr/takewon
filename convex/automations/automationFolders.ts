@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
-import { mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
-import { requireMember } from "./lib/authz";
+import type { Id } from "../_generated/dataModel";
+import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/server";
+import { requireMember } from "../lib/authz";
 
 /** The most folders one team keeps, and the longest name one can have. */
 export const MAX_FOLDERS = 200;

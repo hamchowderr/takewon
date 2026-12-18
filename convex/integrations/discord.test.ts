@@ -315,7 +315,7 @@ describe("the agent in Discord once nothing new can start", () => {
       for (const trial of await ctx.db.query("teamTrials").collect())
         await ctx.db.delete(trial._id);
     });
-    await t.mutation(internal.blocks.blockTeam, { organizationId: team });
+    await t.mutation(internal.automations.blocks.blockTeam, { organizationId: team });
     expect(
       await (await askPerson(t, { guildId: SERVER.id, discordUserId: JORDAN.id })).json(),
     ).toMatchObject({ ok: false, reason: "refused", message: expect.stringMatching(/paused/) });

@@ -115,7 +115,7 @@ function DeleteFolder({
   folder: Extract<FolderDialogState, { mode: "delete" }>;
   onClose: () => void;
 }) {
-  const removeFolder = useMutation(api.automationFolders.remove);
+  const removeFolder = useMutation(api.automations.automationFolders.remove);
   return (
     <>
       <DialogHeader>
@@ -158,8 +158,8 @@ function FolderNameForm({
   onName: (name: string) => void;
   onClose: () => void;
 }) {
-  const createFolder = useMutation(api.automationFolders.create);
-  const renameFolder = useMutation(api.automationFolders.rename);
+  const createFolder = useMutation(api.automations.automationFolders.create);
+  const renameFolder = useMutation(api.automations.automationFolders.rename);
   const renaming = dialog?.mode === "rename" ? dialog : null;
   return (
     <form

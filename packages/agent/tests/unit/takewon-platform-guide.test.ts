@@ -44,7 +44,9 @@ afterEach(() => {
 describe("platform_guide", () => {
   it("asks the dashboard's guide for the platforms named", async () => {
     const result = await platformGuide.execute?.({ platforms: ["TikTok"] }, ctx);
-    expect(calls).toEqual([{ name: "automations:platformGuide", args: { platforms: ["TikTok"] } }]);
+    expect(calls).toEqual([
+      { name: "automations/automations:platformGuide", args: { platforms: ["TikTok"] } },
+    ]);
     expect(result).toEqual({ text: "## TikTok (short vertical video)", unknown: [] });
   });
 

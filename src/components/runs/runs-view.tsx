@@ -24,7 +24,7 @@ import { errorMessage, formatDuration } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { dayAndTime, exactly } from "@/lib/when";
 
-type Row = FunctionReturnType<typeof api.runs.listForTeam>["runs"][number];
+type Row = FunctionReturnType<typeof api.automations.runs.listForTeam>["runs"][number];
 type Show = "all" | "failed";
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -46,9 +46,12 @@ export function RunsView() {
   const router = useRouter();
   const pathname = usePathname();
   const show: Show = useSearchParams().get("show") === "failed" ? "failed" : "all";
-  const data = useQuery(api.runs.listForTeam, { organizationId: team.id, status: show });
-  const pickUp = useMutation(api.runs.pickUp);
-  const pickUpMany = useMutation(api.runs.pickUpMany);
+  const data = useQuery(api.automations.runs.listForTeam, {
+    organizationId: team.id,
+    status: show,
+  });
+  const pickUp = useMutation(api.automations.runs.pickUp);
+  const pickUpMany = useMutation(api.automations.runs.pickUpMany);
   const [chosen, setChosen] = useState<Set<Id<"runs">>>(new Set());
   const [busy, setBusy] = useState(false);
 

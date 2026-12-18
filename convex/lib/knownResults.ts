@@ -107,7 +107,7 @@ export async function finishFromEarlier(
   earlier: Doc<"jobs"> | null,
 ): Promise<void> {
   if (!earlier) return;
-  await ctx.scheduler.runAfter(0, internal.jobs.finish, {
+  await ctx.scheduler.runAfter(0, internal.automations.jobs.finish, {
     jobId,
     ok: true,
     result: earlier.result,

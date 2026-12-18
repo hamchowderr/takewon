@@ -1,12 +1,12 @@
 import { type AutomationDraft, triggerWithId } from "@takewon/automation-core";
-import { reachedBefore } from "./lib/testFrom";
+import { reachedBefore } from "../lib/testFrom";
 import { v } from "convex/values";
-import { internalMutation, internalQuery, mutation } from "./_generated/server";
-import { storageConnection } from "./lib/bucket";
-import { nodeValidator } from "./tables/validators";
-import { startRun } from "./lib/runStart";
-import { fail, loadForMember, workingCopy } from "./lib/automationRules";
-import { knownTrigger, pickUpload, withWorkingCopy } from "./lib/automationEdits";
+import { internalMutation, internalQuery, mutation } from "../_generated/server";
+import { storageConnection } from "../lib/bucket";
+import { nodeValidator } from "../tables/validators";
+import { startRun } from "../lib/runStart";
+import { fail, loadForMember, workingCopy } from "../lib/automationRules";
+import { knownTrigger, pickUpload, withWorkingCopy } from "../lib/automationEdits";
 
 /** The upload a try run would use, and the team's storage to make its link. Members only. */
 export const tryTarget = internalQuery({

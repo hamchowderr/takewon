@@ -110,7 +110,7 @@ describe("the chain view", () => {
   });
 
   test("builds a suggestion in one click and stays on the chain", async () => {
-    mutationOf(api.automations.setUpFollowOn).mockResolvedValue({
+    mutationOf(api.automations.automations.setUpFollowOn).mockResolvedValue({
       automationId: "auto_post",
       on: false,
       problem: "Connect a toolkit in Settings, under Toolkit, first.",
@@ -123,7 +123,7 @@ describe("the chain view", () => {
     const card = screen.getByRole("article", { name: "Suggested: Ready To Post" });
     expect(within(card).getByText("Goes well after Brand Every Clip")).toBeInTheDocument();
     await userEvent.click(within(card).getByRole("button", { name: "Build Ready To Post" }));
-    expect(mutationOf(api.automations.setUpFollowOn)).toHaveBeenCalledWith({
+    expect(mutationOf(api.automations.automations.setUpFollowOn)).toHaveBeenCalledWith({
       automationId: BRAND,
       starterId: "ready-to-post",
     });
@@ -134,7 +134,7 @@ describe("the chain view", () => {
   });
 
   test("counts the linked automations above the canvas", () => {
-    answerQuery(api.automationFollowOns.chainView, VIEW);
+    answerQuery(api.automations.automationFollowOns.chainView, VIEW);
     renderInApp(<ChainView automationId={BRAND} />);
     expect(
       screen.getByText(/^3 automations that start each other\. Each still runs on its own/),
@@ -142,7 +142,7 @@ describe("the chain view", () => {
   });
 
   test("says when nothing is linked yet", () => {
-    answerQuery(api.automationFollowOns.chainView, {
+    answerQuery(api.automations.automationFollowOns.chainView, {
       columns: [[CLIPS]],
       links: [],
       automations: [member(CLIPS, "social-clips")],

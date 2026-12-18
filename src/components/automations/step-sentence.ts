@@ -11,7 +11,7 @@ import {
 } from "@takewon/automation-core";
 import type { FunctionReturnType } from "convex/server";
 
-type RunStep = NonNullable<FunctionReturnType<typeof api.runs.get>>["steps"][number];
+type RunStep = NonNullable<FunctionReturnType<typeof api.automations.runs.get>>["steps"][number];
 
 type AgentFile = NonNullable<RunStep["files"]>[number];
 

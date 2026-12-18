@@ -166,7 +166,7 @@ describe("captions in another language", () => {
     expect(hearing.step.stage).toBe("hear");
     expect(hearing.jobs.map((job) => job.stepId)).toEqual(["media-transcribe"]);
     expect(hearing.jobs[0].input).toMatchObject({ media_url: VIDEO, word_timestamps: true });
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: hearing.jobs[0]._id,
       ok: true,
       result: { segments: SEGMENTS },
@@ -219,7 +219,7 @@ describe("captions in another language", () => {
     expect(burn.filters[0].filter).toBe(
       `[0:v]ass='https://bucket.example/${key}?method=GET',setsar=1[v]`,
     );
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: burning.jobs[0]._id,
       ok: true,
       result: { file_url: "https://files.example/out/cave-es.mp4" },
@@ -229,7 +229,7 @@ describe("captions in another language", () => {
     expect(done.step.outputs).toEqual(["https://files.example/out/cave-es.mp4"]);
 
     // What it cost is on the run, and the translation is kept.
-    const run = await maya.as.query(api.runs.get, { runId });
+    const run = await maya.as.query(api.automations.runs.get, { runId });
     expect(run!.aiSpent).toBeGreaterThan(0);
     const kept = await t.run((ctx) => ctx.db.query("captionTranslations").collect());
     expect(kept).toHaveLength(1);
@@ -247,7 +247,7 @@ describe("captions in another language", () => {
     const { sent } = stubs();
     const first = await start(TRIGGER);
     const hearing = await caption(first);
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: hearing.jobs[0]._id,
       ok: true,
       result: { segments: SEGMENTS },
@@ -270,7 +270,7 @@ describe("captions in another language", () => {
     stubs();
     const runId = await start({ file_url: VIDEO });
     const hearing = await caption(runId);
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: hearing.jobs[0]._id,
       ok: true,
       result: { segments: SEGMENTS },
@@ -278,7 +278,7 @@ describe("captions in another language", () => {
     await t.action(internal.disclosure.hear, { runStepId: hearing.step._id });
     const reading = await caption(runId);
     expect(reading.step.stage).toBe("size");
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: reading.jobs[0]._id,
       ok: true,
       result: { width: 1920, height: 1080, duration: 5 },
@@ -298,7 +298,7 @@ describe("captions in another language", () => {
     const { sent } = stubs(() => Response.json({ answer: "Sorry, no.", usage: {} }));
     const runId = await start(TRIGGER);
     const hearing = await caption(runId);
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: hearing.jobs[0]._id,
       ok: true,
       result: { segments: SEGMENTS },

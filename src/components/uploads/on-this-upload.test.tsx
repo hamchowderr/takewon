@@ -41,7 +41,7 @@ describe("On this upload", () => {
   });
 
   test("says what every upload gets, and lets one automation sit out", () => {
-    answerQuery(api.automations.runOnUpload, [
+    answerQuery(api.automations.automations.runOnUpload, [
       { _id: "a1", name: "Podcast clips", fileTypes: ["video"] },
       { _id: "a2", name: "Captions", fileTypes: ["any"] },
     ]);
@@ -62,7 +62,7 @@ describe("On this upload", () => {
   });
 
   test("says nothing runs by itself when none is set to", () => {
-    answerQuery(api.automations.runOnUpload, []);
+    answerQuery(api.automations.automations.runOnUpload, []);
     renderInApp(<Host />);
     expect(screen.getByText(/No automation runs on uploads by itself/)).toBeTruthy();
     expect(screen.queryByRole("checkbox")).toBeNull();
@@ -70,7 +70,7 @@ describe("On this upload", () => {
 
   test("Brand: Me sends the next files in your own kit", async () => {
     const user = userEvent.setup();
-    answerQuery(api.automations.runOnUpload, [
+    answerQuery(api.automations.automations.runOnUpload, [
       { _id: "a1", name: "Podcast clips", fileTypes: ["video"] },
     ]);
     picker(true);
@@ -83,7 +83,7 @@ describe("On this upload", () => {
   });
 
   test("a team of one, with only the team's kit, gets no brand choice", () => {
-    answerQuery(api.automations.runOnUpload, [
+    answerQuery(api.automations.automations.runOnUpload, [
       { _id: "a1", name: "Podcast clips", fileTypes: ["video"] },
     ]);
     picker(false);

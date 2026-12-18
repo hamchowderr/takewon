@@ -25,7 +25,7 @@ const WAITING = {
 
 /** One job, live: its status, then its files and data once the toolkit reports back. */
 export function JobResult({ jobId }: { jobId: Id<"jobs"> }) {
-  const job = useQuery(api.jobs.get, { jobId });
+  const job = useQuery(api.automations.jobs.get, { jobId });
 
   if (job === undefined) return <Skeleton className="h-24 rounded-lg" />;
   if (job === null) return <p className="text-muted-foreground text-sm">This job is gone.</p>;

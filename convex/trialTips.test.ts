@@ -324,7 +324,7 @@ describe("the clips-ready tip shows the person's own clips", () => {
     );
 
   const finishJob = (t: Backend, jobId: Id<"jobs">, ok: boolean, url?: string) =>
-    t.mutation(internal.jobs.finish, {
+    t.mutation(internal.automations.jobs.finish, {
       jobId,
       ok,
       ...(ok ? { result: url } : { error: "No luck." }),

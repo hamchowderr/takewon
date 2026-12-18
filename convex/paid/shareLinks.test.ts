@@ -51,7 +51,7 @@ async function setUp() {
 describe("share links that just work", () => {
   test("a step run by hand gets the file, not Drive's preview page", async () => {
     const { t, team, maya } = await setUp();
-    const jobId = await maya.as.mutation(api.jobs.run, {
+    const jobId = await maya.as.mutation(api.automations.jobs.run, {
       organizationId: team,
       stepId: "media-metadata",
       input: { media_url: DRIVE },
@@ -63,7 +63,7 @@ describe("share links that just work", () => {
   test("a folder link is refused with a reason a person can act on", async () => {
     const { team, maya } = await setUp();
     await expect(
-      maya.as.mutation(api.jobs.run, {
+      maya.as.mutation(api.automations.jobs.run, {
         organizationId: team,
         stepId: "media-metadata",
         input: { media_url: "https://www.dropbox.com/scl/fo/abc/xyz?rlkey=k&dl=0" },
@@ -73,7 +73,7 @@ describe("share links that just work", () => {
 
   test("a run started with a share link works on the download link from its first step", async () => {
     const { t, maya, automationId } = await setUp();
-    const runId = await maya.as.mutation(api.automationTries.testStep, {
+    const runId = await maya.as.mutation(api.automations.automationTries.testStep, {
       automationId,
       node: {
         id: "caption",
@@ -100,7 +100,7 @@ describe("share links that just work", () => {
 
   test("a folder link in an automation fails the step and says why", async () => {
     const { t, maya, automationId } = await setUp();
-    const runId = await maya.as.mutation(api.automationTries.testStep, {
+    const runId = await maya.as.mutation(api.automations.automationTries.testStep, {
       automationId,
       node: {
         id: "caption",

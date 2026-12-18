@@ -46,7 +46,7 @@ describe("Caption video given a picture", () => {
         finishedAt: null,
       });
     });
-    await t.mutation(internal.jobs.finish, { jobId, token: "token", ok: false, error });
+    await t.mutation(internal.automations.jobs.finish, { jobId, token: "token", ok: false, error });
     return (await t.run((ctx) => ctx.db.get(jobId as Id<"jobs">)))!;
   }
 

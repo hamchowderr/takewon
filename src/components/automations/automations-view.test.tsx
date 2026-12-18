@@ -54,10 +54,10 @@ const FOLDERS = [
 function show(automations: unknown[], search = "") {
   place.pathname = "/automations";
   place.search = search;
-  answerQuery(api.automations.list, automations);
+  answerQuery(api.automations.automations.list, automations);
   answerQuery(api.clients.list, CLIENTS);
-  answerQuery(api.automationFolders.list, FOLDERS);
-  answerQuery(api.runs.waitingApprovals, []);
+  answerQuery(api.automations.automationFolders.list, FOLDERS);
+  answerQuery(api.automations.runs.waitingApprovals, []);
   return renderInApp(<AutomationsView />);
 }
 
@@ -82,10 +82,10 @@ describe("the Automations page", () => {
   test("with nothing made yet, offers templates under one New Automation button", () => {
     place.pathname = "/automations";
     place.search = "";
-    answerQuery(api.automations.list, []);
+    answerQuery(api.automations.automations.list, []);
     answerQuery(api.clients.list, CLIENTS);
-    answerQuery(api.automationFolders.list, []);
-    answerQuery(api.runs.waitingApprovals, []);
+    answerQuery(api.automations.automationFolders.list, []);
+    answerQuery(api.automations.runs.waitingApprovals, []);
     renderInApp(<AutomationsView />);
     expect(screen.getByText("Start from a template")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /New automation/ })).toHaveLength(1);
@@ -130,7 +130,7 @@ describe("the Automations page", () => {
   });
 
   test("suggests what goes well with the team's automations below the list, not in a folder", () => {
-    answerQuery(api.automationFollowOns.teamFollowOns, [
+    answerQuery(api.automations.automationFollowOns.teamFollowOns, [
       { automationId: "a1", automationName: "Daily reel", starterId: "brand-every-clip" },
     ]);
     const { unmount } = show([automation("a1", { name: "Daily reel" })]);
@@ -170,7 +170,7 @@ describe("the Automations page", () => {
     await user.type(within(dialog).getByLabelText("Folder name"), "Podcasts");
     await user.click(within(dialog).getByRole("button", { name: "Create folder" }));
     await waitFor(() =>
-      expect(mutationOf(api.automationFolders.create)).toHaveBeenCalledWith({
+      expect(mutationOf(api.automations.automationFolders.create)).toHaveBeenCalledWith({
         organizationId: "team_1",
         name: "Podcasts",
       }),
@@ -188,7 +188,7 @@ describe("the Automations page", () => {
     await user.type(name, "Reels");
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
-      expect(mutationOf(api.automationFolders.rename)).toHaveBeenCalledWith({
+      expect(mutationOf(api.automations.automationFolders.rename)).toHaveBeenCalledWith({
         folderId: "shorts",
         name: "Reels",
       }),
@@ -201,7 +201,9 @@ describe("the Automations page", () => {
     );
     await user.click(screen.getByRole("button", { name: "Delete folder" }));
     await waitFor(() =>
-      expect(mutationOf(api.automationFolders.remove)).toHaveBeenCalledWith({ folderId: "shorts" }),
+      expect(mutationOf(api.automations.automationFolders.remove)).toHaveBeenCalledWith({
+        folderId: "shorts",
+      }),
     );
   });
 
@@ -210,7 +212,7 @@ describe("the Automations page", () => {
     show([automation("a1", { name: "Daily reel" })]);
     fireEvent.click(screen.getByRole("switch", { name: "Daily reel is off" }));
     await waitFor(() =>
-      expect(mutationOf(api.automations.setEnabled)).toHaveBeenCalledWith({
+      expect(mutationOf(api.automations.automations.setEnabled)).toHaveBeenCalledWith({
         automationId: "a1",
         enabled: true,
       }),
@@ -219,7 +221,7 @@ describe("the Automations page", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Move to folder" }));
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Shorts" }));
     await waitFor(() =>
-      expect(mutationOf(api.automationFolders.moveAutomation)).toHaveBeenCalledWith({
+      expect(mutationOf(api.automations.automationFolders.moveAutomation)).toHaveBeenCalledWith({
         automationId: "a1",
         folderId: "shorts",
       }),

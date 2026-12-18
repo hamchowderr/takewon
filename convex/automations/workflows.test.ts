@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { api, internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import { api, internal } from "../_generated/api";
+import type { Doc, Id } from "../_generated/dataModel";
 
-import { addPerson, addTeam, backend } from "./test.setup";
-import { startRun } from "./lib/runStart";
+import { addPerson, addTeam, backend } from "../test.setup";
+import { startRun } from "../lib/runStart";
 
 const FILE = "https://files.example/uploads/creator_take.mp4";
 const CUT = "https://files.example/out/cut.mp4";
@@ -125,7 +125,7 @@ async function setUp() {
     );
 
   const finish = (jobId: Id<"jobs">, result: string | null) =>
-    t.mutation(internal.jobs.finish, {
+    t.mutation(internal.automations.jobs.finish, {
       jobId,
       ok: result !== null,
       ...(result !== null ? { result } : { error: "FFmpeg gave up." }),
@@ -147,7 +147,9 @@ describe("making a workflow", () => {
   test("proposes one from the chain: named after the first, reviewed, reviewers from its approvals", async () => {
     const { maya, chain } = await setUp();
     const { cut, captions } = await chain();
-    const seen = await maya.as.query(api.workflows.forAutomation, { automationId: captions });
+    const seen = await maya.as.query(api.automations.workflows.forAutomation, {
+      automationId: captions,
+    });
     expect(seen?.workflow).toBeNull();
     expect(seen?.proposal).toMatchObject({
       name: "Cut",
@@ -166,13 +168,13 @@ describe("making a workflow", () => {
   test("makes it once, lists it, and refuses a second one for the same chain", async () => {
     const { maya, jon, team, chain } = await setUp();
     const { cut, captions } = await chain();
-    const workflowId = await maya.as.mutation(api.workflows.create, {
+    const workflowId = await maya.as.mutation(api.automations.workflows.create, {
       automationId: cut,
       name: "Weekly UGC",
       kind: "ugc",
       review: { reviewers: [jon.id], timeLimit: 2, timeLimitUnit: "days", whenTimeUp: "approve" },
     });
-    const [listed] = await maya.as.query(api.workflows.list, { organizationId: team });
+    const [listed] = await maya.as.query(api.automations.workflows.list, { organizationId: team });
     expect(listed).toMatchObject({
       workflowId,
       name: "Weekly UGC",
@@ -190,40 +192,44 @@ describe("making a workflow", () => {
     });
     expect(listed.automations.map((each) => each.automationId)).toEqual([cut, captions]);
     await expect(
-      maya.as.mutation(api.workflows.create, { automationId: captions }),
+      maya.as.mutation(api.automations.workflows.create, { automationId: captions }),
     ).rejects.toThrow("already the Weekly UGC workflow");
   });
 
   test("a quick personal job comes without a review, and changing the kind brings its default", async () => {
     const { maya, team, chain } = await setUp();
     const { cut } = await chain();
-    const workflowId = await maya.as.mutation(api.workflows.create, {
+    const workflowId = await maya.as.mutation(api.automations.workflows.create, {
       automationId: cut,
       kind: "quick",
     });
-    const read = async () => (await maya.as.query(api.workflows.list, { organizationId: team }))[0];
+    const read = async () =>
+      (await maya.as.query(api.automations.workflows.list, { organizationId: team }))[0];
     expect((await read()).review.on).toBe(false);
-    await maya.as.mutation(api.workflows.update, { workflowId, kind: "client" });
+    await maya.as.mutation(api.automations.workflows.update, { workflowId, kind: "client" });
     expect((await read()).review.on).toBe(true);
     // Sent together, the person's own choice wins over the kind's default.
-    await maya.as.mutation(api.workflows.update, {
+    await maya.as.mutation(api.automations.workflows.update, {
       workflowId,
       kind: "quick",
       review: { on: true },
     });
     expect((await read()).review.on).toBe(true);
     await expect(
-      maya.as.mutation(api.workflows.update, {
+      maya.as.mutation(api.automations.workflows.update, {
         workflowId,
         review: { timeLimit: 8, timeLimitUnit: "days" },
       }),
     ).rejects.toThrow("6 days at most");
-    await maya.as.mutation(api.workflows.update, {
+    await maya.as.mutation(api.automations.workflows.update, {
       workflowId,
       review: { timeLimit: 3, timeLimitUnit: "hours" },
     });
     expect((await read()).review.timeLimit).toBe(3);
-    await maya.as.mutation(api.workflows.update, { workflowId, review: { timeLimit: 0 } });
+    await maya.as.mutation(api.automations.workflows.update, {
+      workflowId,
+      review: { timeLimit: 0 },
+    });
     expect((await read()).review.timeLimit).toBeUndefined();
   });
 
@@ -233,7 +239,7 @@ describe("making a workflow", () => {
     const client = await t.run((ctx) =>
       ctx.db.insert("clients", { organizationId: team, name: "Brightside", createdBy: maya.id }),
     );
-    const workflowId = await maya.as.mutation(api.workflows.create, {
+    const workflowId = await maya.as.mutation(api.automations.workflows.create, {
       automationId: cut,
       clientId: client,
     });
@@ -241,9 +247,9 @@ describe("making a workflow", () => {
       t.run(async (ctx) => (await ctx.db.get(id))?.clientId);
     expect(await clientOf(cut)).toBe(client);
     expect(await clientOf(captions)).toBe(client);
-    const [listed] = await maya.as.query(api.workflows.list, { organizationId: team });
+    const [listed] = await maya.as.query(api.automations.workflows.list, { organizationId: team });
     expect(listed).toMatchObject({ clientName: "Brightside", kind: "client" });
-    await maya.as.mutation(api.workflows.update, { workflowId, clientId: null });
+    await maya.as.mutation(api.automations.workflows.update, { workflowId, clientId: null });
     expect((await clientOf(captions)) ?? null).toBeNull();
   });
 
@@ -259,7 +265,9 @@ describe("making a workflow", () => {
       { kind: "manual" },
       { clientId: client },
     );
-    const seen = await maya.as.query(api.workflows.forAutomation, { automationId: only });
+    const seen = await maya.as.query(api.automations.workflows.forAutomation, {
+      automationId: only,
+    });
     expect(seen?.proposal).toMatchObject({
       kind: "client",
       clientId: client,
@@ -270,18 +278,25 @@ describe("making a workflow", () => {
   test("switches every automation on or off together, or says which one cannot be", async () => {
     const { t, maya, team, add, chain } = await setUp();
     const { cut, captions } = await chain();
-    const workflowId = await maya.as.mutation(api.workflows.create, { automationId: cut });
-    await maya.as.mutation(api.workflows.setOn, { workflowId, on: true });
+    const workflowId = await maya.as.mutation(api.automations.workflows.create, {
+      automationId: cut,
+    });
+    await maya.as.mutation(api.automations.workflows.setOn, { workflowId, on: true });
     const enabled = (id: Id<"automations">) =>
       t.run(async (ctx) => (await ctx.db.get(id))?.enabled);
     expect([await enabled(cut), await enabled(captions)]).toEqual([true, true]);
-    expect((await maya.as.query(api.workflows.list, { organizationId: team }))[0].on).toBe("on");
+    expect(
+      (await maya.as.query(api.automations.workflows.list, { organizationId: team }))[0].on,
+    ).toBe("on");
 
-    await maya.as.mutation(api.automations.setEnabled, { automationId: cut, enabled: false });
-    expect((await maya.as.query(api.workflows.list, { organizationId: team }))[0].on).toBe(
-      "partly",
-    );
-    await maya.as.mutation(api.workflows.setOn, { workflowId, on: false });
+    await maya.as.mutation(api.automations.automations.setEnabled, {
+      automationId: cut,
+      enabled: false,
+    });
+    expect(
+      (await maya.as.query(api.automations.workflows.list, { organizationId: team }))[0].on,
+    ).toBe("partly");
+    await maya.as.mutation(api.automations.workflows.setOn, { workflowId, on: false });
     expect([await enabled(cut), await enabled(captions)]).toEqual([false, false]);
 
     // A third automation joins by following Captions, but has a step with nothing picked.
@@ -295,9 +310,9 @@ describe("making a workflow", () => {
         when: "done",
       },
     );
-    await expect(maya.as.mutation(api.workflows.setOn, { workflowId, on: true })).rejects.toThrow(
-      /^.*Thumbnail: /,
-    );
+    await expect(
+      maya.as.mutation(api.automations.workflows.setOn, { workflowId, on: true }),
+    ).rejects.toThrow(/^.*Thumbnail: /);
     // All or nothing: the others stayed off.
     expect([await enabled(cut), await enabled(captions), await enabled(broken)]).toEqual([
       false,
@@ -309,9 +324,13 @@ describe("making a workflow", () => {
   test("taking it away leaves the automations as they are", async () => {
     const { maya, team, chain, start, look } = await setUp();
     const { cut } = await chain();
-    const workflowId = await maya.as.mutation(api.workflows.create, { automationId: cut });
-    await maya.as.mutation(api.workflows.remove, { workflowId });
-    expect(await maya.as.query(api.workflows.list, { organizationId: team })).toEqual([]);
+    const workflowId = await maya.as.mutation(api.automations.workflows.create, {
+      automationId: cut,
+    });
+    await maya.as.mutation(api.automations.workflows.remove, { workflowId });
+    expect(await maya.as.query(api.automations.workflows.list, { organizationId: team })).toEqual(
+      [],
+    );
     const runId = await start(cut);
     expect((await look(runId)).run.nodes.map((node) => node.id)).toEqual(["trim", "check"]);
   });
@@ -319,14 +338,20 @@ describe("making a workflow", () => {
   test("only the team's people can see or change it", async () => {
     const { t, maya, team, chain } = await setUp();
     const { cut } = await chain();
-    const workflowId = await maya.as.mutation(api.workflows.create, { automationId: cut });
+    const workflowId = await maya.as.mutation(api.automations.workflows.create, {
+      automationId: cut,
+    });
     const other = await addTeam(t, "Elsewhere");
     const stranger = await addPerson(t, "Sam Stone", [other]);
-    await expect(stranger.as.query(api.workflows.list, { organizationId: team })).rejects.toThrow();
     await expect(
-      stranger.as.mutation(api.workflows.setOn, { workflowId, on: true }),
+      stranger.as.query(api.automations.workflows.list, { organizationId: team }),
     ).rejects.toThrow();
-    await expect(stranger.as.mutation(api.workflows.remove, { workflowId })).rejects.toThrow();
+    await expect(
+      stranger.as.mutation(api.automations.workflows.setOn, { workflowId, on: true }),
+    ).rejects.toThrow();
+    await expect(
+      stranger.as.mutation(api.automations.workflows.remove, { workflowId }),
+    ).rejects.toThrow();
   });
 });
 
@@ -334,13 +359,13 @@ describe("runs of a workflow", () => {
   test("one review at the end: earlier approvals pass through, nothing goes out until it is approved", async () => {
     const { t, maya, jon, chain, start, look, runsOf, finish, caption } = await setUp();
     const { cut, captions } = await chain();
-    const workflowId = await maya.as.mutation(api.workflows.create, {
+    const workflowId = await maya.as.mutation(api.automations.workflows.create, {
       automationId: cut,
       name: "Weekly UGC",
       kind: "ugc",
       review: { reviewers: [jon.id] },
     });
-    await maya.as.mutation(api.workflows.setOn, { workflowId, on: true });
+    await maya.as.mutation(api.automations.workflows.setOn, { workflowId, on: true });
 
     // Cut's own Approval step is passed through, so Captions starts straight away.
     const first = await start(cut);
@@ -380,7 +405,7 @@ describe("runs of a workflow", () => {
     );
     expect(alert).toMatchObject({ recipients: [jon.id], stepName: "Weekly UGC review" });
 
-    await jon.as.mutation(api.runs.decide, {
+    await jon.as.mutation(api.automations.runs.decide, {
       runStepId: waiting.byNode["workflow-review"]._id,
       approved: true,
     });
@@ -392,14 +417,16 @@ describe("runs of a workflow", () => {
   test("a rejected review stops the run", async () => {
     const { maya, chain, start, look, runsOf, finish, caption } = await setUp();
     const { cut, captions } = await chain();
-    const workflowId = await maya.as.mutation(api.workflows.create, { automationId: cut });
-    await maya.as.mutation(api.workflows.setOn, { workflowId, on: true });
+    const workflowId = await maya.as.mutation(api.automations.workflows.create, {
+      automationId: cut,
+    });
+    await maya.as.mutation(api.automations.workflows.setOn, { workflowId, on: true });
     const first = await start(cut);
     await finish((await look(first)).byNode.trim.jobIds[0], CUT);
     const [captionsRun] = await runsOf(captions);
     await caption(captionsRun._id);
     const review = (await look(captionsRun._id)).byNode["workflow-review"];
-    await maya.as.mutation(api.runs.decide, { runStepId: review._id, approved: false });
+    await maya.as.mutation(api.automations.runs.decide, { runStepId: review._id, approved: false });
     expect((await look(captionsRun._id)).run.status).toBe("failed");
   });
 
@@ -410,7 +437,7 @@ describe("runs of a workflow", () => {
       [step("trim", "video-trim", 0), step("thumb", "video-thumbnail", 0)],
       [],
     );
-    await maya.as.mutation(api.workflows.create, { automationId: both });
+    await maya.as.mutation(api.automations.workflows.create, { automationId: both });
     const runId = await start(both);
     const now = await look(runId);
     await finish(now.byNode.trim.jobIds[0], null);
@@ -423,7 +450,10 @@ describe("runs of a workflow", () => {
   test("with the review off, the automations run exactly as they are built", async () => {
     const { maya, chain, start, look, finish } = await setUp();
     const { cut } = await chain();
-    await maya.as.mutation(api.workflows.create, { automationId: cut, review: { on: false } });
+    await maya.as.mutation(api.automations.workflows.create, {
+      automationId: cut,
+      review: { on: false },
+    });
     const runId = await start(cut);
     await finish((await look(runId)).byNode.trim.jobIds[0], CUT);
     const now = await look(runId);
@@ -435,7 +465,7 @@ describe("runs of a workflow", () => {
   test("testing one step never adds the review", async () => {
     const { maya, chain, start, look } = await setUp();
     const { captions } = await chain();
-    await maya.as.mutation(api.workflows.create, { automationId: captions });
+    await maya.as.mutation(api.automations.workflows.create, { automationId: captions });
     const runId = await start(captions, "caption");
     expect((await look(runId)).byNode["workflow-review"]).toBeUndefined();
   });
@@ -445,7 +475,7 @@ describe("workflows over MCP", () => {
   test("sets one up, changes it, lists it and switches it on", async () => {
     const { t, maya, jon, team, chain } = await setUp();
     const { cut, captions } = await chain();
-    const made = await t.mutation(internal.workflows.setUpAs, {
+    const made = await t.mutation(internal.automations.workflows.setUpAs, {
       organizationId: team,
       userId: maya.id,
       automationId: captions,
@@ -463,7 +493,7 @@ describe("workflows over MCP", () => {
         { automation_id: captions, reviewed_here: true, own_approval_covered: true },
       ],
     });
-    const changed = await t.mutation(internal.workflows.setUpAs, {
+    const changed = await t.mutation(internal.automations.workflows.setUpAs, {
       organizationId: team,
       userId: maya.id,
       automationId: cut,
@@ -473,16 +503,16 @@ describe("workflows over MCP", () => {
       made: false,
       review: { who: "Jon Bell, rejects after 1 day", time_limit: "1 days, then reject" },
     });
-    const switched = await t.mutation(internal.workflows.switchAs, {
+    const switched = await t.mutation(internal.automations.workflows.switchAs, {
       organizationId: team,
       workflowId: made.workflow_id,
       on: true,
     });
     expect(switched.on).toBe(true);
-    const [listed] = await t.query(internal.workflows.listAs, { organizationId: team });
+    const [listed] = await t.query(internal.automations.workflows.listAs, { organizationId: team });
     expect(listed.on).toBe("on");
     await expect(
-      t.mutation(internal.workflows.switchAs, {
+      t.mutation(internal.automations.workflows.switchAs, {
         organizationId: "other",
         workflowId: made.workflow_id,
         on: false,

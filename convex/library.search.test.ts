@@ -157,7 +157,7 @@ describe("searching", () => {
     const list = await maya.as.query(api.library.list, { organizationId: team });
     expect(list.items[0].searchable).toBe("working");
     // The job is the library's, not a step someone ran by hand.
-    expect(await maya.as.query(api.jobs.outputs, { organizationId: team })).toEqual([]);
+    expect(await maya.as.query(api.automations.jobs.outputs, { organizationId: team })).toEqual([]);
   });
 
   test("finds the moment something was said, and the file by its name, tag or ID", async () => {
@@ -174,7 +174,7 @@ describe("searching", () => {
       }
       return realFetch(input, init);
     });
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: job._id,
       ok: true,
       result: { text: null, segments: null, segments_url: "https://toolkit.example/segments.json" },
@@ -214,7 +214,11 @@ describe("searching", () => {
 
   test("a failed transcription says so, and can be tried again", async () => {
     const { t, maya, team, job, episode } = await searchable();
-    await t.mutation(internal.jobs.finish, { jobId: job._id, ok: false, error: "No sound." });
+    await t.mutation(internal.automations.jobs.finish, {
+      jobId: job._id,
+      ok: false,
+      error: "No sound.",
+    });
     await t.action(internal.library.readTranscript, { jobId: job._id });
     const view = await maya.as.query(api.library.get, { itemId: episode._id });
     expect(view?.searchable).toBe("failed");
@@ -295,7 +299,7 @@ describe("searching", () => {
       }
       return realFetch(input, init);
     });
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: job._id,
       ok: true,
       result: { segments_url: "https://toolkit.example/segments.json" },

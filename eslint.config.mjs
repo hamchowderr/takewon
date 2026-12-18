@@ -8,7 +8,7 @@ const TESTS = ["**/*.test.*", "**/test/**", "**/e2e/**"];
 const SEAMS = [
   "convex/clients.ts",
   "convex/lib/mcpViews.ts",
-  "convex/runs.ts",
+  "convex/automations/runs.ts",
   "packages/automation-core/src/index.ts",
   "packages/automation-core/src/logic.ts",
   "packages/automation-core/src/registry.ts",
@@ -35,7 +35,7 @@ const MAY_IMPORT_AUTH = [
   "convex/integrations/discord.ts",
   "convex/integrations/telegram.ts",
   "convex/integrations/microsoftTeamsChat.ts",
-  "convex/blocks.ts",
+  "convex/automations/blocks.ts",
   "convex/mcp/mcpHttp.ts",
   "convex/betterAuth/auth.ts",
 ];

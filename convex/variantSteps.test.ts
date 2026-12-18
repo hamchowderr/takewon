@@ -117,7 +117,7 @@ describe("length cuts in a run", () => {
     const calls = toolkit(FACTS);
     const runId = await start({ file_url: VIDEO });
     const [job] = await jobsOf(runId, "lengths_1");
-    await t.action(internal.jobs.dispatch, { jobId: job._id });
+    await t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     const mine = calls.filter((call) => JSON.stringify(call.body).includes(VIDEO));
     expect(mine.map((call) => call.path)).toEqual([
       "/v1/media/metadata",
@@ -139,16 +139,24 @@ describe("length cuts in a run", () => {
     const runId = await start({ file_url: VIDEO, file_name: "Boots ad.mp4" });
     const [cuts] = await jobsOf(runId, "lengths_1");
     const cutFiles = [made("aaaaaaa1", 0), made("aaaaaaa1", 1)];
-    await t.mutation(internal.jobs.finish, { jobId: cuts._id, ok: true, result: cutFiles });
+    await t.mutation(internal.automations.jobs.finish, {
+      jobId: cuts._id,
+      ok: true,
+      result: cutFiles,
+    });
     const shapes = await jobsOf(runId, "shape_1");
     expect(shapes).toHaveLength(2);
     const shapeFiles: string[] = [];
     for (const [index, job] of shapes.entries()) {
       const file = made(`bbbbbbb${index}`, 0);
       shapeFiles.push(file);
-      await t.mutation(internal.jobs.finish, { jobId: job._id, ok: true, result: file });
+      await t.mutation(internal.automations.jobs.finish, {
+        jobId: job._id,
+        ok: true,
+        result: file,
+      });
     }
-    const run = await maya.as.query(api.runs.get, { runId });
+    const run = await maya.as.query(api.automations.runs.get, { runId });
     expect(run?.outputNames[cutFiles[0]]).toBe("Boots ad 6s");
     expect(run?.outputNames[cutFiles[1]]).toBe("Boots ad 15s");
     const names = shapes.map((job, index) => [
@@ -167,8 +175,8 @@ describe("length cuts in a run", () => {
     const runId = await start({ file_url: VIDEO, file_name: "Boots ad.mp4" });
     const [job] = await jobsOf(runId, "shape_1");
     const file = made("ccccccc1", 0);
-    await t.mutation(internal.jobs.finish, { jobId: job._id, ok: true, result: file });
-    const run = await maya.as.query(api.runs.get, { runId });
+    await t.mutation(internal.automations.jobs.finish, { jobId: job._id, ok: true, result: file });
+    const run = await maya.as.query(api.automations.runs.get, { runId });
     expect(run?.outputNames[file]).toBe("Boots ad with blurred background");
     const labels = await t.run(
       async (ctx) =>
@@ -217,7 +225,7 @@ describe("keeping the paid-ad disclosure in a run", () => {
     expect(hearing.stepId).toBe("media-transcribe");
     expect(hearing.input).toMatchObject({ media_url: VIDEO, word_timestamps: true });
 
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: hearing._id,
       ok: true,
       result: { segments: SEGMENTS },
@@ -226,12 +234,12 @@ describe("keeping the paid-ad disclosure in a run", () => {
 
     const [cut] = await jobsOf(runId, "lengths_1");
     expect(cut.stepId).toBe("recipe-length-cuts");
-    await t.action(internal.jobs.dispatch, { jobId: cut._id });
+    await t.action(internal.automations.jobs.dispatch, { jobId: cut._id });
     const compose = calls.find((call) => call.path === "/v1/ffmpeg/compose")!;
     // The 6 s cut is the start, then the disclosure from 9.15 to 11 s.
     expect(JSON.stringify(compose.body)).toContain("trim=start=9.15:end=11");
 
-    const run = await maya.as.query(api.runs.get, { runId });
+    const run = await maya.as.query(api.automations.runs.get, { runId });
     expect(run?.steps[0].disclosures).toEqual([
       { source: VIDEO, text: "This is a paid partnership with Boots." },
     ]);
@@ -254,7 +262,7 @@ describe("keeping the paid-ad disclosure in a run", () => {
     const runId = await start({ file_url: VIDEO });
     const [cut] = await jobsOf(runId, "lengths_1");
     expect(cut.stepId).toBe("recipe-length-cuts");
-    const run = await maya.as.query(api.runs.get, { runId });
+    const run = await maya.as.query(api.automations.runs.get, { runId });
     expect(run?.steps[0].disclosures).toEqual([{ source: VIDEO, text: null }]);
   });
 
@@ -281,7 +289,11 @@ describe("music under each variant in a run", () => {
     const runId = await start({ file_url: VIDEO, file_name: "Boots ad.mp4" });
     const [cuts] = await jobsOf(runId, "lengths_1");
     const cutFiles = [made("aaaaaaa1", 0), made("aaaaaaa1", 1)];
-    await t.mutation(internal.jobs.finish, { jobId: cuts._id, ok: true, result: cutFiles });
+    await t.mutation(internal.automations.jobs.finish, {
+      jobId: cuts._id,
+      ok: true,
+      result: cutFiles,
+    });
     return { runId, cutFiles };
   }
 
@@ -304,7 +316,7 @@ describe("music under each variant in a run", () => {
     expect(music.jobIds).toEqual([]);
     // Passed over itself (it was reached), not for want of files.
     expect(music.startedAt).toBeDefined();
-    const run = await ready.maya.as.query(api.runs.get, { runId });
+    const run = await ready.maya.as.query(api.automations.runs.get, { runId });
     expect(run?.status).toBe("done");
   });
 
@@ -327,9 +339,13 @@ describe("music under each variant in a run", () => {
     for (const [index, job] of jobs.entries()) {
       const file = made(`ddddddd${index}`, 0);
       withMusic[(job.input as { video_url: string }).video_url] = file;
-      await ready.t.mutation(internal.jobs.finish, { jobId: job._id, ok: true, result: file });
+      await ready.t.mutation(internal.automations.jobs.finish, {
+        jobId: job._id,
+        ok: true,
+        result: file,
+      });
     }
-    const run = await ready.maya.as.query(api.runs.get, { runId });
+    const run = await ready.maya.as.query(api.automations.runs.get, { runId });
     expect(run?.status).toBe("done");
     // Both copies are kept: the cut without music and the one with it.
     expect(run?.outputNames[cutFiles[1]]).toBe("Boots ad 15s");

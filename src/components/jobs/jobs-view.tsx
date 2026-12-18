@@ -51,7 +51,7 @@ export function JobsView() {
   const router = useRouter();
   const pathname = usePathname();
   const show: Show = useSearchParams().get("show") === "all" ? "all" : "hand";
-  const jobs = useQuery(api.jobs.list, { organizationId: team.id, show });
+  const jobs = useQuery(api.automations.jobs.list, { organizationId: team.id, show });
   const [openId, setOpenId] = useState<Id<"jobs"> | null>(null);
   const open = jobs?.find((job) => job._id === openId) ?? null;
   const { shown, pager } = usePages(jobs ?? [], show === "all" ? "jobs-all" : "jobs");

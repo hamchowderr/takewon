@@ -85,7 +85,7 @@ describe("stopping a run", () => {
     const waiting = await jobOf(next);
     await t.run((ctx) => ctx.db.patch(waiting._id, { dispatchedAt: undefined }));
 
-    for (const runId of stuck) await maya.as.mutation(api.runs.cancel, { runId });
+    for (const runId of stuck) await maya.as.mutation(api.automations.runs.cancel, { runId });
 
     for (const runId of stuck) {
       const job = await jobOf(runId);
@@ -97,7 +97,7 @@ describe("stopping a run", () => {
 
     // A result that turns up later for a stopped job changes nothing.
     const late = await jobOf(stuck[0]);
-    const answer = await t.mutation(internal.jobs.finish, {
+    const answer = await t.mutation(internal.automations.jobs.finish, {
       jobId: late._id,
       token: late.webhookToken,
       ok: true,

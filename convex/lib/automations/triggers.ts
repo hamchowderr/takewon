@@ -98,7 +98,7 @@ export async function startDueSchedules(ctx: MutationCtx) {
 }
 
 export async function startFromFinishedUpload(ctx: ActionCtx, args: { uploadId: Id<"uploads"> }) {
-  const found = await ctx.runQuery(internal.automations.loadUploadForTrigger, args);
+  const found = await ctx.runQuery(internal.automations.automations.loadUploadForTrigger, args);
   if (!found) return;
   const { upload, storage } = found;
   const fileUrl = await presign(
@@ -122,7 +122,7 @@ export async function startFromFinishedUpload(ctx: ActionCtx, args: { uploadId: 
   // words of the file, saved by its transcript at the same moment, kept conflicting with it until
   // Convex gave up, and none of them started. A scheduled mutation runs exactly once.
   for (const start of found.starts) {
-    await ctx.scheduler.runAfter(0, internal.automations.startFromUpload, {
+    await ctx.scheduler.runAfter(0, internal.automations.automations.startFromUpload, {
       starts: [start],
       trigger,
     });

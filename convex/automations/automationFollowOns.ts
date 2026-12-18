@@ -7,19 +7,19 @@ import {
   chainGroup,
 } from "@takewon/automation-core";
 import { v } from "convex/values";
-import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx, query } from "./_generated/server";
-import { planFor } from "./lib/plan";
-import { requireMember } from "./lib/teamAuthz";
-import { brandOf } from "./lib/queue";
-import { NOT_IN_CHATGPT, stepsNotForChatgpt } from "./lib/mcpChatgpt";
-import { recordVersion } from "./lib/versions";
-import { edgeValidator, nodeValidator, triggerValidator } from "./tables/validators";
-import { automationProblem, fail, loadForMember, randomToken } from "./lib/automationRules";
+import type { Doc, Id } from "../_generated/dataModel";
+import { internalMutation, type MutationCtx, query } from "../_generated/server";
+import { planFor } from "../lib/plan";
+import { requireMember } from "../lib/teamAuthz";
+import { brandOf } from "../lib/queue";
+import { NOT_IN_CHATGPT, stepsNotForChatgpt } from "../lib/mcpChatgpt";
+import { recordVersion } from "../lib/versions";
+import { edgeValidator, nodeValidator, triggerValidator } from "../tables/validators";
+import { automationProblem, fail, loadForMember, randomToken } from "../lib/automationRules";
 
-import { followOnsOf } from "./lib/automationRules";
-import { teamAutomation } from "./lib/automationRules";
-import { followOnsAmong } from "./lib/automationRules";
+import { followOnsOf } from "../lib/automationRules";
+import { teamAutomation } from "../lib/automationRules";
+import { followOnsAmong } from "../lib/automationRules";
 
 const followOnsValidator = v.object({
   // The team's automations that already start when this one finishes.

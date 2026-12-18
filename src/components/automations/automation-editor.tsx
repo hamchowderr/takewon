@@ -34,7 +34,7 @@ import { StepPalette } from "./step-palette";
 import { EditorHeader } from "./editor-header";
 
 export function AutomationEditor({ automationId }: { automationId: Id<"automations"> }) {
-  const automation = useQuery(api.automations.get, { automationId });
+  const automation = useQuery(api.automations.automations.get, { automationId });
   if (automation === undefined) return <EditorSkeleton />;
   if (automation === null) {
     return (

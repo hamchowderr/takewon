@@ -207,7 +207,9 @@ export async function startApproval(
     decideBy,
   });
   if (decideBy !== undefined) {
-    await ctx.scheduler.runAt(decideBy, internal.runs.approvalTimeUp, { runStepId: step._id });
+    await ctx.scheduler.runAt(decideBy, internal.automations.runs.approvalTimeUp, {
+      runStepId: step._id,
+    });
   }
   await openReviewForApproval(ctx, run, step, files);
 

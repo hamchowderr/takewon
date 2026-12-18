@@ -189,7 +189,9 @@ describe("Microsoft's change notices", () => {
       file_url: `${GRAPH}/me/drive/items/item-1/content`,
       filename: `teams/${setup.team}/${upload.key}`,
     });
-    expect(await setup.owner.as.query(api.jobs.list, { organizationId: setup.team })).toEqual([]);
+    expect(
+      await setup.owner.as.query(api.automations.jobs.list, { organizationId: setup.team }),
+    ).toEqual([]);
   });
 
   test("a notice with the wrong secret, or for a watch nobody has, does nothing", async () => {
@@ -313,12 +315,12 @@ describe("the toolkit bringing a recording in", () => {
     const { t, job } = await started();
     expect(job.queueItemId).toBeUndefined();
     const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
-    expect(scheduled.map((one) => one.name)).toContain("jobs:pumpTeam");
+    expect(scheduled.map((one) => one.name)).toContain("automations/jobs:pumpTeam");
   });
 
   test("the toolkit is sent a fresh OneDrive link as the job goes, never a sign-in", async () => {
     const { t, job } = await started();
-    await t.action(internal.jobs.dispatch, { jobId: job._id });
+    await t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     expect(toolkitCalls).toHaveLength(1);
     expect(toolkitCalls[0].url).toBe("https://toolkit.example/v1/s3/upload");
     expect(toolkitCalls[0].body.file_url).toBe("https://onedrive.test/dl/item-1?t=fresh");
@@ -332,7 +334,7 @@ describe("the toolkit bringing a recording in", () => {
       const [row] = await ctx.db.query("microsoftConnections").collect();
       await ctx.db.patch(row._id, { expiresAt: Date.now() - 1000 });
     });
-    await t.action(internal.jobs.dispatch, { jobId: job._id });
+    await t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     expect(refreshes).toBe(1);
     expect(toolkitCalls[0].body.file_url).toBe("https://onedrive.test/dl/item-1?t=fresh");
   });
@@ -340,7 +342,7 @@ describe("the toolkit bringing a recording in", () => {
   test("a recording deleted from OneDrive fails for good, saying so", async () => {
     const { t, team, owner, job } = await started();
     setFiles([]);
-    await t.action(internal.jobs.dispatch, { jobId: job._id });
+    await t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     expect(toolkitCalls).toEqual([]);
     const view = await owner.as.query(api.integrations.microsoft.forTeam, { organizationId: team });
     expect(view?.imports).toMatchObject([
@@ -350,7 +352,7 @@ describe("the toolkit bringing a recording in", () => {
 
   test("once the file is in, it is a ready upload in the library", async () => {
     const { t, team, owner, job } = await started();
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: job._id,
       ok: true,
       result: { file_url: "https://r2.example/x.mp4" },
@@ -361,12 +363,18 @@ describe("the toolkit bringing a recording in", () => {
     expect(library.map((item) => item.uploadId)).toEqual([upload._id]);
     const view = await owner.as.query(api.integrations.microsoft.forTeam, { organizationId: team });
     expect(view?.imports).toMatchObject([{ topic: "Weekly Sync", status: "done" }]);
-    expect(await owner.as.query(api.jobs.outputs, { organizationId: team })).toEqual([]);
+    expect(await owner.as.query(api.automations.jobs.outputs, { organizationId: team })).toEqual(
+      [],
+    );
   });
 
   test("a failed copy says why, takes the upload away, and can be brought in again", async () => {
     const { t, team, owner, job } = await started();
-    await t.mutation(internal.jobs.finish, { jobId: job._id, ok: false, error: "403 Forbidden" });
+    await t.mutation(internal.automations.jobs.finish, {
+      jobId: job._id,
+      ok: false,
+      error: "403 Forbidden",
+    });
     expect(await uploads(t)).toEqual([]);
     const past = await owner.as.action(api.integrations.microsoft.pastRecordings, {
       organizationId: team,

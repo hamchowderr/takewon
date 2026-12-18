@@ -4,14 +4,24 @@ import { internal } from "./_generated/api";
 const crons = cronJobs();
 
 // Starts every scheduled automation that has come due.
-crons.interval("start due automations", { minutes: 1 }, internal.automations.tick, {});
+crons.interval("start due automations", { minutes: 1 }, internal.automations.automations.tick, {});
 
 // Looks in every watched folder for files that have arrived.
 crons.interval("check watched folders", { minutes: 1 }, internal.watch.poll, {});
 
 // Asks the toolkit about running jobs whose result is late, in case its webhook was lost.
-crons.interval("check on late toolkit jobs", { minutes: 1 }, internal.jobs.checkLate, {});
-crons.interval("stop jobs that waited too long", { minutes: 10 }, internal.jobs.ageOut, {});
+crons.interval(
+  "check on late toolkit jobs",
+  { minutes: 1 },
+  internal.automations.jobs.checkLate,
+  {},
+);
+crons.interval(
+  "stop jobs that waited too long",
+  { minutes: 10 },
+  internal.automations.jobs.ageOut,
+  {},
+);
 
 // Reads how many workers the toolkit teams share has, which sets how many of their jobs
 // it is sent at once.
@@ -30,11 +40,16 @@ crons.interval("check the agent server", { minutes: 5 }, internal.agent.agentHea
 crons.interval("forget old chat upload links", { hours: 6 }, internal.chatUploads.sweep, {});
 
 // Starts again the copying of a finished run's files into the team's folder when a backend
-// restart cut it off (convex/keepAgain.ts).
-crons.interval("keep files of cut-off runs", { minutes: 5 }, internal.keepAgain.sweep, {});
+// restart cut it off (convex/automations/keepAgain.ts).
+crons.interval(
+  "keep files of cut-off runs",
+  { minutes: 5 },
+  internal.automations.keepAgain.sweep,
+  {},
+);
 
 // Ends steps that stopped moving, so their runs finish and the team hears about them.
-crons.interval("end stuck steps", { minutes: 15 }, internal.stuck.endStuckSteps, {});
+crons.interval("end stuck steps", { minutes: 15 }, internal.automations.stuck.endStuckSteps, {});
 
 // Asks Google Meet for finished recordings of every account that brings them in.
 crons.interval(
@@ -92,7 +107,7 @@ crons.daily(
 crons.daily(
   "forget old webhook keys",
   { hourUTC: 9, minuteUTC: 45 },
-  internal.hooks.forgetOldCalls,
+  internal.automations.hooks.forgetOldCalls,
   {},
 );
 

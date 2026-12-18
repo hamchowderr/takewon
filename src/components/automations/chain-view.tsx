@@ -42,7 +42,7 @@ type How = ChainView["links"][number]["how"];
 
 /** Every automation linked to this one, or undefined while it loads. */
 export function useChainView(automationId: Id<"automations">) {
-  return useQuery(api.automationFollowOns.chainView, { automationId });
+  return useQuery(api.automations.automationFollowOns.chainView, { automationId });
 }
 
 /** What a line between two automations says. */

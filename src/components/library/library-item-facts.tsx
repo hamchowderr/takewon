@@ -112,7 +112,7 @@ export function Title({ itemId, title }: { itemId: Id<"libraryItems">; title: st
 }
 
 export function RunMenu({ itemId, teamId }: { itemId: Id<"libraryItems">; teamId: string }) {
-  const automations = useQuery(api.automations.list, { organizationId: teamId });
+  const automations = useQuery(api.automations.automations.list, { organizationId: teamId });
   const runAutomation = useAction(api.library.runAutomation);
   const router = useRouter();
   const [running, setRunning] = useState(false);

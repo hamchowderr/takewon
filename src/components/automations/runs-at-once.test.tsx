@@ -24,7 +24,7 @@ describe("runs at once", () => {
       "10 at a time",
     ]);
     await user.click(screen.getByRole("option", { name: "One at a time" }));
-    expect(mutationOf(api.automations.setRunsAtOnce)).toHaveBeenLastCalledWith({
+    expect(mutationOf(api.automations.automations.setRunsAtOnce)).toHaveBeenLastCalledWith({
       automationId: "auto1",
       runsAtOnce: 1,
     });
@@ -32,7 +32,9 @@ describe("runs at once", () => {
   });
 
   test("says when saving did not work", async () => {
-    mutationOf(api.automations.setRunsAtOnce).mockRejectedValueOnce(new Error("offline"));
+    mutationOf(api.automations.automations.setRunsAtOnce).mockRejectedValueOnce(
+      new Error("offline"),
+    );
     const user = userEvent.setup();
     renderInApp(<RunsAtOnce automationId="auto1" runsAtOnce={2} />);
     await user.click(screen.getByRole("combobox", { name: "Runs at once" }));
@@ -41,7 +43,7 @@ describe("runs at once", () => {
   });
 
   test("a run waiting its turn says so on the run page", () => {
-    answerQuery(api.runs.get, {
+    answerQuery(api.automations.runs.get, {
       _id: "run1",
       automationId: "auto1",
       automationName: "Weekly clips",

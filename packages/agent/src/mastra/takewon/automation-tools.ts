@@ -29,7 +29,7 @@ export const dashOverview = createTool({
       return { openAutomationId: workingAutomationOf(session), automations: [] };
     }
     try {
-      const rows = (await client.query(dash.automations.list, {
+      const rows = (await client.query(dash.automations.automations.list, {
         organizationId: session.organizationId,
       })) as {
         _id: string;
@@ -69,7 +69,9 @@ export const describeAutomation = createTool({
     const { client, session } = dashFor(userOf(ctx));
     const id = need(input.automationId, workingAutomationOf(session));
     try {
-      const result = await client.query(dash.automations.describe, { automationId: id });
+      const result = await client.query(dash.automations.automations.describe, {
+        automationId: id,
+      });
       return { automationId: id, ...result };
     } catch (caught) {
       throw new Error(plainError(caught));
@@ -95,7 +97,10 @@ export const listStepTypes = createTool({
     // With the team, so its own steps (save_team_step) are listed too.
     const team = session.organizationId ? { organizationId: session.organizationId } : {};
     try {
-      return await client.query(dash.automations.nodeTypes, type ? { type, ...team } : team);
+      return await client.query(
+        dash.automations.automations.nodeTypes,
+        type ? { type, ...team } : team,
+      );
     } catch (caught) {
       throw new Error(plainError(caught));
     }
@@ -119,7 +124,7 @@ export const platformGuide = createTool({
     const { client } = dashFor(userOf(ctx));
     try {
       return (await client.query(
-        dash.automations.platformGuide,
+        dash.automations.automations.platformGuide,
         platforms?.length ? { platforms } : {},
       )) as { text: string; unknown: string[] };
     } catch (caught) {
@@ -137,7 +142,7 @@ export const motionGuide = createTool({
   execute: async (_input, ctx) => {
     const { client } = dashFor(userOf(ctx));
     try {
-      return (await client.query(dash.automations.motionGuide, {})) as { text: string };
+      return (await client.query(dash.automations.automations.motionGuide, {})) as { text: string };
     } catch (caught) {
       throw new Error(plainError(caught));
     }
@@ -291,7 +296,7 @@ export const changeAutomation = createTool({
     const { client, session } = dashFor(userOf(ctx));
     const id = need(input.automationId, workingAutomationOf(session));
     try {
-      const result = await client.mutation(dash.automations.change, {
+      const result = await client.mutation(dash.automations.automations.change, {
         automationId: id,
         operations: input.operations.map(asSent),
       });
@@ -314,7 +319,7 @@ export const createAutomation = createTool({
       throw new Error("takewon has not said which team is open. Ask the person to open takewon.");
     }
     try {
-      const id = (await client.mutation(dash.automations.create, {
+      const id = (await client.mutation(dash.automations.automations.create, {
         organizationId: session.organizationId,
         name,
       })) as string;
@@ -336,7 +341,10 @@ export const switchAutomation = createTool({
     const { client, session } = dashFor(userOf(ctx));
     const id = need(input.automationId, workingAutomationOf(session));
     try {
-      await client.mutation(dash.automations.setEnabled, { automationId: id, enabled: input.on });
+      await client.mutation(dash.automations.automations.setEnabled, {
+        automationId: id,
+        enabled: input.on,
+      });
       return { automationId: id, on: input.on };
     } catch (caught) {
       throw new Error(plainError(caught));

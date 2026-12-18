@@ -70,12 +70,14 @@ function webhookOf(job: Doc<"jobs">): string {
 type Answer = { code?: number; job_id?: string; response?: unknown; message?: string } | null;
 
 export async function dispatchJob(ctx: ActionCtx, args: { jobId: Id<"jobs"> }) {
-  const loaded = await ctx.runQuery(internal.jobs.loadForDispatch, { jobId: args.jobId });
+  const loaded = await ctx.runQuery(internal.automations.jobs.loadForDispatch, {
+    jobId: args.jobId,
+  });
   if (!loaded) return;
   const { job, connection, words, spelling } = loaded;
   const step = getStep(job.stepId);
   if (!step) {
-    await ctx.runMutation(internal.jobs.finish, {
+    await ctx.runMutation(internal.automations.jobs.finish, {
       jobId: job._id,
       ok: false,
       error: "This step is no longer in the catalog.",
@@ -103,13 +105,13 @@ export async function dispatchJob(ctx: ActionCtx, args: { jobId: Id<"jobs"> }) {
       await ctx.runMutation(internal.integrations.toolkitHealth.sharedWentFine, {});
     if (answer?.code === 200 && answer.response !== undefined) {
       // Some endpoints answer straight away instead of queueing.
-      await ctx.runMutation(internal.jobs.finish, {
+      await ctx.runMutation(internal.automations.jobs.finish, {
         jobId: job._id,
         ok: true,
         result: answer.response,
       });
     } else {
-      await ctx.runMutation(internal.jobs.markRunning, {
+      await ctx.runMutation(internal.automations.jobs.markRunning, {
         jobId: job._id,
         toolkitJobId: answer?.job_id ?? null,
       });
@@ -120,7 +122,7 @@ export async function dispatchJob(ctx: ActionCtx, args: { jobId: Id<"jobs"> }) {
     if (job.sharedToolkit && toolkitTrouble) {
       await ctx.runMutation(internal.integrations.toolkitHealth.sharedTrouble, {});
     }
-    await ctx.runMutation(internal.jobs.finish, {
+    await ctx.runMutation(internal.automations.jobs.finish, {
       jobId: job._id,
       ok: false,
       error: message,

@@ -78,7 +78,7 @@ describe("a step that joins two sides", () => {
         return { byNode, jobs };
       });
     const finish = (jobId: Id<"jobs">, url: string) =>
-      t.mutation(internal.jobs.finish, { jobId, ok: true, result: url });
+      t.mutation(internal.automations.jobs.finish, { jobId, ok: true, result: url });
 
     const first = await look();
     await finish(first.byNode.intro.jobIds[0], "https://files.example/out/intro.mp4");

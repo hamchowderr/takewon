@@ -20,7 +20,7 @@ export function TeamStepsSync({
   organizationId: string;
   children: ReactNode;
 }) {
-  const list = useQuery(api.teamSteps.list, { organizationId });
+  const list = useQuery(api.automations.teamSteps.list, { organizationId });
   const version = useMemo(() => {
     const saved = (list ?? []).map((step) => ({
       id: step.stepId.slice(TEAM_STEP_PREFIX.length),

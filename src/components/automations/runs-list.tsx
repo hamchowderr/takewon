@@ -18,7 +18,7 @@ import { RunStatusBadge } from "./run-status";
  * and time each started, what started it and how long it took, with its state on the right.
  */
 export function RunsList({ automationId }: { automationId: Id<"automations"> }) {
-  const runs = useQuery(api.runs.listForAutomation, { automationId });
+  const runs = useQuery(api.automations.runs.listForAutomation, { automationId });
   if (runs === undefined) return <Skeleton className="h-40 rounded-xl" />;
   if (runs.length === 0) {
     return (

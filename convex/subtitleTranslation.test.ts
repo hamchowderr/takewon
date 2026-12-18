@@ -166,7 +166,7 @@ async function setUp(input: Record<string, unknown>, storage = true) {
   const hear = async (runId: Id<"runs">) => {
     const hearing = await stepOf(runId);
     expect(hearing.step.stage).toBe("hear");
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: hearing.jobs[0]!._id,
       ok: true,
       result: { segments: SEGMENTS },
@@ -247,7 +247,7 @@ describe("Translate Subtitles", () => {
     const { sent, stored } = stubs();
     const runId = await start();
     const hearing = await stepOf(runId);
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: hearing.jobs[0]!._id,
       ok: true,
       result: { segments: [] },

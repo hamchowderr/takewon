@@ -153,7 +153,7 @@ const TOOLS: Record<string, McpTool> = {
   set_up_follow_on: async ({ ctx, organizationId, userId, args, automation, caller }) => {
     const followOn = text(args.follow_on);
     if (!followOn) throw new ToolSaid("follow_on is needed. describe_automation lists them.");
-    const made = await ctx.runMutation(internal.automationFollowOns.setUpFollowOnAs, {
+    const made = await ctx.runMutation(internal.automations.automationFollowOns.setUpFollowOnAs, {
       organizationId,
       userId,
       automationId: automation(),
@@ -328,11 +328,11 @@ const TOOLS: Record<string, McpTool> = {
     });
   },
   list_workflows: async ({ ctx, organizationId }) => {
-    return await ctx.runQuery(internal.workflows.listAs, { organizationId });
+    return await ctx.runQuery(internal.automations.workflows.listAs, { organizationId });
   },
   set_up_workflow: async ({ ctx, organizationId, userId, args, automation }) => {
     const kind = text(args.kind);
-    return await ctx.runMutation(internal.workflows.setUpAs, {
+    return await ctx.runMutation(internal.automations.workflows.setUpAs, {
       organizationId,
       userId,
       automationId: automation(),
@@ -347,7 +347,7 @@ const TOOLS: Record<string, McpTool> = {
     const workflowId = text(args.workflow_id);
     if (!workflowId) throw new ToolSaid("workflow_id is needed. list_workflows gives the ids.");
     if (typeof args.on !== "boolean") throw new ToolSaid("on is needed: true or false.");
-    return await ctx.runMutation(internal.workflows.switchAs, {
+    return await ctx.runMutation(internal.automations.workflows.switchAs, {
       organizationId,
       workflowId,
       on: args.on,

@@ -116,18 +116,21 @@ describe("runs at once", () => {
     await start("one");
     const second = await start("two");
     expect(await status(second)).toMatchObject({ held: true });
-    await maya.as.mutation(api.automations.setRunsAtOnce, { automationId, runsAtOnce: null });
+    await maya.as.mutation(api.automations.automations.setRunsAtOnce, {
+      automationId,
+      runsAtOnce: null,
+    });
     expect(await status(second)).toEqual({ status: "running", held: false });
   });
 
   test("only the offered limits can be set, and the run page says a run waits its turn", async () => {
     const { maya, automationId, start } = await setUp(1);
     await expect(
-      maya.as.mutation(api.automations.setRunsAtOnce, { automationId, runsAtOnce: 4 }),
+      maya.as.mutation(api.automations.automations.setRunsAtOnce, { automationId, runsAtOnce: 4 }),
     ).rejects.toThrow(/Choose 1, 2, 3, 5, 10 runs at once, or no limit/);
     await start("one");
     const second = await start("two");
-    const shown = await maya.as.query(api.runs.get, { runId: second });
+    const shown = await maya.as.query(api.automations.runs.get, { runId: second });
     expect(shown?.waitingForTurn).toBe(1);
   });
 });

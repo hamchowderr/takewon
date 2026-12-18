@@ -153,7 +153,7 @@ async function setUp(nodes: Node[], motion?: Record<string, unknown>) {
       if (!started.ok) throw new Error(started.message);
       return started.runId;
     });
-  const runOf = (runId: Id<"runs">) => maya.as.query(api.runs.get, { runId });
+  const runOf = (runId: Id<"runs">) => maya.as.query(api.automations.runs.get, { runId });
   return { t, team, maya, start, runOf };
 }
 

@@ -202,7 +202,9 @@ describe("Brand: Me on automations and uploads", () => {
     const { t, salt, maya, dev } = await team();
     const automationId = await automationOn(t, salt, maya.id);
     await dev.as.mutation(api.clients.setForAutomation, { automationId, clientId: null, me: true });
-    expect((await maya.as.query(api.automations.get, { automationId }))?.brandUserId).toBe(dev.id);
+    expect(
+      (await maya.as.query(api.automations.automations.get, { automationId }))?.brandUserId,
+    ).toBe(dev.id);
     expect((await runOf(t, automationId)).brandUserId).toBe(dev.id);
 
     const acme = await dev.as.mutation(api.clients.create, { organizationId: salt, name: "Acme" });

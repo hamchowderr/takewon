@@ -162,7 +162,7 @@ describe("a video from a pasted link", () => {
     expect(await maya.as.query(api.links.recent, { organizationId: team })).toEqual([]);
     // The download is a job on Jobs, named by its site, beside the new upload's own
     // transcript and its look for B-Roll, which every video gets once.
-    const jobs = await maya.as.query(api.jobs.list, { organizationId: team });
+    const jobs = await maya.as.query(api.automations.jobs.list, { organizationId: team });
     expect(jobs.map((job) => job.stepId).sort()).toEqual([
       "media-download",
       "media-look",
@@ -186,7 +186,7 @@ describe("a video from a pasted link", () => {
     expect(failed).toMatchObject({ status: "failed", site: "YouTube" });
     expect(failed.error).toMatch(/Add your browser's cookies in Site Sign-Ins/);
     // On Jobs, the download says the same, never the downloader's own words.
-    const [downloadJob] = await ines.as.query(api.jobs.list, { organizationId: team });
+    const [downloadJob] = await ines.as.query(api.automations.jobs.list, { organizationId: team });
     expect(downloadJob).toMatchObject({ status: "failed", error: failed.error });
     expect(downloadJob.link?.site).toBe("YouTube");
     // The upload that was on its way is gone.
@@ -345,7 +345,7 @@ describe("the team's cookies for video sites", () => {
       "https://vimeo.com/1",
       "https://www.tiktok.com/@a/video/1",
     ]) {
-      await ines.as.mutation(api.jobs.run, {
+      await ines.as.mutation(api.automations.jobs.run, {
         organizationId: team,
         stepId: "media-download",
         input: { media_url: url },
@@ -368,12 +368,12 @@ describe("the team's cookies for video sites", () => {
       organizationId: team,
       text: COOKIES,
     });
-    await ines.as.mutation(api.jobs.run, {
+    await ines.as.mutation(api.automations.jobs.run, {
       organizationId: team,
       stepId: "media-download",
       input: { media_url: "https://vimeo.com/1" },
     });
-    await ines.as.mutation(api.jobs.run, {
+    await ines.as.mutation(api.automations.jobs.run, {
       organizationId: team,
       stepId: "media-download",
       input: { media_url: "https://vimeo.com/2", cookie: "https://cookies.example/mine.txt" },

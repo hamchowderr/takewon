@@ -67,7 +67,7 @@ async function runOn(stepId: string, file: string) {
     vi.advanceTimersByTime(1000);
     await t.finishInProgressScheduledFunctions();
   }
-  const run = (await maya.as.query(api.runs.get, { runId }))!;
+  const run = (await maya.as.query(api.automations.runs.get, { runId }))!;
   return { run, step: run.steps[0], sent };
 }
 
