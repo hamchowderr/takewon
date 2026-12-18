@@ -251,6 +251,18 @@ describe("chat agent — Agent Controller (AIMock)", () => {
     await controller.destroy();
   });
 
+  // Two modes with one id stop the agent server at start ("Duplicate mode id"), which
+  // CI's unit tests missed when two PRs each added the try mode.
+  it("lists each mode once", () => {
+    const controller = createChatAgentController({
+      storage: new InMemoryStore(),
+      resourceId: "u-ac-ids",
+      browser: null,
+    });
+    const ids = controller.listModes().map((m) => m.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   // Goals: the agent's native objective mechanism (the /agent-controller/goal routes drive exactly
   // this). Set an objective on the active thread via the mode-backing agent, read it back
   // from the durable thread-state, then clear it. Uses `controller.getCurrentAgent` — the
