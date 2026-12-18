@@ -273,6 +273,7 @@ import type * as lib_slackApp from "../lib/slackApp.js";
 import type * as lib_slackMember from "../lib/slackMember.js";
 import type * as lib_slackPosts from "../lib/slackPosts.js";
 import type * as lib_slackSignature from "../lib/slackSignature.js";
+import type * as lib_spelling from "../lib/spelling.js";
 import type * as lib_spoken from "../lib/spoken.js";
 import type * as lib_stageWork from "../lib/stageWork.js";
 import type * as lib_stepFail from "../lib/stepFail.js";
@@ -294,6 +295,7 @@ import type * as lib_supportTickets_common from "../lib/supportTickets/common.js
 import type * as lib_supportTickets_open from "../lib/supportTickets/open.js";
 import type * as lib_supportTickets_views from "../lib/supportTickets/views.js";
 import type * as lib_teamAgent_content from "../lib/teamAgent/content.js";
+import type * as lib_teamAuthz from "../lib/teamAuthz.js";
 import type * as lib_teamFiles from "../lib/teamFiles.js";
 import type * as lib_teamPurge from "../lib/teamPurge.js";
 import type * as lib_teamSteps from "../lib/teamSteps.js";
@@ -697,6 +699,7 @@ declare const fullApi: ApiFromModules<{
   "lib/slackMember": typeof lib_slackMember;
   "lib/slackPosts": typeof lib_slackPosts;
   "lib/slackSignature": typeof lib_slackSignature;
+  "lib/spelling": typeof lib_spelling;
   "lib/spoken": typeof lib_spoken;
   "lib/stageWork": typeof lib_stageWork;
   "lib/stepFail": typeof lib_stepFail;
@@ -718,6 +721,7 @@ declare const fullApi: ApiFromModules<{
   "lib/supportTickets/open": typeof lib_supportTickets_open;
   "lib/supportTickets/views": typeof lib_supportTickets_views;
   "lib/teamAgent/content": typeof lib_teamAgent_content;
+  "lib/teamAuthz": typeof lib_teamAuthz;
   "lib/teamFiles": typeof lib_teamFiles;
   "lib/teamPurge": typeof lib_teamPurge;
   "lib/teamSteps": typeof lib_teamSteps;
