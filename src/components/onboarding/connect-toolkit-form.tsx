@@ -38,7 +38,7 @@ export { FORK_REPO };
  * How to move from Stephen's original toolkit to the Otaku Solutions version. Its settings
  * carry over, so it is a change of source and a redeploy.
  */
-export function SwitchToFork() {
+function SwitchToFork() {
   return (
     <div className="flex flex-col gap-2">
       <p>

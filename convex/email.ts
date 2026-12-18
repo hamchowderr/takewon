@@ -4,18 +4,8 @@ import {
   DEFAULT_APP_NAME,
   failureText,
   isEmailAddress,
-  runFailedEmail,
-  approvalWaitingEmail,
-  approvalTimedOutEmail,
   digestEmail,
   type DigestItem,
-  clientFeedbackEmail,
-  clipFinishedEmail,
-  footageProblemEmail,
-  rightsEndingEmail,
-  readyForReviewEmail,
-  mentionEmail,
-  agentAnswerEmail,
   sendEmail,
   senderProblem,
   testEmail,
@@ -65,6 +55,7 @@ import {
   wants,
 } from "./lib/notifications";
 import { emailBranding } from "./lib/emailBranding";
+import { alertEmail } from "./lib/alertEmail";
 
 // Email goes out through toSend (https://tosend.com). There is one sending account for
 // the whole dashboard, because sign-in emails are sent before anyone is on a team. It is
@@ -287,124 +278,7 @@ export const sendAlert = internalAction({
     const settingsUrl = siteUrl(SETTINGS_PATH);
     const teamName = found.teamName ?? undefined;
     const branding = emailBranding(sending.fromName);
-    const composed =
-      alert.kind === "approval_waiting"
-        ? approvalWaitingEmail(
-            {
-              teamName,
-              automationName: alert.automationName,
-              stepName: alert.stepName,
-              note: alert.message,
-              runUrl: link,
-              settingsUrl,
-            },
-            branding,
-          )
-        : alert.kind === "approval_timed_out"
-          ? approvalTimedOutEmail(
-              {
-                teamName,
-                automationName: alert.automationName,
-                stepName: alert.stepName,
-                outcome: alert.message,
-                runUrl: link,
-                settingsUrl,
-              },
-              branding,
-            )
-          : alert.kind === "mention"
-            ? mentionEmail(
-                {
-                  teamName,
-                  from: alert.from ?? "Someone",
-                  reviewTitle: alert.automationName,
-                  comment: alert.message,
-                  reviewUrl: link,
-                  settingsUrl,
-                },
-                branding,
-              )
-            : alert.kind === "agent_answer"
-              ? agentAnswerEmail(
-                  {
-                    teamName,
-                    reviewTitle: alert.automationName,
-                    answer: alert.message,
-                    reviewUrl: link,
-                    settingsUrl,
-                  },
-                  branding,
-                )
-              : alert.kind === "ready_for_review"
-                ? readyForReviewEmail(
-                    {
-                      teamName,
-                      from: alert.from ?? "Someone",
-                      projectName: alert.automationName,
-                      slot: alert.stepName ?? "A deliverable",
-                      reviewUrl: link,
-                      settingsUrl,
-                    },
-                    branding,
-                  )
-                : alert.kind === "footage_problem"
-                  ? footageProblemEmail(
-                      {
-                        teamName,
-                        automationName: alert.automationName,
-                        message: alert.message,
-                        runUrl: link,
-                        settingsUrl,
-                      },
-                      branding,
-                    )
-                  : alert.kind === "rights_ending"
-                    ? rightsEndingEmail(
-                        {
-                          teamName,
-                          creator: alert.automationName,
-                          client: alert.stepName,
-                          summary: alert.message,
-                          creatorsUrl: link,
-                          settingsUrl,
-                        },
-                        branding,
-                      )
-                    : alert.kind === "clip_finished"
-                      ? clipFinishedEmail(
-                          {
-                            teamName,
-                            automationName: alert.automationName,
-                            summary: alert.message,
-                            runUrl: link,
-                            settingsUrl,
-                          },
-                          branding,
-                        )
-                      : alert.kind === "client_feedback"
-                        ? clientFeedbackEmail(
-                            {
-                              teamName,
-                              from: alert.from ?? "A client",
-                              reviewTitle: alert.automationName,
-                              feedback: alert.message,
-                              reviewUrl: link,
-                              settingsUrl,
-                            },
-                            branding,
-                          )
-                        : runFailedEmail(
-                            {
-                              teamName,
-                              automationName: alert.automationName,
-                              stepName: alert.stepName,
-                              message: explainFailure(alert.message).reason,
-                              retries: alert.retries,
-                              runUrl: link,
-                              settingsUrl,
-                            },
-                            branding,
-                          );
+    const composed = alertEmail(alert, { teamName, link, settingsUrl }, branding);
     for (const person of found.people) {
       const result = await deliver(ctx, sending, {
         to: person.email,

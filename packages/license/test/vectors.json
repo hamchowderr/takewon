@@ -33,10 +33,7 @@
         "kid": "test1",
         "lid": "lic_test_registered",
         "edition": "registered",
-        "features": [
-          "automation_folders",
-          "run_history_search"
-        ],
+        "features": ["automation_folders", "run_history_search"],
         "quotas": {},
         "email": "free@example.com",
         "name": "Free User",
@@ -52,9 +49,7 @@
       "v": 1,
       "kid": "test1",
       "iat": 1764892800,
-      "revoked": [
-        "lic_test_refunded"
-      ]
+      "revoked": ["lic_test_refunded"]
     },
     "text": "TKWR1.eyJpYXQiOjE3NjQ4OTI4MDAsImtpZCI6InRlc3QxIiwicmV2b2tlZCI6WyJsaWNfdGVzdF9yZWZ1bmRlZCJdLCJ2IjoxfQ.iiQh7d7AkSTcuqRTsAw6LLf2QsL1ndNZIVh5jPl1Qr2YaCGAa7h5296N9FqGbgyt2zTF-KwSSGu0aSPe8LO2Dw"
   }

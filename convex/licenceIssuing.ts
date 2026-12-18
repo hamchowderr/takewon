@@ -149,7 +149,10 @@ export const register = internalMutation({
       return { outcome: "invalid", message: "That email address doesn't look right." };
     }
     if (isThrowawayEmail(email)) {
-      return { outcome: "invalid", message: "Use an email address you keep: the key is sent there." };
+      return {
+        outcome: "invalid",
+        message: "Use an email address you keep: the key is sent there.",
+      };
     }
     const copyUrl = copyAddress(args.copyUrl);
     const copyId = args.copyId.trim().slice(0, 128);

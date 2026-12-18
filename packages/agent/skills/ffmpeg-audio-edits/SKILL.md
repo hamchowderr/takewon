@@ -9,11 +9,11 @@ Each file in `references/` holds team steps ready for `try_team_step`. Each is a
 template: title, description, settings, `primary` and request. Copy the closest one, change
 what the person asked for, try it, and save it. Write the steps in `team-ffmpeg-steps`.
 
-| Reference | Steps in it |
-|---|---|
-| `references/music.md` | music that dips whenever someone speaks |
+| Reference               | Steps in it                                               |
+| ----------------------- | --------------------------------------------------------- |
+| `references/music.md`   | music that dips whenever someone speaks                   |
 | `references/replace.md` | replace a video's sound, mute it, silence a stretch of it |
-| `references/extract.md` | take the sound out as an MP3 or a WAV |
+| `references/extract.md` | take the sound out as an MP3 or a WAV                     |
 
 ## How these are built
 

@@ -1,4 +1,4 @@
-import { forward } from '@/lib/mastra-proxy';
+import { forward } from "@/lib/mastra-proxy";
 
 // GET /api/agent-controller/threads/:id/pending → what a work thread waits on: whether its
 // run is going, and its parked approvals and questions as stream events.

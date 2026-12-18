@@ -11,14 +11,17 @@ working, and its results coming back.
 
 ## The Videos
 
-Cut from NASA's public-domain interview with astronaut Jeanette Epps (October 2019): one
-person talking to camera, with questions off camera, at 30 fps.
+All public domain (NASA), each like a kind of file people upload.
 
-| Video                      | Length | Shape     | Ready-mades it goes through                                                                    |
-| -------------------------- | ------ | --------- | ---------------------------------------------------------------------------------------------- |
-| 40 s vertical talking head | 40 s   | 1080x1920 | Caption every new upload, Clean Up Pauses And Retakes, Clips for social                        |
-| 81 s wide talking head     | 81 s   | 1920x1080 | the three above, plus Vertical with a blurred background and Vertical that follows the speaker |
-| 8 min wide interview       | 8 min  | 1920x1080 | Clips for social, Clips that follow the speaker, Clean Up Pauses And Retakes                   |
+| Video                             | Length | Picture                 | What it is                                                                                     | Ready-mades it goes through                                                                             |
+| --------------------------------- | ------ | ----------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| 40 s vertical talking head        | 40 s   | 1080x1920, 30 fps H.264 | One person to camera, questions off camera (interview with Jeanette Epps, 2019)                | Caption every new upload, Clean Up Pauses And Retakes, Clips for social                                 |
+| 81 s wide talking head            | 81 s   | 1920x1080, 30 fps H.264 | The same interview                                                                             | the three above, plus Vertical with a blurred background and Vertical that follows the speaker          |
+| 8 min wide interview              | 8 min  | 1920x1080, 30 fps H.264 | The same interview                                                                             | Clips for social, Clips that follow the speaker, Clean Up Pauses And Retakes                            |
+| 60 s phone clip                   | 60 s   | 1080x1920, 60 fps HEVC  | One person, saved the way a phone saves video; cut and cropped from the 4K file below          | Caption every new upload, Clean Up Pauses And Retakes, Ready To Post                                    |
+| 3 min 4K 60 fps conversation      | 3 min  | 3840x2160, 60 fps H.264 | Two people talking, a camera file as recorded (Launch Director fireside chat, 2024)            | Caption every new upload, Vertical that follows the speaker, Clean Up Pauses And Retakes, Ready To Post |
+| 14 min two-person studio podcast  | 14 min | 1920x1080, 60 fps H.264 | Two people at a table with microphones, wide shot, close-ups and cutaways (Rocket Ranch, 2021) | Clips for social, Clips that follow the speaker, Clean Up Pauses And Retakes                            |
+| 30 min webinar with shared slides | 30 min | 1920x1080, 30 fps H.264 | A Teams meeting recording: slides with a strip of faces, then a grid of speakers (2021)        | Clips for social, Clean Up Pauses And Retakes, Caption every new upload                                 |
 
 None of them pays an AI model for each video, so a test costs only toolkit time. The list
 is in `packages/speed-test/src/plan.ts`.

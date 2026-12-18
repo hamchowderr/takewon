@@ -4,7 +4,7 @@
  * whatever size the clip is shown at.
  */
 
-export const DRAW_TOOLS = ["pen", "arrow", "box"] as const;
+export const DRAW_TOOLS = ["spot", "pen", "arrow", "box"] as const;
 export type DrawTool = (typeof DRAW_TOOLS)[number];
 
 /** The colours on offer: easy to see on most footage, and few enough to pick at a glance. */
@@ -17,7 +17,10 @@ export const DRAW_COLORS = {
 } as const;
 export type DrawColor = keyof typeof DRAW_COLORS;
 
-/** One mark: a pen line through its points, or an arrow or box from its first point to its last. */
+/**
+ * One mark: a spot at its one point, a pen line through its points, or an arrow or box from
+ * its first point to its last.
+ */
 export type Shape = { tool: DrawTool; color: DrawColor; points: number[] };
 
 /** The most marks one drawing holds, and the most points one pen line keeps. */
@@ -39,7 +42,10 @@ export function cleanDrawing(shapes: readonly Shape[] | null | undefined): Shape
     const numbers = shape.points.filter((value) => Number.isFinite(value)).map(round);
     const even = numbers.slice(0, numbers.length - (numbers.length % 2));
     let points: number[];
-    if (shape.tool === "pen") {
+    if (shape.tool === "spot") {
+      if (even.length < 2) continue;
+      points = [even[0], even[1]];
+    } else if (shape.tool === "pen") {
       points = even.slice(0, POINT_LIMIT * 2);
       if (points.length < 2) continue;
       // A single dot is drawn as a tiny line so it still shows.

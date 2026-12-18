@@ -2,7 +2,7 @@ import { toolSettingProblem, toolSettingsOf } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
-import { toolSettingValidator } from "./schema";
+import { toolSettingValidator } from "./tables/validators";
 
 /**
  * The Agent page's Tools tab: what each of the team's agent tools is set to (use it

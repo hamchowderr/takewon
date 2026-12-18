@@ -451,6 +451,9 @@ export async function signParts(
   return answer.parts.map((part) => ({ partNumber: part.part_number, url: part.url }));
 }
 
+/** How long a join may take: a file of a few GB in hundreds of parts can take minutes. */
+export const JOIN_TIMEOUT_MS = 5 * 60_000;
+
 /** Joins the parts into one file. Each part comes with the ETag the bucket answered it with. */
 export async function completeParts(
   bucket: Bucket,
@@ -466,7 +469,7 @@ export async function completeParts(
       upload_id: partsUploadId,
       parts: parts.map((part) => ({ part_number: part.partNumber, etag: part.etag })),
     },
-    120_000,
+    JOIN_TIMEOUT_MS,
   );
 }
 

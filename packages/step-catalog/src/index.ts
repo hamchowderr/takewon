@@ -1,10 +1,13 @@
 import { beatRecipes } from "./beats";
 import { makeCarousel } from "./carousel";
+import { spotifyCanvasStep } from "./canvas";
 import { micRecipes } from "./mic";
 import type { StepDefinition } from "./define";
 import { editingRecipes } from "./editing";
+import { hookTitleRecipes } from "./hook-title";
 import { progressRecipes } from "./progress";
 import { imageThumbnailKit } from "./thumbnails";
+import { hideLogoStep } from "./hide-logo";
 import { moreRecipes, recipes } from "./recipes";
 import { hiddenSteps, steps } from "./steps";
 import { colourGradeStep, savedLookStep } from "./looks";
@@ -15,6 +18,7 @@ export * from "./define";
 export * from "./client";
 export * from "./compose-guard";
 export * from "./editing";
+export * from "./hide-logo";
 export * from "./recipes";
 export * from "./steps";
 export * from "./team-steps";
@@ -29,12 +33,15 @@ export * from "./mic";
 export * from "./progress";
 export * from "./thumbnails";
 export * from "./carousel";
+export * from "./canvas";
+export * from "./hook-title";
 
 /** Every step a person can run: the toolkit's endpoints, then the ready-made recipes. */
 export const allSteps: StepDefinition[] = [
   ...steps,
   ...recipes,
   ...moreRecipes,
+  hideLogoStep,
   ...editingRecipes,
   ...variantRecipes,
   savedLookStep,
@@ -42,8 +49,10 @@ export const allSteps: StepDefinition[] = [
   ...beatRecipes,
   ...micRecipes,
   ...progressRecipes,
+  ...hookTitleRecipes,
   imageThumbnailKit,
   makeCarousel,
+  spotifyCanvasStep,
 ];
 
 // Steps only other steps send, such as the motion graphics render: known by id, not listed.

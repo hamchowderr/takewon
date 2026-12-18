@@ -116,28 +116,31 @@ function siteColors(
   return pickColors(named, countColors([...colorsIn(used), ...colorsIn(inline)]));
 }
 
-function siteFonts(html: string, css: string, vars: Map<string, string>): StyleFindings["fonts"] {
-  const fonts: StyleFindings["fonts"] = {};
-  const counts = new Map<string, number>();
-  const add = (name: string | null, weight = 1) => {
-    if (name) counts.set(name, (counts.get(name) ?? 0) + weight);
-  };
+type Fonts = StyleFindings["fonts"];
+const HEADING_SELECTOR = /(^|[\s,])(h1|h2|\.?display|\.?headline|\.?heading|\.?title)\b/;
+const BODY_SELECTOR = /(^|[\s,])(body|html|:root)\b/;
+
+/**
+ * Fonts set in the stylesheet's rules: each counts once toward the most used, and the first
+ * on a heading or on the page itself is taken as the heading or body font.
+ */
+function fontsFromRules(css: string, vars: Map<string, string>, fonts: Fonts): string[] {
+  const used: string[] = [];
   for (const match of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
     const selector = match[1]!.trim().toLowerCase();
     const family = /(?:^|;|\s)font-family\s*:\s*([^;]+)/i.exec(match[2]!)?.[1];
     if (!family || selector.startsWith("@font-face")) continue;
     const name = firstFont(withVars(family, vars));
     if (!name) continue;
-    add(name);
-    if (
-      !fonts.heading &&
-      /(^|[\s,])(h1|h2|\.?display|\.?headline|\.?heading|\.?title)\b/.test(selector)
-    ) {
-      fonts.heading = name;
-    }
-    if (!fonts.body && /(^|[\s,])(body|html|:root)\b/.test(selector)) fonts.body = name;
+    used.push(name);
+    if (!fonts.heading && HEADING_SELECTOR.test(selector)) fonts.heading = name;
+    if (!fonts.body && BODY_SELECTOR.test(selector)) fonts.body = name;
   }
-  // Variables named for the job: --font-heading, --display, --font-body, --text.
+  return used;
+}
+
+/** Variables named for the job: --font-heading, --display, --font-body, --text. */
+function fontsFromVars(vars: Map<string, string>, fonts: Fonts): void {
   for (const [name, value] of vars) {
     if (!/font|display|heading|headline|title|text|body|sans|serif/i.test(name)) continue;
     const font = firstFont(withVars(value, vars));
@@ -145,67 +148,102 @@ function siteFonts(html: string, css: string, vars: Map<string, string>): StyleF
     if (!fonts.heading && /(heading|display|headline|title)/i.test(name)) fonts.heading = font;
     if (!fonts.body && /(body|sans|regular|base|(^|-)text$|family)/i.test(name)) fonts.body = font;
   }
+}
+
+/** Fonts in order of use; a Google Fonts link counts twice. */
+function rankFonts(used: readonly string[], html: string): string[] {
+  const counts = new Map<string, number>();
+  const add = (name: string, weight: number) => counts.set(name, (counts.get(name) ?? 0) + weight);
+  for (const name of used) add(name, 1);
   for (const tag of tagsNamed(html, "link")) {
     const href = attr(tag, "href");
     if (href) for (const family of googleFontsIn(decodeEntities(href))) add(family, 2);
   }
-  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
-  if (!fonts.body && ranked[0]) fonts.body = ranked[0];
-  if (!fonts.heading) {
-    const other = ranked.find((name) => name !== fonts.body);
-    fonts.heading = other ?? fonts.body;
-  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+}
+
+function siteFonts(html: string, css: string, vars: Map<string, string>): Fonts {
+  const fonts: Fonts = {};
+  const used = fontsFromRules(css, vars, fonts);
+  fontsFromVars(vars, fonts);
+  const ranked = rankFonts(used, html);
+  fonts.body ??= ranked[0];
+  fonts.heading ??= ranked.find((name) => name !== fonts.body) ?? fonts.body;
   if (!fonts.heading) delete fonts.heading;
   if (!fonts.body) delete fonts.body;
   return fonts;
 }
 
-function logoCandidates(html: string, pageUrl: string, brandName: string | undefined): string[] {
-  const ranked: { url: string; score: number }[] = [];
-  const push = (href: string | undefined, score: number) => {
-    const url = href ? resolve(decodeEntities(href), pageUrl) : null;
-    if (url && !url.startsWith("data:")) ranked.push({ url, score });
-  };
-  // A picture named "logo" is often someone else's (a customer, a platform). Only one in
-  // the header, or one that names the brand, is taken as the brand's own.
-  const words = brandWords(brandName, pageUrl);
-  const header = /<(header|nav)\b[\s\S]*?<\/\1>/i.exec(html)?.[0] ?? "";
-  const ownHint = (tag: string) => {
+type Scored = { href: string | undefined; score: number };
+
+/** Whether a picture names the brand: its alt text, file name or class holds a brand word. */
+function ownHintFor(words: readonly string[]): (tag: string) => boolean {
+  return (tag) => {
     // The alt text and the file's own name, not the whole address: a brand's CDN often
     // carries its name in front of every picture it serves.
     const file = (attr(tag, "src") ?? "").split("?")[0]!.split("/").pop() ?? "";
     const hint = `${attr(tag, "alt") ?? ""} ${file} ${attr(tag, "class") ?? ""}`.toLowerCase();
     return words.some((word) => hint.includes(word));
   };
-  // In the header: a picture that names the brand, or else the first one called a logo
-  // (later ones are often menus showing customers' logos).
-  const headerImages = tagsNamed(header, "img");
-  const named = headerImages.find(ownHint);
-  if (named) push(attr(named, "src"), 95);
-  const firstLogo = headerImages.find((tag) =>
+}
+
+/** In the header: a picture that names the brand, or else the first one called a logo
+ * (later ones are often menus showing customers' logos). */
+function headerLogos(html: string, ownHint: (tag: string) => boolean): Scored[] {
+  const header = /<(header|nav)\b[\s\S]*?<\/\1>/i.exec(html)?.[0] ?? "";
+  const images = tagsNamed(header, "img");
+  const found: Scored[] = [];
+  const named = images.find(ownHint);
+  if (named) found.push({ href: attr(named, "src"), score: 95 });
+  const firstLogo = images.find((tag) =>
     /logo/i.test(`${attr(tag, "alt") ?? ""} ${attr(tag, "class") ?? ""} ${attr(tag, "src") ?? ""}`),
   );
-  if (firstLogo) push(attr(firstLogo, "src"), 90);
-  for (const tag of tagsNamed(html, "img")) {
-    const hint = `${attr(tag, "alt") ?? ""} ${attr(tag, "class") ?? ""} ${attr(tag, "id") ?? ""} ${attr(tag, "src") ?? ""}`;
-    if (/logo/i.test(hint) && ownHint(tag)) push(attr(tag, "src"), 85);
+  if (firstLogo) found.push({ href: attr(firstLogo, "src"), score: 90 });
+  return found;
+}
+
+/** Anywhere on the page: a picture called a logo that also names the brand. */
+function pageLogos(html: string, ownHint: (tag: string) => boolean): Scored[] {
+  return tagsNamed(html, "img")
+    .filter((tag) => {
+      const hint = `${attr(tag, "alt") ?? ""} ${attr(tag, "class") ?? ""} ${attr(tag, "id") ?? ""} ${attr(tag, "src") ?? ""}`;
+      return /logo/i.test(hint) && ownHint(tag);
+    })
+    .map((tag) => ({ href: attr(tag, "src"), score: 85 }));
+}
+
+/** How good a page icon is as a logo: SVG best, then touch icons, plain icons, ICO last. */
+function iconScore(rel: string, type: string, href: string | undefined): number | null {
+  if (rel.includes("apple-touch-icon")) return 70;
+  if (rel.split(/\s+/).includes("icon")) {
+    if (type.includes("svg") || /\.svg(\?|$)/i.test(href ?? "")) return 75;
+    return /\.ico(\?|$)/i.test(href ?? "") ? 30 : 60;
   }
+  return rel === "mask-icon" ? 50 : null;
+}
+
+function linkIcons(html: string): Scored[] {
+  const found: Scored[] = [];
   for (const tag of tagsNamed(html, "link")) {
-    const rel = attr(tag, "rel")?.toLowerCase() ?? "";
     const href = attr(tag, "href");
-    const type = attr(tag, "type") ?? "";
-    if (rel.includes("apple-touch-icon")) push(href, 70);
-    else if (rel.split(/\s+/).includes("icon")) {
-      push(
-        href,
-        type.includes("svg") || /\.svg(\?|$)/i.test(href ?? "")
-          ? 75
-          : /\.ico(\?|$)/i.test(href ?? "")
-            ? 30
-            : 60,
-      );
-    } else if (rel === "mask-icon") push(href, 50);
+    const score = iconScore(attr(tag, "rel")?.toLowerCase() ?? "", attr(tag, "type") ?? "", href);
+    if (score !== null) found.push({ href, score });
   }
+  return found;
+}
+
+function logoCandidates(html: string, pageUrl: string, brandName: string | undefined): string[] {
+  // A picture named "logo" is often someone else's (a customer, a platform). Only one in
+  // the header, or one that names the brand, is taken as the brand's own.
+  const ownHint = ownHintFor(brandWords(brandName, pageUrl));
+  const ranked = [...headerLogos(html, ownHint), ...pageLogos(html, ownHint), ...linkIcons(html)]
+    .map(({ href, score }) => ({
+      url: href ? resolve(decodeEntities(href), pageUrl) : null,
+      score,
+    }))
+    .filter(
+      (one): one is { url: string; score: number } => !!one.url && !one.url.startsWith("data:"),
+    );
   const seen = new Set<string>();
   return ranked
     .sort((a, b) => b.score - a.score)

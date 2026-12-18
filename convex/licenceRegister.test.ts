@@ -137,9 +137,9 @@ describe("a free key asked for from a copy", () => {
   test("stops at three a day for one mailbox, with a plain wait message", async () => {
     const t = backend();
     for (let i = 0; i < 3; i++) {
-      expect((await ask(t, { email: "rosa@saltwater.test", ...COPY, copyId: `c${i}` })).status).toBe(
-        200,
-      );
+      expect(
+        (await ask(t, { email: "rosa@saltwater.test", ...COPY, copyId: `c${i}` })).status,
+      ).toBe(200);
     }
     const fourth = await ask(t, { email: "rosa@saltwater.test", ...COPY, copyId: "c4" });
     expect(fourth.status).toBe(429);

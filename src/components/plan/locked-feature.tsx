@@ -20,7 +20,7 @@ import {
 /** Where the person who runs the copy enters a licence key. */
 export const PLAN_PAGE = "/settings/plan";
 
-export type FeatureLock = {
+type FeatureLock = {
   feature: Feature;
   canChange: boolean;
   /** When the key covers the feature but this version came out after its updates ended. */

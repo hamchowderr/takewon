@@ -1,5 +1,5 @@
-import type { AgentControllerSubagent } from '@mastra/core/agent-controller';
-import { env } from '../../lib/env';
+import type { AgentControllerSubagent } from "@mastra/core/agent-controller";
+import { env } from "../../lib/env";
 
 /**
  * # Writer Subagent (mastra-chat-kit)
@@ -13,8 +13,8 @@ import { env } from '../../lib/env';
  * the parent conversation, so the delegating agent passes all the material as the task.
  */
 export const writerSubagent: AgentControllerSubagent = {
-  id: 'writer',
-  name: 'Writer',
+  id: "writer",
+  name: "Writer",
   description:
     'Writing specialist: drafts clear, well-structured long-form content — docs, summaries, posts, explanations, release notes. Delegate "write / draft / summarize / explain at length / turn this into a doc" tasks to it.',
   instructions: `You are a writing specialist. You turn a request (and any provided material) into clear, finished prose.

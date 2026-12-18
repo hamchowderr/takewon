@@ -2,24 +2,23 @@
 
 import { api } from "@convex/_generated/api";
 import { useQuery } from "convex/react";
-import { ChevronRight, Contact, FileText, Plus } from "lucide-react";
+import { Contact, FileText, Plus } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ItemList, ItemRow, LIST_ROW, MetaLine } from "@/components/ui/item-list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useActiveTeam } from "@/lib/team-context";
-import { cn } from "@/lib/utils";
 
 import { AboutYourBusiness } from "./about-your-business";
+import { AgentEmpty, AgentList, AgentRow } from "./agent-rows";
 import { DefaultPlatforms } from "./default-platforms";
 import { day } from "./types";
 
 /** What the agent server lists (packages/agent takewon/agent-knowledge.ts). */
-export type AgentKnowledge = {
+type AgentKnowledge = {
   team: Array<{
     path: string;
     name: string;
@@ -61,7 +60,7 @@ export function KnowledgeTab() {
   const clientName = (id: string) => clients?.find((c) => c._id === id)?.name ?? "A client";
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex max-w-3xl flex-col gap-10">
       <AboutYourBusiness />
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -89,63 +88,58 @@ export function KnowledgeTab() {
       )}
 
       {state.status === "loading" ? (
-        <div className="flex flex-col gap-2" aria-label="Loading what the agent reads">
-          <Skeleton className="h-16 w-full rounded-xl" />
-          <Skeleton className="h-16 w-full rounded-xl" />
+        <div className="flex flex-col gap-4" aria-label="Loading what the agent reads">
+          {[0, 1].map((row) => (
+            <div key={row} className="flex items-center gap-3">
+              <Skeleton className="size-8 rounded-lg" />
+              <Skeleton className="h-4 w-64" />
+            </div>
+          ))}
         </div>
       ) : state.status === "unreachable" ? (
-        <p className={cn(LIST_ROW, "text-muted-foreground text-sm")}>
+        <p className="text-muted-foreground text-sm">
           The agent could not be reached just now, so its pages cannot be shown. Try again in a
           minute.
         </p>
       ) : (
         <>
-          <section className="flex flex-col gap-3">
-            <h3 className="text-muted-foreground text-sm">Your team</h3>
+          <section className="flex flex-col gap-1">
+            <h3 className="text-muted-foreground text-sm font-medium">Your team</h3>
             {state.knowledge.team.length === 0 ? (
-              <p className={cn(LIST_ROW, "text-muted-foreground text-sm text-pretty")}>
-                No pages yet. Add one for anything everyone should do the same way, such as how you
-                write titles or the music you use.
-              </p>
+              <AgentEmpty icon={<FileText />} title="No pages yet">
+                Add one for anything everyone should do the same way, such as how you write titles
+                or the music you use.
+              </AgentEmpty>
             ) : (
-              <ItemList label="Your team's pages">
+              <AgentList label="Your team's pages">
                 {state.knowledge.team.map((page) => {
                   const who = nameOf(page.addedBy);
                   return (
-                    <ItemRow
+                    <AgentRow
                       key={page.path}
+                      icon={<FileText />}
                       name={page.name}
-                      icon={<FileText strokeWidth={1.5} aria-hidden="true" />}
-                      meta={
-                        <MetaLine>
-                          {who
-                            ? `Added by ${who}, ${day(page.updatedAt)}`
-                            : `Added by the agent, ${day(page.updatedAt)}`}
-                        </MetaLine>
-                      }
+                      line={`Added by ${who ?? "the agent"}, ${day(page.updatedAt)}`}
                     />
                   );
                 })}
-              </ItemList>
+              </AgentList>
             )}
           </section>
           {state.knowledge.clients.length > 0 && (
-            <section className="flex flex-col gap-3">
-              <h3 className="text-muted-foreground text-sm">Clients</h3>
-              <ItemList label="Clients' pages">
+            <section className="flex flex-col gap-1">
+              <h3 className="text-muted-foreground text-sm font-medium">Clients</h3>
+              <AgentList label="Clients' pages">
                 {state.knowledge.clients.map((client) => (
-                  <ItemRow
+                  <AgentRow
                     key={client.clientId}
+                    icon={<Contact />}
                     name={clientName(client.clientId)}
                     href={`/clients/${client.clientId}`}
-                    icon={<Contact strokeWidth={1.5} aria-hidden="true" />}
-                    meta={<MetaLine>{clientLine(client)}</MetaLine>}
-                    badges={
-                      <ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />
-                    }
+                    line={clientLine(client)}
                   />
                 ))}
-              </ItemList>
+              </AgentList>
             </section>
           )}
         </>
@@ -200,11 +194,7 @@ function AddPage({ onDone }: { onDone: (added: boolean) => void }) {
   }
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className={cn(LIST_ROW, "flex flex-col gap-3")}
-      aria-label="Add a page"
-    >
+    <form onSubmit={onSubmit} className="flex flex-col gap-3" aria-label="Add a page">
       <Input
         autoFocus
         aria-label="Page name"

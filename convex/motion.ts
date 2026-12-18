@@ -4,9 +4,11 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { finishPlacing, isPlaceKind } from "./lib/motion";
-import { heardFrom, MAX_WORDS, wordsFor } from "./lib/moments";
-import { advance, failStep } from "./lib/runner";
+import { heardFrom, keepWords, MAX_WORDS, wordsFor } from "./lib/moments";
+import { advance } from "./lib/runner";
 import { readWordsFile } from "./moments";
+import { failStep } from "./lib/runNodes";
+import { stepAt, stepsByNode } from "./lib/runSteps";
 
 /**
  * The "place" stage of Add Motion Graphics and Add Sound Effects (see lib/motion.ts):
@@ -18,10 +20,9 @@ import { readWordsFile } from "./moments";
 export const loadPlace = internalQuery({
   args: { runStepId: v.id("runSteps") },
   handler: async (ctx, args) => {
-    const step = await ctx.db.get(args.runStepId);
-    if (!step || step.status !== "running" || step.stage !== "place") return null;
-    const run = await ctx.db.get(step.runId);
-    if (!run || (run.status !== "running" && run.status !== "waiting")) return null;
+    const found = await stepAt(ctx, args.runStepId, "place");
+    if (!found) return null;
+    const { step, run } = found;
     const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
     if (!node || !isPlaceKind(node.kind)) return null;
     const jobs = (await Promise.all(step.jobIds.map((id) => ctx.db.get(id)))).filter(
@@ -44,22 +45,12 @@ export const loadPlace = internalQuery({
 export const finishPlace = internalMutation({
   args: { runStepId: v.id("runSteps"), error: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    const step = await ctx.db.get(args.runStepId);
-    if (!step || step.status !== "running" || step.stage !== "place") return;
-    const run = await ctx.db.get(step.runId);
-    if (!run || (run.status !== "running" && run.status !== "waiting")) return;
+    const found = await stepAt(ctx, args.runStepId, "place");
+    if (!found) return;
+    const { step, run } = found;
     if (args.error !== undefined) {
-      const steps = await ctx.db
-        .query("runSteps")
-        .withIndex("by_run", (q) => q.eq("runId", run._id))
-        .take(200);
-      await failStep(
-        ctx,
-        run,
-        step,
-        new Map(steps.map((other) => [other.nodeId, other])),
-        args.error,
-      );
+      const byNode = await stepsByNode(ctx, run._id);
+      await failStep(ctx, run, step, byNode, args.error);
       await advance(ctx, run._id);
       return;
     }
@@ -85,11 +76,11 @@ export const place = internalAction({
         return;
       }
       words = words.slice(0, MAX_WORDS);
-      await ctx.runMutation(internal.moments.saveWords, {
+      await keepWords(ctx, {
         organizationId: loaded.organizationId,
         source: video.url,
         duration: video.duration || words[words.length - 1]?.end || 0,
-        words: words.map((word) => ({ t: word.text, s: word.start, e: word.end })),
+        words,
       });
     }
     await ctx.runMutation(internal.motion.finishPlace, { runStepId });

@@ -483,9 +483,7 @@ function AddPost({
             </label>
           ))}
         </RadioGroup>
-        {when === "time" && (
-          <DateTimePicker label="Day and time" value={at} onChange={setAt} />
-        )}
+        {when === "time" && <DateTimePicker label="Day and time" value={at} onChange={setAt} />}
       </fieldset>
       <Button type="submit" size="sm" disabled={pending} className="self-start">
         {files.length > 1 ? `Add ${files.length} Posts` : "Add Post"}

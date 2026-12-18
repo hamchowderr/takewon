@@ -16,6 +16,13 @@ const base: EditStyleDraft = {
   whenToUse: "Slow talking-head videos.",
 };
 
+/** The parts a drafted style that passes is made of. */
+function itemsOf(draft: EditStyleDraft) {
+  const checked = checkEditStyleDraft(draft);
+  if (!checked.ok) throw new Error(checked.reason);
+  return checked.draft.body.items;
+}
+
 /** A drafted style as the library holds it, to read back the recipe a run would use. */
 function entryOf(draft: EditStyleDraft, captionStyles: string[] = []): StyleEntry {
   const checked = checkEditStyleDraft(draft, captionStyles);
@@ -89,11 +96,29 @@ describe("drafting an edit style", () => {
     };
     expect(refused({ name: " " })).toMatch(/name/);
     expect(refused({ summary: "" })).toMatch(/what it does/);
+    expect(refused({ whenToUse: "" })).toMatch(/when to use it/);
     expect(refused({ captions: "Comic Sans" }, ["Brand"])).toMatch(/or one of the team's: Brand/);
     expect(refused({ graphics: "builtin:piece/lower_third" })).toMatch(/not a motion style/);
     expect(refused({ pace: "fast" as never })).toMatch(/pace/);
     expect(refused({ broll: "lots" as never })).toMatch(/B-Roll/);
     expect(refused({ sounds: "loud" as never })).toMatch(/sound level/);
+  });
+
+  test("leaves out captions set to none and a grade that changes nothing", () => {
+    const roles = itemsOf({
+      ...base,
+      captions: "none",
+      grade: { brightness: 0, contrast: 1, saturation: 1, warmth: 0 },
+    }).map((item) => item.role);
+    expect(roles).not.toContain("captions");
+    expect(roles).not.toContain("grade");
+  });
+
+  test("keeps a grade in range", () => {
+    const grade = itemsOf({ ...base, grade: { brightness: 2, saturation: -1 } }).find(
+      (item) => item.role === "grade",
+    );
+    expect(grade?.settings).toMatchObject({ brightness: 0.3, saturation: 0 });
   });
 });
 

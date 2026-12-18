@@ -202,6 +202,33 @@ describe("the prompt", () => {
     expect(prompt).not.toContain("frames in reading order");
   });
 
+  it("says when loudness could not be measured, a shot runs to the end, and nothing was said", () => {
+    const { question } = asked("@Agent is it quiet?");
+    const prompt = reviewPrompt(
+      question,
+      false,
+      {
+        frames: null,
+        pacing: { cuts: 1, averageShot: null, shot: { start: 4, end: null }, cutsNear: [] },
+        sound: {
+          hasAudio: true,
+          loudness: null,
+          loudnessAtMoment: null,
+          quietNear: [{ start: 5, end: null }],
+        },
+        transcript: [],
+      },
+      false,
+    );
+    expect(prompt).toContain(
+      "Pacing: 1 cut in the clip. The moment is in a shot from 0:04 to the end.",
+    );
+    expect(prompt).toContain(
+      "Sound: loudness could not be measured. Quiet gaps nearby: 0:05 to the end.",
+    );
+    expect(prompt).toContain("Speech near the moment: none was heard.");
+  });
+
   it("calls the frames picture the image when there is no still", () => {
     const { question } = asked("@Agent and here?");
     expect(reviewPrompt(question, false, SENSE, true)).toContain("The image shows 12 frames");

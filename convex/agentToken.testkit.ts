@@ -40,13 +40,14 @@ export async function agentToken(
   person: Person,
   organizationId: string,
   clientName = "Claude",
+  redirect = REDIRECT,
 ): Promise<string> {
   const registered = await t.fetch("/api/auth/oauth2/register", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       client_name: clientName,
-      redirect_uris: [REDIRECT],
+      redirect_uris: [redirect],
       token_endpoint_auth_method: "none",
       grant_types: ["authorization_code", "refresh_token"],
     }),
@@ -57,7 +58,7 @@ export async function agentToken(
     `/api/auth/oauth2/authorize?${new URLSearchParams({
       response_type: "code",
       client_id: clientId,
-      redirect_uri: REDIRECT,
+      redirect_uri: redirect,
       code_challenge: CHALLENGE,
       code_challenge_method: "S256",
       state: "state",
@@ -90,7 +91,7 @@ export async function agentToken(
       code: back.searchParams.get("code")!,
       code_verifier: VERIFIER,
       client_id: clientId,
-      redirect_uri: REDIRECT,
+      redirect_uri: redirect,
       resource,
     }).toString(),
   });

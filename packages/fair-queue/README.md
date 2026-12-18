@@ -57,10 +57,15 @@ export const addJob = mutation({
   args: { teamId: v.string() },
   handler: async (ctx, args) => {
     const jobId = await ctx.db.insert("jobs", { teamId: args.teamId, status: "waiting" });
-    const itemId = await queue.enqueue(ctx, internal.jobs.startJob, { jobId }, {
-      key: args.teamId,
-      limit: 3,
-    });
+    const itemId = await queue.enqueue(
+      ctx,
+      internal.jobs.startJob,
+      { jobId },
+      {
+        key: args.teamId,
+        limit: 3,
+      },
+    );
     await ctx.db.patch(jobId, { queueItemId: itemId });
   },
 });
@@ -72,13 +77,13 @@ await queue.release(ctx, job.queueItemId);
 `enqueue` may call your start mutation before it returns, so the start mutation gets the
 item's id in its arguments.
 
-| Method | What it does |
-| --- | --- |
+| Method                                                    | What it does                                                                                                                                                                            |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `enqueue(ctx, start, context, { key, limit?, running? })` | Adds work. `limit` sets the key's limit (1 when never set). `running: true` counts work that is already running without starting it, for taking in work from before the queue was used. |
-| `release(ctx, itemId)` | Frees the item's place, or cancels it if it was still waiting. False when it was already released. |
-| `setLimit(ctx, key, limit)` | Changes one key's limit. |
-| `setGlobalLimit(ctx, limit)` | Sets the shared total, or `null` for none. |
-| `status(ctx, key)` | The key's limit, running and waiting counts, and the shared total. |
+| `release(ctx, itemId)`                                    | Frees the item's place, or cancels it if it was still waiting. False when it was already released.                                                                                      |
+| `setLimit(ctx, key, limit)`                               | Changes one key's limit.                                                                                                                                                                |
+| `setGlobalLimit(ctx, limit)`                              | Sets the shared total, or `null` for none.                                                                                                                                              |
+| `status(ctx, key)`                                        | The key's limit, running and waiting counts, and the shared total.                                                                                                                      |
 
 To apply a shared total to some keys and not others, install the component twice under
 different names and put each key's work in the right one.

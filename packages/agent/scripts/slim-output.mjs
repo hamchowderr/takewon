@@ -4,9 +4,9 @@
 // onnxruntime-node (used by the local embedding model) ships its native library for
 // every platform in one package, about 290 MB, of which only one platform's copy is
 // ever loaded. This removes the copies for the other operating systems and CPUs.
-import { readdirSync, rmSync, statSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { readdirSync, rmSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 function dirs(path) {
   try {
@@ -18,10 +18,10 @@ function dirs(path) {
 
 /** Every onnxruntime-node package folder under a pnpm node_modules tree. */
 function onnxPackages(outputDir) {
-  const store = join(outputDir, 'node_modules', '.pnpm');
+  const store = join(outputDir, "node_modules", ".pnpm");
   return dirs(store)
-    .filter((name) => name.startsWith('onnxruntime-node@'))
-    .map((name) => join(store, name, 'node_modules', 'onnxruntime-node'));
+    .filter((name) => name.startsWith("onnxruntime-node@"))
+    .map((name) => join(store, name, "node_modules", "onnxruntime-node"));
 }
 
 /**
@@ -31,7 +31,7 @@ function onnxPackages(outputDir) {
 export function slimOutput(outputDir, { platform = process.platform, arch = process.arch } = {}) {
   const removed = [];
   for (const pkg of onnxPackages(outputDir)) {
-    const bin = join(pkg, 'bin');
+    const bin = join(pkg, "bin");
     for (const napi of dirs(bin)) {
       for (const os of dirs(join(bin, napi))) {
         const osDir = join(bin, napi, os);
@@ -52,10 +52,10 @@ export function slimOutput(outputDir, { platform = process.platform, arch = proc
   return removed;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const outputDir = process.argv[2];
   if (!outputDir) {
-    console.error('usage: node scripts/slim-output.mjs <output dir>');
+    console.error("usage: node scripts/slim-output.mjs <output dir>");
     process.exit(1);
   }
   const removed = slimOutput(outputDir);

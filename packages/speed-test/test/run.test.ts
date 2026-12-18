@@ -153,6 +153,24 @@ describe("runSpeedTest", () => {
     expect(result.error).toBe("stopped at the time limit");
     expect(result.seconds).toBeGreaterThanOrEqual(15 * 60 + 40 * 8);
   });
+
+  it("stops a run the dashboard stops showing at its time limit, with no steps", async () => {
+    const fake = standIn();
+    fake.backend.run = async () => null;
+    const [result] = await runSpeedTest({
+      ...fake,
+      plan: [plan[0]],
+      dashboard: "d",
+      pollMs: 60_000,
+    });
+    expect(fake.calls).toContain("cancel run1");
+    expect(result).toMatchObject({
+      status: "too-slow",
+      steps: [],
+      firstStepAfter: null,
+      runId: "run1",
+    });
+  });
 });
 
 describe("runSpeedTest when a run can't start", () => {

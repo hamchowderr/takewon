@@ -45,8 +45,8 @@
  * https://mastra.ai/docs/agents/input-processors and /output-processors
  */
 
-import type { InputProcessorOrWorkflow, OutputProcessorOrWorkflow } from '@mastra/core/processors';
-import { UnicodeNormalizer } from '@mastra/core/processors';
+import type { InputProcessorOrWorkflow, OutputProcessorOrWorkflow } from "@mastra/core/processors";
+import { UnicodeNormalizer } from "@mastra/core/processors";
 
 // import {
 //   ModerationProcessor,

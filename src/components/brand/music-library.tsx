@@ -12,10 +12,10 @@ import { Input } from "@/components/ui/input";
 import { useActiveTeam } from "@/lib/team-context";
 import { useBrandUpload } from "@/lib/use-brand-upload";
 
-export type MusicTrack = { name: string; file: string };
+type MusicTrack = { name: string; file: string };
 
 /** A track's name to start with: its file name without the ending, kept apart from the rest. */
-export function trackName(fileName: string, taken: string[]): string {
+function trackName(fileName: string, taken: string[]): string {
   const base =
     fileName
       .replace(/\.[A-Za-z0-9]+$/, "")

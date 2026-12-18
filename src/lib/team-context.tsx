@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from "react";
 
-export type ActiveTeam = { id: string; name: string };
+type ActiveTeam = { id: string; name: string };
 
 export const TeamContext = createContext<ActiveTeam | null>(null);
 

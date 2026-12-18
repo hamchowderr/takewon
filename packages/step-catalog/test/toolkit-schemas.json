@@ -2068,10 +2068,62 @@
       },
       "id": {
         "type": "string"
+      },
+      "subtitles_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "screens": {
+        "enum": [
+          "crop",
+          "fit"
+        ],
+        "type": "string"
+      },
+      "start": {
+        "type": "number",
+        "minimum": 0
+      },
+      "end": {
+        "type": "number",
+        "exclusiveMinimum": 0
       }
     },
     "required": [
       "video_url"
+    ],
+    "type": "object"
+  },
+  "/v1/video/screens": {
+    "additionalProperties": false,
+    "properties": {
+      "media_url": {
+        "format": "uri",
+        "type": "string"
+      },
+      "every": {
+        "maximum": 60,
+        "minimum": 0.5,
+        "type": "number"
+      },
+      "start": {
+        "minimum": 0,
+        "type": "number"
+      },
+      "end": {
+        "exclusiveMinimum": 0,
+        "type": "number"
+      },
+      "webhook_url": {
+        "format": "uri",
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "media_url"
     ],
     "type": "object"
   },

@@ -19,7 +19,7 @@ export function canShareFile(file: File): boolean {
 }
 
 /** Downloads the file the way a computer does. */
-export function downloadBlob(name: string, blob: Blob): void {
+function downloadBlob(name: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

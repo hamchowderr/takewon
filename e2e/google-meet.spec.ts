@@ -76,9 +76,8 @@ test("connects Google Meet, brings past meetings over at once, and a finished on
   ).toBeVisible();
   await expect(past.getByText("Client Kickoff")).toBeVisible();
   await expect(past.getByText(/37 min/)).toBeVisible();
-  // One Meet named only by its code carries the name of its calendar event.
-  await expect(past.getByText("Design Review")).toBeVisible();
-  await expect(past.getByText("kqp-wmzt-rsv")).toHaveCount(0);
+  // One Meet named only by its code keeps the code: the dashboard reads no calendar.
+  await expect(past.getByText("kqp-wmzt-rsv")).toBeVisible();
   // One someone else organized and shared is labelled, and says who shared it.
   await expect(past.getByText("Partner Sync")).toBeVisible();
   await expect(
@@ -126,7 +125,7 @@ test("connects Google Meet, brings past meetings over at once, and a finished on
   await expect(uploads.getByText(/^Partner Sync \d{4}-\d{2}-\d{2}$/)).toBeVisible({
     timeout: 30_000,
   });
-  await expect(uploads.getByText(/^Design Review \d{4}-\d{2}-\d{2}$/)).toBeVisible({
+  await expect(uploads.getByText(/^kqp-wmzt-rsv \d{4}-\d{2}-\d{2}$/)).toBeVisible({
     timeout: 30_000,
   });
   await expect(uploads.getByText(/^Annual Review \d{4}-\d{2}-\d{2}$/)).toBeVisible({

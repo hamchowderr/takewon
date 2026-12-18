@@ -38,18 +38,17 @@ export type ToolViews = {
   plain?: (call: ToolCall, result: ToolResult | undefined) => boolean;
 };
 
-/** Tools the chat draws in their own way (a question, a plan, a thread, an image). */
+/** Tools the chat draws in their own way (a question, a plan, a thread). */
 const OWN_VIEW = new Set([
   'ask_user',
   'setGoal',
   'submit_plan',
   'start_thread',
   'suggest_threads',
-  'generateImage',
   'subagent',
 ]);
 
-/** A tool's name in words: `query_data` → "Query data", `generateImage` → "Generate image". */
+/** A tool's name in words: `query_data` → "Query data", `setGoal` → "Set goal". */
 export function toolWords(name: string): string {
   const words = name
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')

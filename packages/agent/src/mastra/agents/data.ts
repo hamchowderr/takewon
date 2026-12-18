@@ -1,6 +1,6 @@
-import type { AgentControllerSubagent } from '@mastra/core/agent-controller';
-import { env } from '../../lib/env';
-import { doltTools } from '../tools/dolt';
+import type { AgentControllerSubagent } from "@mastra/core/agent-controller";
+import { env } from "../../lib/env";
+import { doltTools } from "../tools/dolt";
 
 /**
  * # Data Subagent (mastra-chat-kit)
@@ -20,8 +20,8 @@ import { doltTools } from '../tools/dolt';
  * database that isn't running.
  */
 export const dataSubagent: AgentControllerSubagent = {
-  id: 'data',
-  name: 'Data',
+  id: "data",
+  name: "Data",
   description:
     'Data specialist for the versioned Dolt database: runs SQL, writes rows, and reads commit history. Delegate "query / count / insert / what changed in the data" tasks to it. Only available when Dolt is configured.',
   instructions: `You work with a Dolt database — MySQL-compatible SQL with Git-style version history.

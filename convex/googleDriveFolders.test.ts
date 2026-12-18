@@ -327,6 +327,15 @@ describe("the toolkit bringing a Drive file in", () => {
     return { ...setup, job };
   }
 
+  test("bringing it in leaves the shared line alone; the job is put in line right after", async () => {
+    // The line is shared by every team, so an import that wrote to it clashed with jobs
+    // starting or finishing at the same moment, and the file was lost.
+    const { t, job } = await started();
+    expect(job.queueItemId).toBeUndefined();
+    const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+    expect(scheduled.map((one) => one.name)).toContain("jobs:pumpTeam");
+  });
+
   test("the toolkit gets a fresh Google sign-in as a header, made as the job is sent", async () => {
     const { t, row, job } = await started();
     await t.run((ctx) => ctx.db.patch(row._id, { expiresAt: Date.now() + 30 * 60 * 1000 }));

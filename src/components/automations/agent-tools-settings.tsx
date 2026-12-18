@@ -20,7 +20,8 @@ import { getStep } from "@takewon/step-catalog";
 import { ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
 
-import { fromInput, StepFields, toInput } from "@/components/steps/step-fields";
+import { StepFields } from "@/components/steps/setting-fields";
+import { fromInput, toInput } from "@/components/steps/step-fields";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
