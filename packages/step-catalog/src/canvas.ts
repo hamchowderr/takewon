@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { MediaFacts, StepDefinition } from "./define";
 import { StepSetupError } from "./define";
-import { composeParts } from "./editing";
+import { composeParts } from "./editing-parts";
 
 /**
  * Make A Spotify Canvas: the short vertical loop Spotify plays in Now Playing instead of

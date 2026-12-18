@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { StepSetupError, type StepDefinition } from "./define";
-import { composeParts } from "./editing";
+import { composeParts } from "./editing-parts";
 
 /**
  * A separate mic recording (a lav, a phone in a pocket, a recorder) swapped in for the

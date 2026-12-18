@@ -1,5 +1,5 @@
 import type { LookProposal } from "../looks";
-import { getPreset } from "../motion";
+import { getPreset } from "../motion-presets";
 import { isBrandHue } from "./colors";
 import {
   captionLookFor,

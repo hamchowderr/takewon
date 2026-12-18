@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { StepDefinition } from "./define";
 import { StepSetupError } from "./define";
-import { composeParts } from "./editing";
+import { composeParts } from "./editing-parts";
 
 /**
  * Add A Progress Bar: a bar in the brand colour that fills across the video as it plays,

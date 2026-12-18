@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { defineStep, type StepDefinition } from "./define";
-import { titleFromFileName } from "./editing";
+import { titleFromFileName } from "./editing-parts";
 
 /**
  * The thumbnail kit: branded thumbnails and covers made from a video's best frames

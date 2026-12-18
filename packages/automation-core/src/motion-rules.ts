@@ -2,17 +2,18 @@
  * Motion graphics and sound effects placed by plain rules, from a video's words, its
  * chapters and the team's Motion settings, for when no AI plan is used.
  */
-import type { Chapter, Word } from "./moments";
+import type { Word } from "./moments";
+import type { Chapter } from "./moments-chapters";
 import {
   BUSY_GAP,
-  type MotionPieceType,
   type MotionPlan,
   type MotionSetup,
-  pieceInfo,
   type PlacedPiece,
   type PlacedSound,
-  type SoundLevel,
 } from "./motion";
+import type { SoundLevel } from "./motion-pieces";
+import { pieceInfo } from "./motion-pieces";
+import type { MotionPieceType } from "./motion-pieces";
 
 export interface RulesInput {
   words: Word[];

@@ -15,7 +15,7 @@ import {
   captionLookProblem,
   SHAPE_HEIGHT,
 } from "./captions";
-import { getPreset } from "./motion";
+import { getPreset } from "./motion-presets";
 
 /**
  * # Saved looks

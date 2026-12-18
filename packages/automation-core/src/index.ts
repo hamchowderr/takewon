@@ -13,6 +13,15 @@ export * from "./clip-captions";
 export * from "./follow";
 export * from "./setup";
 export * from "./registry";
+export {
+  GROUP_LABELS,
+  GROUP_ORDER,
+  type Carries,
+  type JsonSchema,
+  type NodeGroup,
+  type NodeResult,
+  type NodeType,
+} from "./registry-types";
 export * from "./operations";
 export * from "./wiring";
 export * from "./brand";
@@ -44,6 +53,8 @@ export * from "./captions";
 export * from "./share-links";
 export * from "./library";
 export * from "./moments";
+export * from "./moments-chapters";
+export * from "./moments-reply";
 export * from "./screens";
 export * from "./subtitles";
 export * from "./translation";
@@ -53,6 +64,9 @@ export * from "./content-goals";
 export * from "./calendar";
 export * from "./upload-parts";
 export * from "./motion";
+export * from "./motion-pieces";
+export * from "./motion-presets";
+export * from "./motion-steps";
 export * from "./motion-rules";
 export * from "./edit-style";
 export * from "./product";
@@ -60,6 +74,8 @@ export * from "./burn-captions";
 export * from "./triggers";
 export * from "./workflows";
 export * from "./cleanup";
+export * from "./cleanup-takes";
+export * from "./cleanup-requests";
 export * from "./storyboard-draft";
 export * from "./take-match";
 export * from "./creator-folders";

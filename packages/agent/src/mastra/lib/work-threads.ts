@@ -21,9 +21,8 @@
  * a restart a thread that was working is marked `stopped` the next time it is opened.
  */
 
-import type { AgentController, AgentControllerEvent, Session } from "@mastra/core/agent-controller";
-import { RequestContext } from "@mastra/core/request-context";
-import type { MastraStorage } from "@mastra/core/storage";
+import type { AgentControllerEvent, Session } from "@mastra/core/agent-controller";
+import type { RequestContext } from "@mastra/core/request-context";
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import {
@@ -34,168 +33,17 @@ import {
   workThreadOf,
 } from "./work-thread-info";
 import { createSteeringTools } from "./work-thread-steering";
-import { excerpt, line, assistantText, reportText, tasksOf, waitingLine } from "./work-thread-text";
-
-/**
- * The run's request context for the thread: everything the starting run carried (the
- * host's values, the browser's time zone) except Mastra's own `mastra__*` keys, which
- * name the starting run's thread and resource.
- */
-function carriedContext(from: RequestContext | undefined): RequestContext {
-  const into = new RequestContext();
-  if (!from) return into;
-  for (const [key, value] of from.entries()) {
-    if (!String(key).startsWith("mastra__")) into.set(key, value);
-  }
-  return into;
-}
-
-/**
- * A specialist a work thread can run as: one of the controller's modes, which carries its own
- * instructions and tools. The main chat's agent picks one per thread from their descriptions.
- */
-type ThreadAgent = {
-  id: string;
-  name: string;
-  /** What it does and when to pick it, for the main chat's agent. */
-  description: string;
-  /** The controller mode its threads run in. */
-  modeId: string;
-};
-
-type WorkThreadsConfig = {
-  getController: () => Promise<AgentController>;
-  /** The controller's own store: threads' metadata and the reports are written to it. */
-  storage: MastraStorage;
-  /**
-   * Opens the Session a work thread runs on. The default opens one per thread, id
-   * `<resourceId>::work:<threadId>`. A host that keeps its own session ids passes its own; it must
-   * never return the user's own Session.
-   */
-  openSession?: (
-    controller: AgentController,
-    input: { resourceId: string; threadId: string },
-  ) => Promise<Session>;
-  /** Called on every status change, after it is saved (a host's own bookkeeping). */
-  onStatus?: (threadId: string, status: WorkThreadStatus) => void;
-  /**
-   * Whether a `start_thread` call waits for the user's yes, from the starting run's request
-   * context. A host whose own rules gate actions by what the run has read (a run that read
-   * untrusted text approves every change) applies them here too, since the thread's runs
-   * start from the brief alone. Gets the run's request context as the tool sees it (a
-   * `RequestContext` or a plain record). Unset: the controller's own approval rules decide.
-   */
-  requireApproval?: (requestContext: unknown) => boolean;
-  /**
-   * Whether the run starting a thread had read untrusted content, by the host's own rule.
-   * Kept as the thread's `untrusted`, for the host to apply its rules to the thread's runs.
-   */
-  startsUntrusted?: (requestContext: unknown) => boolean;
-  /**
-   * Fields added to the result of a `suggest_threads` call refused because its run read
-   * untrusted content. Its briefs stay in the chat's history, so a host marks the result to
-   * hold later runs that read it to its rules (asking before a thread starts, say).
-   */
-  refusedSuggestion?: Record<string, unknown>;
-  /**
-   * Screens a report's text before it is saved into the main chat, where the agent reads
-   * it as its own words (a host withholding what reads like instructions, say).
-   */
-  screenReport?: (text: string, thread: WorkThreadInfo) => string;
-  /**
-   * Tears down the Session `openSession` opened, once its thread is idle with nothing
-   * waiting. The default deletes the `<resourceId>::work:<threadId>` session `openWorkSession` opens.
-   */
-  closeSession?: (
-    controller: AgentController,
-    input: { resourceId: string; threadId: string },
-  ) => Promise<unknown>;
-  /** How long an idle work thread keeps its Session before it is torn down. Default 60 s. */
-  idleMs?: number;
-  /**
-   * The specialists threads can run as. With them, `start_thread` takes an `agent` (the first
-   * one when left out) and the thread runs in that agent's mode, whatever mode the main chat
-   * is in. Without them, a thread runs in the controller's default mode.
-   */
-  agents?: readonly ThreadAgent[];
-  /**
-   * How many of one resource's threads may work at once. A thread started past it is
-   * `queued` and starts, in the order they came, as working ones finish or stop for the
-   * user. Unset: no limit. Queued threads are kept in process memory; after a restart they
-   * are marked stopped, like threads that were working.
-   */
-  maxWorking?: number;
-  /**
-   * Adds the host's values to the request context of each run the kit starts in a work
-   * thread (its brief, a message from the main chat), from the thread's state: a host that
-   * taints every run in an `untrusted` thread sets that here, as it does for runs the person
-   * starts in the thread.
-   */
-  runContext?: (requestContext: RequestContext, thread: WorkThreadInfo) => void;
-  /**
-   * Whether a report may carry the run's own words (its last reply, its question, its error),
-   * from the thread's state and the reported run's messages (as the Session showed them, tool
-   * results as the host's processors left them). A host whose rules follow what a run has
-   * read says no for a run that read untrusted content: the report then says only how the
-   * run ended, and the main chat reads the thread with `read_thread`, under the host's rules
-   * for what that returns. Unset: reports carry the words.
-   */
-  reportsWords?: (input: {
-    threadId: string;
-    thread: WorkThreadInfo;
-    runMessages: unknown[];
-  }) => boolean;
-};
-
-type EventOf<K extends AgentControllerEvent["type"]> = Extract<AgentControllerEvent, { type: K }>;
-
-/** What a work thread does on each kind of event from its Session. */
-type Handlers = { [K in AgentControllerEvent["type"]]?: (event: EventOf<K>) => void };
-
-type Tracked = {
-  session: Session;
-  /** Stops following the Session. */
-  unsubscribe: () => void;
-  /** Set while a run `start_thread` or `message_thread` began is going: its outcome is reported. */
-  background: boolean;
-  /**
-   * The request contexts of the runs the kit queued on the Session that have not started
-   * yet, in order; each run is reported.
-   */
-  pending: RequestContext[];
-  /** The messages of the run in progress (or last ended), as the Session showed them. */
-  runMessages: unknown[];
-  /** The text of the run's latest finished assistant message. */
-  lastReply: string;
-  /** What the thread waits on, while it does. */
-  waitingOn: string | undefined;
-};
-
-/** The Session id of a work thread: one Session per thread, beside the user's chat Session. */
-export function workSessionId(resourceId: string, threadId: string): string {
-  return `${resourceId}::work:${threadId}`;
-}
-
-/** The default Session for a work thread: one per thread, id `workSessionId()`. */
-export function openWorkSession(
-  controller: AgentController,
-  { resourceId, threadId }: { resourceId: string; threadId: string },
-): Promise<Session> {
-  return controller.createSession({
-    resourceId,
-    id: workSessionId(resourceId, threadId),
-    createInitialThread: false,
-    threadId,
-  });
-}
-
-/** Deletes the Session `openWorkSession` opened. */
-function closeWorkSession(
-  controller: AgentController,
-  { resourceId, threadId }: { resourceId: string; threadId: string },
-): Promise<unknown> {
-  return controller.deleteSession({ sessionId: workSessionId(resourceId, threadId) });
-}
+import { excerpt, line, assistantText, tasksOf, waitingLine } from "./work-thread-text";
+import {
+  closeWorkSession,
+  type EventOf,
+  type Handlers,
+  openWorkSession,
+  type ThreadAgent,
+  type Tracked,
+  type WorkThreadsConfig,
+} from "./work-thread-config";
+import { createThreadStore } from "./work-thread-store";
 
 export type WorkThreads = ReturnType<typeof createWorkThreads>;
 
@@ -208,139 +56,16 @@ export function createWorkThreads(config: WorkThreadsConfig) {
   const idleTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const idleMs = config.idleMs ?? 60_000;
   const closeSession = config.closeSession ?? closeWorkSession;
-  const memory = async () => {
-    const store = await config.storage.getStore("memory");
-    if (!store) throw new Error("work threads need a memory store");
-    return store;
-  };
+  const { memory, contextFor, inTurn, threadsOf, hasSlot, holdMode, save, setStatus, report } =
+    createThreadStore(config);
 
   const openSession = config.openSession ?? openWorkSession;
-
-  /** A run's request context in a work thread: the caller's, plus the host's for the thread. */
-  function contextFor(from: RequestContext | undefined, info: WorkThreadInfo): RequestContext {
-    const context = carriedContext(from);
-    config.runContext?.(context, info);
-    return context;
-  }
 
   /** Threads waiting for a slot: their state, brief and the starting run's request context. */
   const queued = new Map<
     string,
     { info: WorkThreadInfo; brief: string; requestContext: RequestContext | undefined }
   >();
-  /** One start or queue decision per resource at a time, so two never take the last slot. */
-  const turns = new Map<string, Promise<unknown>>();
-  function inTurn<T>(resourceId: string, step: () => Promise<T>): Promise<T> {
-    const run = (turns.get(resourceId) ?? Promise.resolve()).then(step, step);
-    const settled = run.catch(() => undefined);
-    turns.set(resourceId, settled);
-    void settled.then(() => {
-      if (turns.get(resourceId) === settled) turns.delete(resourceId);
-    });
-    return run;
-  }
-
-  /** A resource's work threads, oldest first. */
-  async function threadsOf(resourceId: string) {
-    const store = await memory();
-    const { threads } = await store.listThreads({ perPage: false, filter: { resourceId } });
-    return threads
-      .flatMap((thread) => {
-        const info = workThreadOf(thread);
-        return info ? [{ thread, info }] : [];
-      })
-      .sort((a, b) => +new Date(a.thread.createdAt) - +new Date(b.thread.createdAt));
-  }
-
-  /** Whether a resource has a free slot for one more working thread. */
-  async function hasSlot(resourceId: string): Promise<boolean> {
-    if (!config.maxWorking) return true;
-    const working = (await threadsOf(resourceId)).filter((t) => t.info.status === "working");
-    return working.length < config.maxWorking;
-  }
-
-  /**
-   * Puts a work thread's Session in its agent's mode: the agent it was started as, or the first
-   * one offered for a thread from before it had one (or whose agent is gone).
-   */
-  async function holdMode(session: Session, info: WorkThreadInfo) {
-    const offered = config.agents ?? [];
-    const agent = offered.find((a) => a.id === info.agent?.id) ?? offered[0];
-    if (agent && session.mode.get() !== agent.modeId) {
-      await session.mode.switch({ modeId: agent.modeId });
-    }
-  }
-
-  /**
-   * Saves a change to a work thread's state: its status, and what goes with it (its checklist,
-   * its latest line, whether it is resolved). A key set to undefined is removed.
-   */
-  async function save(
-    threadId: string,
-    change: { [K in keyof WorkThreadInfo]?: WorkThreadInfo[K] | undefined },
-  ) {
-    const store = await memory();
-    let changed: WorkThreadStatus | undefined;
-    await store.updateThreadMetadata({
-      id: threadId,
-      update: (thread) => {
-        const info = workThreadOf(thread);
-        if (!info) return undefined;
-        // Merged into what is stored, not the parsed copy, so a host's own keys survive.
-        const raw = (thread.metadata as Record<string, unknown>)[WORK_THREAD_KEY] as Record<
-          string,
-          unknown
-        >;
-        const next: Record<string, unknown> = { ...raw, ...change };
-        // A thread that works or waits is never filed under Resolved.
-        if (change.status === "working" || change.status === "needs_you") delete next.resolved;
-        for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
-        if (JSON.stringify(next) === JSON.stringify(raw)) return undefined;
-        if (change.status && change.status !== info.status) changed = change.status;
-        return { [WORK_THREAD_KEY]: next };
-      },
-    });
-    if (changed) config.onStatus?.(threadId, changed);
-  }
-
-  function setStatus(threadId: string, status: WorkThreadStatus, latest?: string) {
-    return save(threadId, latest === undefined ? { status } : { status, latest });
-  }
-
-  /** Saves a report into the main chat's thread, as the agent's own message. */
-  async function report(
-    threadId: string,
-    status: "done" | "needs_you" | "failed",
-    detail?: string,
-    /** The reported run's messages, as the Session showed them. */
-    runMessages: unknown[] = [],
-  ) {
-    const store = await memory();
-    const thread = await store.getThreadById({ threadId });
-    const info = workThreadOf(thread);
-    if (!thread || !info) return;
-    const words = config.reportsWords?.({ threadId, thread: info, runMessages }) ?? true;
-    const kept = words ? detail : undefined;
-    const said = kept && config.screenReport ? config.screenReport(kept, info) : kept;
-    const text = reportText(info.title || "A thread", threadId, status, said);
-    await store.saveMessages({
-      messages: [
-        {
-          id: globalThis.crypto.randomUUID(),
-          role: "assistant",
-          threadId: info.parentThreadId,
-          resourceId: thread.resourceId,
-          createdAt: new Date(),
-          content: {
-            format: 2,
-            parts: [{ type: "text", text }],
-            content: text,
-            metadata: { [WORK_THREAD_KEY]: { threadId, status } },
-          },
-        },
-      ],
-    });
-  }
 
   /**
    * Tears a work thread's Session down once it has sat idle, with nothing waiting, for

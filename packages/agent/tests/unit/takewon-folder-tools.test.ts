@@ -3,15 +3,15 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
 import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
 import {
-  folderKey,
-  listFolder,
-  makeFolder,
-  moveFiles,
   TAKEWON_EDIT_TOOLS,
   TAKEWON_READ_TOOLS,
   takewonTools,
-  renameFile,
 } from "../../src/mastra/takewon/tools";
+import { renameFile } from "../../src/mastra/takewon/folder-tools";
+import { moveFiles } from "../../src/mastra/takewon/folder-tools";
+import { makeFolder } from "../../src/mastra/takewon/folder-tools";
+import { listFolder } from "../../src/mastra/takewon/folder-tools";
+import { folderKey } from "../../src/mastra/takewon/folder-tools";
 import { resolveToolCategory } from "../../src/mastra/lib/tool-categories";
 
 /**

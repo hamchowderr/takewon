@@ -4,14 +4,14 @@ import { resolveToolCategory as categoryOf } from "../../src/mastra/lib/tool-cat
 import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
 import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
 import {
-  describeWorkflow,
   TAKEWON_EDIT_TOOLS,
   TAKEWON_INSTRUCTIONS,
   TAKEWON_READ_TOOLS,
   takewonTools,
-  setUpWorkflow,
-  switchWorkflow,
 } from "../../src/mastra/takewon/tools";
+import { switchWorkflow } from "../../src/mastra/takewon/workflow-tools";
+import { setUpWorkflow } from "../../src/mastra/takewon/workflow-tools";
+import { describeWorkflow } from "../../src/mastra/takewon/workflow-tools";
 
 /** The tools that make a chain of automations one workflow with one review. */
 const USER = "u-workflow";

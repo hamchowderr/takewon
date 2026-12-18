@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { StepDefinition } from "./define";
 import { StepSetupError } from "./define";
-import { composeParts, titleFromFileName, wrapLines } from "./editing";
-import { drawtextValue } from "./recipes";
+import { composeParts, titleFromFileName, wrapLines } from "./editing-parts";
+import { drawtextValue } from "./recipes-parts";
 
 /**
  * Hook Title At The Start: writes each clip's own title across the top for its first few

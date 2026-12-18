@@ -46,7 +46,8 @@ import {
 } from "./tool-categories";
 import { TRY_MODE_INSTRUCTIONS, tryResourceOf } from "./try-it";
 import { withTurnContext } from "./turn-context";
-import { createWorkThreads, openWorkSession, type WorkThreads } from "./work-threads";
+import { createWorkThreads, type WorkThreads } from "./work-threads";
+import { openWorkSession } from "./work-thread-config";
 import {
   createBrowser,
   createChatWorkspace,

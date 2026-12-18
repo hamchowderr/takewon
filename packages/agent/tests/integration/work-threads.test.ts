@@ -13,7 +13,8 @@ import {
   READ_THREAD_TOOL,
   SUGGEST_THREADS_TOOL,
 } from "../../src/mastra/lib/work-thread-steering";
-import { createWorkThreads, workSessionId } from "../../src/mastra/lib/work-threads";
+import { createWorkThreads } from "../../src/mastra/lib/work-threads";
+import { workSessionId } from "../../src/mastra/lib/work-thread-config";
 
 /**
  * Work threads end to end through AIMock (fixtures/chat.json, "WORK THREADS"): the main

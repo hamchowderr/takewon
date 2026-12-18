@@ -7,8 +7,9 @@ import { editingRecipes } from "./editing";
 import { hookTitleRecipes } from "./hook-title";
 import { progressRecipes } from "./progress";
 import { imageThumbnailKit } from "./thumbnails";
+import { recipes } from "./recipes";
+import { moreRecipes } from "./recipes-more";
 import { hideLogoStep } from "./hide-logo";
-import { moreRecipes, recipes } from "./recipes";
 import { hiddenSteps, steps } from "./steps";
 import { colourGradeStep, savedLookStep } from "./looks";
 import { variantRecipes } from "./variants";
@@ -18,11 +19,34 @@ export * from "./define";
 export * from "./client";
 export * from "./compose-guard";
 export * from "./editing";
+export { composeParts, titleFromFileName, wrapLines } from "./editing-parts";
 export * from "./hide-logo";
 export * from "./recipes";
+export { drawtextValue } from "./recipes-parts";
+export * from "./recipes-more";
 export * from "./steps";
 export * from "./team-steps";
 export * from "./variants";
+export {
+  ALL_ENDING_FIELDS,
+  ALL_HOOK_FIELDS,
+  BASE_CUTS,
+  BODY_ONLY,
+  endBefore,
+  joinRequest,
+  keepDisclosures,
+  lengthCut,
+  lengthCutKeeping,
+  mergePieces,
+  parseLengths,
+  parseStarts,
+  snapToPause,
+  startCode,
+  takesOf,
+  variantCodes,
+  variantCuts,
+  type Piece,
+} from "./variants-cuts";
 export * from "./disclosure";
 export * from "./codes";
 export * from "./looks";

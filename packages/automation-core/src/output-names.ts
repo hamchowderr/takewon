@@ -1,6 +1,6 @@
 import { CAROUSEL_STEP, carouselPage, getStep, userInputSchema } from "@takewon/step-catalog";
 
-import { isTakeLabel } from "./cleanup";
+import { isTakeLabel } from "./cleanup-requests";
 import { madeWords } from "./made-words";
 
 // Readable names for the files a run makes. The toolkit names what it makes after its own

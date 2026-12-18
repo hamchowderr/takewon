@@ -7,8 +7,8 @@ import {
   TAKEWON_INSTRUCTIONS,
   TAKEWON_READ_TOOLS,
   takewonTools,
-  platformGuide,
 } from "../../src/mastra/takewon/tools";
+import { platformGuide } from "../../src/mastra/takewon/automation-tools";
 
 /**
  * platform_guide: the agent's knowledge of each platform's formats, asked of the

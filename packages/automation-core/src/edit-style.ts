@@ -24,16 +24,14 @@ import { BROLL_DEFAULTS, BROLL_OFTEN, type BrollOften, type BrollSettings } from
 import { CAPTION_STEPS } from "./captions";
 import { CLEANUP_DEFAULTS } from "./cleanup";
 import type { AutomationEdge, AutomationNode } from "./graph";
-import {
-  getPreset,
-  MOTION_BUSY,
-  type MotionBusy,
-  SOUND_LEVELS,
-  type SoundLevel,
-  STYLE_BUSY,
-  STYLE_SOUNDS,
-  TEAM_STYLE,
-} from "./motion";
+import { STYLE_BUSY } from "./motion-steps";
+import { STYLE_SOUNDS } from "./motion-steps";
+import { TEAM_STYLE } from "./motion-steps";
+import { getPreset } from "./motion-presets";
+import type { SoundLevel } from "./motion-pieces";
+import { SOUND_LEVELS } from "./motion-pieces";
+import type { MotionBusy } from "./motion-pieces";
+import { MOTION_BUSY } from "./motion-pieces";
 
 /** The node kind of the Edit In A Style step. */
 export const EDIT_STYLE_KIND = "edit-style";
