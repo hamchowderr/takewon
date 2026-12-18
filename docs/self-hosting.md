@@ -215,7 +215,7 @@ A Discord server can give a role to people whose dashboard account is a beta tes
 
 1. In the Discord Developer Portal, under OAuth2, add the redirect `CONVEX_SITE_URL/discord/role-callback`.
 2. Under General Information, set Linked Roles Verification URL to `SITE_URL/discord/linked-role`.
-3. Run `npx convex run discordLinkedRole:registerMetadata` once. It answers `registered`.
+3. Run `npx convex run integrations/discordLinkedRole:registerMetadata` once. It answers `registered`.
 4. In the server, open Server Settings, Roles, the role, Links, and add a requirement on the application with "Beta tester".
 
 Members then pick the role under Linked Roles, sign in to the dashboard if asked, and approve the Discord sign-in.

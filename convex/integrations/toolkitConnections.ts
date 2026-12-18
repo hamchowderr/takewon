@@ -459,7 +459,7 @@ export const recordCheck = internalMutation({
 
 /**
  * Moves every saved http address that also answers on https over to https (preferHttps).
- * Run once after deploying: `npx convex run toolkitConnections:secureAddresses`.
+ * Run once after deploying: `npx convex run integrations/toolkitConnections:secureAddresses`.
  */
 export const secureAddresses = internalAction({
   args: {},
