@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Id } from "../_generated/dataModel";
-import { agentToken } from "../agentToken.testkit";
+import { agentToken } from "../agent/agentToken.testkit";
 import { setUp, rpc, MODERN_META, modern, call } from "./mcp.testkit";
 
 describe("the MCP server", () => {

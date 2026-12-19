@@ -73,11 +73,11 @@ export function chatRoutes(http: HttpRouter): void {
     // Replies in a review's Slack thread.
     ["/slack/events", internal.integrations.slackReview.takeEvent],
     // Someone opened the upload page's card in Slack: what its side panel shows.
-    ["/slack/entity-details", internal.chatUploads.takeEntityDetails],
+    ["/slack/entity-details", internal.review.chatUploads.takeEntityDetails],
     // A video or recording sent to the Slack app: copied into the team's bucket.
     ["/slack/files", internal.integrations.slackFiles.takeEvent],
     // Approve or Send back pressed on an alert in Slack.
-    ["/slack/actions", internal.chatAlertPresses.takeSlackPress],
+    ["/slack/actions", internal.review.chatAlertPresses.takeSlackPress],
   ] as const;
   for (const [path, take] of fromSlack) {
     http.route({
@@ -140,7 +140,7 @@ export function chatRoutes(http: HttpRouter): void {
       ) {
         return new Response("Missing runStepId, discordUserId or decision", { status: 400 });
       }
-      const answer = await ctx.runAction(internal.chatAlertPresses.discordPress, {
+      const answer = await ctx.runAction(internal.review.chatAlertPresses.discordPress, {
         runStepId: asked.runStepId,
         discordUserId: asked.discordUserId,
         decision,
@@ -163,7 +163,7 @@ export function chatRoutes(http: HttpRouter): void {
       }
       // Discord: the chat and the message, as what it replies to is looked up.
       if (body.app === "discord" && text("channelId", 64) && text("messageId", 64)) {
-        const answer = await ctx.runAction(internal.chatAlerts.replyFromDiscord, {
+        const answer = await ctx.runAction(internal.review.chatAlerts.replyFromDiscord, {
           channel: text("channelId", 64),
           message: text("messageId", 64),
           discordUserId: text("platformUserId", 64),
@@ -175,7 +175,7 @@ export function chatRoutes(http: HttpRouter): void {
       if (body.app !== "telegram" || !text("ref", 128)) {
         return new Response("Missing app, ref or message", { status: 400 });
       }
-      const answer = await ctx.runMutation(internal.chatAlerts.replyFromChat, {
+      const answer = await ctx.runMutation(internal.review.chatAlerts.replyFromChat, {
         app: "telegram",
         ref: text("ref", 128),
         platformUserId: text("platformUserId", 64),

@@ -19,11 +19,11 @@ describe("what the agent is told is on screen", () => {
       organizationId: team,
       name: "Clips for Northwind",
     });
-    const client = await maya.as.mutation(api.clients.create, {
+    const client = await maya.as.mutation(api.team.clients.create, {
       organizationId: team,
       name: "Northwind",
     });
-    await maya.as.mutation(api.clients.setForAutomation, { automationId, clientId: client });
+    await maya.as.mutation(api.team.clients.setForAutomation, { automationId, clientId: client });
 
     const text = await maya.as.query(api.agent.agentScreen.describe, {
       organizationId: team,
@@ -150,11 +150,11 @@ describe("which client the thing on screen is for", () => {
       organizationId: team,
       name: "Our own clips",
     });
-    const client = await maya.as.mutation(api.clients.create, {
+    const client = await maya.as.mutation(api.team.clients.create, {
       organizationId: team,
       name: "Northwind",
     });
-    await maya.as.mutation(api.clients.setForAutomation, { automationId, clientId: client });
+    await maya.as.mutation(api.team.clients.setForAutomation, { automationId, clientId: client });
 
     const ask = (kind: "automation" | "client", id: string) =>
       maya.as.query(api.agent.agentScreen.clientOf, { organizationId: team, kind, id });
@@ -165,7 +165,7 @@ describe("which client the thing on screen is for", () => {
 
   test("never names another team's client", async () => {
     const { team, other, stranger, maya } = await setUp();
-    const theirs = await stranger.as.mutation(api.clients.create, {
+    const theirs = await stranger.as.mutation(api.team.clients.create, {
       organizationId: other,
       name: "Their client",
     });

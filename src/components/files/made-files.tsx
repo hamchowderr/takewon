@@ -49,7 +49,7 @@ function groupTitle(group: FileGroup): string {
 /** Opens a review room with these files, so the team can look at them together. */
 function useSendToReview() {
   const team = useActiveTeam();
-  const createReview = useMutation(api.reviews.create);
+  const createReview = useMutation(api.review.reviews.create);
   const router = useRouter();
   const [sending, setSending] = useState<string | null>(null);
   async function send(key: string, title: string, urls: string[], names: Record<string, string>) {

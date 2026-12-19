@@ -48,7 +48,7 @@ export function barTitle(pathname: string): string {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const state = useTeam();
-  const settings = useQuery(api.settings.get);
+  const settings = useQuery(api.team.settings.get);
   // Kept on purpose, though nothing here uses the answer: without this call the build
   // fails to prepare /steps/[stepId] ahead of time. Found by trying; why is not understood.
   usePathname();

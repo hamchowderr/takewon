@@ -64,7 +64,7 @@ export const askForHelp = createTool({
     const { client, session } = dashFor((ctx as ToolCtx)?.agent?.resourceId);
     if (!session.organizationId) throw new Error("No team is open on the dashboard.");
     try {
-      const opened = (await client.mutation(dash.support.open, {
+      const opened = (await client.mutation(dash.team.support.open, {
         organizationId: session.organizationId,
         subject,
         body: message,

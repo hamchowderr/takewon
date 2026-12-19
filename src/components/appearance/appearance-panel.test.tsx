@@ -13,7 +13,7 @@ import { AppearancePanel, showAtOnce } from "./appearance-panel";
 describe("the Appearance panel", () => {
   beforeEach(() => {
     resetConvex();
-    answerQuery(api.profiles.appearance, { ...DEFAULT_APPEARANCE, color: "indigo" });
+    answerQuery(api.team.profiles.appearance, { ...DEFAULT_APPEARANCE, color: "indigo" });
   });
 
   test("shows the person's look, with the theme color named", () => {
@@ -27,7 +27,7 @@ describe("the Appearance panel", () => {
   });
 
   test("picking a color or a corner saves just that", async () => {
-    const save = mutationOf(api.profiles.setAppearance);
+    const save = mutationOf(api.team.profiles.setAppearance);
     render(<AppearancePanel onClose={() => {}} />);
     await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
     expect(save).toHaveBeenLastCalledWith({ mode: "dark" });
@@ -40,7 +40,7 @@ describe("the Appearance panel", () => {
   });
 
   test("Reset brings back the app's own look, and Undo brings the look back", async () => {
-    const save = mutationOf(api.profiles.setAppearance);
+    const save = mutationOf(api.team.profiles.setAppearance);
     render(<AppearancePanel onClose={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Reset" }));
     expect(save).toHaveBeenLastCalledWith({ reset: true });
@@ -54,21 +54,21 @@ describe("the Appearance panel", () => {
   });
 
   test("Reset is off while the look is the app's own", () => {
-    answerQuery(api.profiles.appearance, DEFAULT_APPEARANCE);
+    answerQuery(api.team.profiles.appearance, DEFAULT_APPEARANCE);
     render(<AppearancePanel onClose={() => {}} />);
     expect(screen.getByRole("button", { name: "Reset" })).toBeDisabled();
   });
 
   test("Random keeps light or dark", async () => {
-    answerQuery(api.profiles.appearance, { ...DEFAULT_APPEARANCE, mode: "dark" });
-    const save = mutationOf(api.profiles.setAppearance);
+    answerQuery(api.team.profiles.appearance, { ...DEFAULT_APPEARANCE, mode: "dark" });
+    const save = mutationOf(api.team.profiles.setAppearance);
     render(<AppearancePanel onClose={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Random" }));
     expect(save.mock.lastCall?.[0]).toMatchObject({ mode: "dark" });
   });
 
   test("a look that doesn't save says so", async () => {
-    mutationOf(api.profiles.setAppearance).mockRejectedValueOnce(new Error("offline"));
+    mutationOf(api.team.profiles.setAppearance).mockRejectedValueOnce(new Error("offline"));
     render(<AppearancePanel onClose={() => {}} />);
     await userEvent.click(screen.getByRole("radio", { name: "Rose" }));
     await vi.waitFor(() => expect(toastError).toHaveBeenCalled());
@@ -96,7 +96,7 @@ describe("showing a change before the account answers", () => {
     const { store, set } = storeWith({ ...DEFAULT_APPEARANCE, color: "indigo" });
     showAtOnce(store, { radius: "xl" });
     expect(set).toHaveBeenCalledWith(
-      api.profiles.appearance,
+      api.team.profiles.appearance,
       {},
       {
         ...DEFAULT_APPEARANCE,
@@ -109,7 +109,7 @@ describe("showing a change before the account answers", () => {
   test("Reset shows the app's own look", () => {
     const { store, set } = storeWith({ ...DEFAULT_APPEARANCE, color: "indigo" });
     showAtOnce(store, { reset: true });
-    expect(set).toHaveBeenCalledWith(api.profiles.appearance, {}, DEFAULT_APPEARANCE);
+    expect(set).toHaveBeenCalledWith(api.team.profiles.appearance, {}, DEFAULT_APPEARANCE);
   });
 
   test("nothing is guessed while the look has not loaded", () => {

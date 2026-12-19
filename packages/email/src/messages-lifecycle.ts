@@ -116,7 +116,7 @@ export type TrialTip = "first_upload" | "clips_ready" | "every_upload" | "come_b
 const TIP_FOOTNOTE = "You get a few of these tips during your free trial.";
 
 /**
- * A tip during the free trial (convex/trialTips.ts decides whether it goes): one next
+ * A tip during the free trial (convex/team/trialTips.ts decides whether it goes): one next
  * step each, toward a first finished clip and then toward it running by itself.
  */
 export function trialTipEmail(

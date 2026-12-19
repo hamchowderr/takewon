@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import { settingsUrl } from "./discord";
-import { turnTrialsOn } from "../trial.testkit";
+import { turnTrialsOn } from "../team/trial.testkit";
 import { addPerson, addTeam, backend } from "../test.setup";
 
 // The dashboard's one Discord bot: an owner adds it to the team's Discord server from

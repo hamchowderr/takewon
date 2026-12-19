@@ -48,22 +48,22 @@ async function room() {
   const team = await addTeam(t, "Salt House");
   const maya = await addPerson(t, "Maya Ortiz", [team]);
   const dev = await addPerson(t, "Dev Patel", [team]);
-  const reviewId = await maya.as.mutation(api.reviews.create, {
+  const reviewId = await maya.as.mutation(api.review.reviews.create, {
     organizationId: team,
     title: "Weekly clips",
     urls: [CLIP],
   });
-  const review = await maya.as.query(api.reviews.get, { reviewId });
+  const review = await maya.as.query(api.review.reviews.get, { reviewId });
   const clipId = review!.clips[0]._id;
   const ask = (as: typeof maya, body: string, parentId?: string) =>
-    as.as.mutation(api.reviews.comment, {
+    as.as.mutation(api.review.reviews.comment, {
       clipId,
       body,
       time: 2,
       version: 1,
       parentId: parentId as never,
     });
-  const notes = () => maya.as.query(api.reviews.comments, { clipId });
+  const notes = () => maya.as.query(api.review.reviews.comments, { clipId });
   return { t, team, maya, dev, clipId, ask, notes };
 }
 
@@ -175,11 +175,11 @@ describe("tagging the agent", () => {
     expect(failed.body).toMatch(/not set up/);
 
     await expect(
-      dev.as.mutation(api.reviews.askAgentAgain, { commentId: failed.id }),
+      dev.as.mutation(api.review.reviews.askAgentAgain, { commentId: failed.id }),
     ).rejects.toThrow(/Only the person who asked/);
     process.env.AGENT_URL = AGENT_URL;
     agentServer(() => Response.json({ answer: "Here now." }));
-    await maya.as.mutation(api.reviews.askAgentAgain, { commentId: failed.id });
+    await maya.as.mutation(api.review.reviews.askAgentAgain, { commentId: failed.id });
     expect((await notes()).find((note) => note.id === failed.id)?.agent?.state).toBe("thinking");
     await settled(t);
     expect((await notes()).find((note) => note.id === failed.id)).toMatchObject({
@@ -226,11 +226,11 @@ describe("tagging the agent", () => {
     const rootId = await ask(maya, "@Agent tell me");
     await settled(t);
     const answer = (await notes()).find((note) => note.authorId === "agent")!;
-    await maya.as.mutation(api.reviews.removeComment, { commentId: answer.id });
+    await maya.as.mutation(api.review.reviews.removeComment, { commentId: answer.id });
     expect(await notes()).toHaveLength(1);
 
     await ask(maya, "@Agent again", rootId);
-    await maya.as.mutation(api.reviews.removeComment, { commentId: rootId });
+    await maya.as.mutation(api.review.reviews.removeComment, { commentId: rootId });
     await settled(t);
     expect(await notes()).toEqual([]);
   });
@@ -270,8 +270,8 @@ describe("tagging the agent", () => {
       const started = await startRun(ctx, automation!, "webhook", { file_url: CLIP }, null);
       if (!started.ok) throw new Error(started.message);
     });
-    const [listed] = await maya.as.query(api.reviews.list, { organizationId: team });
-    const review = await maya.as.query(api.reviews.get, { reviewId: listed._id });
+    const [listed] = await maya.as.query(api.review.reviews.list, { organizationId: team });
+    const review = await maya.as.query(api.review.reviews.get, { reviewId: listed._id });
     const clipId = review!.clips[0]._id;
 
     const sent = agentServer(({ url }) => {
@@ -311,7 +311,7 @@ describe("tagging the agent", () => {
       }
       return Response.json({ answer: "Seen it." });
     });
-    await maya.as.mutation(api.reviews.comment, {
+    await maya.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "@Agent what is on screen?",
       time: 2.5,
@@ -447,9 +447,11 @@ describe("when the agent's answer lands", () => {
       commentId: rootId,
       clipId,
     });
-    const mayas = await maya.as.query(api.alerts.list, { organizationId: team });
+    const mayas = await maya.as.query(api.review.alerts.list, { organizationId: team });
     expect(mayas.alerts[0].href).toBe(`/review/${alert.reviewId}?clip=${clipId}&comment=${rootId}`);
-    expect((await dev.as.query(api.alerts.list, { organizationId: team })).alerts).toEqual([]);
+    expect((await dev.as.query(api.review.alerts.list, { organizationId: team })).alerts).toEqual(
+      [],
+    );
   });
 
   test("a question asked in a reply is answered to whoever asked it, linked to the thread", async () => {
@@ -468,7 +470,7 @@ describe("when the agent's answer lands", () => {
     agentServer(() => Response.json({ answer: "Looks fine." }));
     await ask(maya, "@Agent ok?");
     await ask(dev, "@Agent and this?");
-    await dev.as.mutation(api.notifications.set, {
+    await dev.as.mutation(api.team.notifications.set, {
       organizationId: team,
       kind: "agent_answer",
       channel: "email",
@@ -479,16 +481,17 @@ describe("when the agent's answer lands", () => {
     const forMaya = alerts.find((alert) => alert.recipients?.includes(maya.id))!;
     const forDev = alerts.find((alert) => alert.recipients?.includes(dev.id))!;
     expect(
-      (await t.query(internal.email.alertRecipients, { alertId: forMaya._id }))?.recipients,
+      (await t.query(internal.team.email.alertRecipients, { alertId: forMaya._id }))?.recipients,
     ).toEqual(["maya.ortiz@example.test"]);
     expect(
-      (await t.query(internal.email.alertRecipients, { alertId: forDev._id }))?.recipients ?? [],
+      (await t.query(internal.team.email.alertRecipients, { alertId: forDev._id }))?.recipients ??
+        [],
     ).toEqual([]);
   });
 
   test("switched off for the Inbox is not shown there", async () => {
     const { t, team, maya, ask } = await room();
-    await maya.as.mutation(api.notifications.set, {
+    await maya.as.mutation(api.team.notifications.set, {
       organizationId: team,
       kind: "agent_answer",
       channel: "bell",
@@ -498,7 +501,9 @@ describe("when the agent's answer lands", () => {
     await ask(maya, "@Agent ok?");
     await settled(t);
     expect(await alertsOf(t)).toHaveLength(1);
-    expect((await maya.as.query(api.alerts.list, { organizationId: team })).alerts).toEqual([]);
+    expect((await maya.as.query(api.review.alerts.list, { organizationId: team })).alerts).toEqual(
+      [],
+    );
   });
 
   test("a failed try tells nobody; the thread already says so", async () => {

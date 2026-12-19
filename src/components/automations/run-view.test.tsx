@@ -56,7 +56,7 @@ function runWith(step: Record<string, unknown>) {
 
 function show(step: Record<string, unknown>) {
   answerQuery(api.automations.runs.get, runWith(step));
-  answerQuery(api.reviews.forStep, null);
+  answerQuery(api.review.reviews.forStep, null);
   renderInApp(<RunView automationId={"auto1" as Id<"automations">} runId={"run1" as Id<"runs">} />);
   return within(document.querySelector("[data-step=approval]") as HTMLElement);
 }
@@ -125,7 +125,7 @@ describe("a failed run on the run page", () => {
       finishedAt: 1_700_000_060_000,
       pickUp,
     });
-    answerQuery(api.reviews.forStep, null);
+    answerQuery(api.review.reviews.forStep, null);
     renderInApp(
       <RunView automationId={"auto1" as Id<"automations">} runId={"run1" as Id<"runs">} />,
     );
@@ -155,7 +155,7 @@ describe("the edit style a run used", () => {
       ...runWith({}),
       editStyles: [{ name: "Rapid Fire", strength: "strong" }],
     });
-    answerQuery(api.reviews.forStep, null);
+    answerQuery(api.review.reviews.forStep, null);
     renderInApp(
       <RunView automationId={"auto1" as Id<"automations">} runId={"run1" as Id<"runs">} />,
     );

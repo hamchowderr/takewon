@@ -38,7 +38,7 @@ async function copyLink(id: string) {
 /** Invite someone by email, as a member or an admin. */
 export function InviteForm() {
   const team = useActiveTeam();
-  const email = useQuery(api.email.status);
+  const email = useQuery(api.team.email.status);
   const [role, setRole] = useState<"member" | "admin">("member");
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);

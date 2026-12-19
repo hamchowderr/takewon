@@ -60,9 +60,9 @@ function Subscribers() {
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<string | null>(null);
   const typed = useDeferredValue(search.trim());
-  const counts = useQuery(api.news.counts, {});
+  const counts = useQuery(api.team.news.counts, {});
   const { results, status, loadMore } = usePaginatedQuery(
-    api.news.list,
+    api.team.news.list,
     { ...(typed ? { search: typed } : {}), ...(filter !== "all" ? { status: filter } : {}) },
     { initialNumItems: 50 },
   );
@@ -136,8 +136,8 @@ function Subscribers() {
 }
 
 function Consent({ email }: { email: string }) {
-  const history = useQuery(api.news.history, { email });
-  const stopFor = useMutation(api.news.stopFor);
+  const history = useQuery(api.team.news.history, { email });
+  const stopFor = useMutation(api.team.news.stopFor);
   const subscribed = history?.[0] && history[0].action !== "withdrawn";
   const stop = async () => {
     try {

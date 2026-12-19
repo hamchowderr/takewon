@@ -452,7 +452,7 @@ export const person = internalAction({
         : undefined;
     // Checked before every reply: each one spends AI tokens.
     const turn = async (userId: string): Promise<SlackPerson | null> => {
-      const answer = await ctx.runMutation(internal.access.channelTurn, {
+      const answer = await ctx.runMutation(internal.team.access.channelTurn, {
         organizationId: connection.organizationId,
         userId,
       });

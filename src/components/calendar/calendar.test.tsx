@@ -67,7 +67,7 @@ function answer({
   });
   answerQuery(api.storyboards.calendar.waiting, { posts: [], deliverables: [], ...waiting });
   answerQuery(api.storyboards.calendar.slots, slots);
-  answerQuery(api.clients.list, []);
+  answerQuery(api.team.clients.list, []);
   return asked;
 }
 

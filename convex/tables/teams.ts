@@ -181,7 +181,7 @@ export const teamsTables = {
     .index("by_email_key", ["emailKey"])
     .index("by_network_and_started", ["networkKey", "startedAt"]),
 
-  // The tips a team's owner was sent during its free trial (convex/trialTips.ts), so each
+  // The tips a team's owner was sent during its free trial (convex/team/trialTips.ts), so each
   // goes once, and the thanks once the team bought.
   trialTipsSent: defineTable({
     organizationId: v.string(),

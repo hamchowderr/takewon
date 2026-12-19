@@ -15,7 +15,7 @@ describe("Platform Admin, Welcome Video", () => {
   });
 
   test("the operator sets a link in place of the placeholder", async () => {
-    answerQuery(api.operator.me, true);
+    answerQuery(api.team.operator.me, true);
     answerQuery(api.library.welcomeVideo.get, {
       url: "/welcome/placeholder.mp4",
       placeholder: true,
@@ -38,7 +38,7 @@ describe("Platform Admin, Welcome Video", () => {
   });
 
   test("with a video set, the operator can go back to the placeholder", async () => {
-    answerQuery(api.operator.me, true);
+    answerQuery(api.team.operator.me, true);
     answerQuery(api.library.welcomeVideo.get, {
       url: "https://files.example/hello.mp4",
       placeholder: false,
@@ -58,7 +58,7 @@ describe("Platform Admin, Welcome Video", () => {
   });
 
   test("is hidden from anyone but the operator", () => {
-    answerQuery(api.operator.me, false);
+    answerQuery(api.team.operator.me, false);
     answerQuery(api.library.welcomeVideo.get, {
       url: "/welcome/placeholder.mp4",
       placeholder: true,

@@ -17,7 +17,7 @@ function renderQuestions(onDone = vi.fn()) {
 }
 
 beforeEach(() => {
-  answerQuery(api.business.get, EMPTY);
+  answerQuery(api.team.business.get, EMPTY);
 });
 
 describe("asking about the business while setting up", () => {
@@ -31,7 +31,7 @@ describe("asking about the business while setting up", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Continue/ }));
     expect(await screen.findByRole("textbox", { name: "Who is it for?" })).toBeTruthy();
     expect(screen.getByText("Step 4 of 10")).toBeTruthy();
-    expect(mutationOf(api.business.save)).toHaveBeenLastCalledWith({
+    expect(mutationOf(api.team.business.save)).toHaveBeenLastCalledWith({
       organizationId: TEAM.id,
       about: "I'm Maya, a podcast host.",
       audience: "",
@@ -56,13 +56,13 @@ describe("asking about the business while setting up", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /^Continue/ }));
     await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
-    expect(mutationOf(api.business.save)).toHaveBeenLastCalledWith(
+    expect(mutationOf(api.team.business.save)).toHaveBeenLastCalledWith(
       expect.objectContaining({ links: "https://maya.example" }),
     );
   });
 
   test("starts from answers given before, and can be skipped", () => {
-    answerQuery(api.business.get, { ...EMPTY, answered: true, about: "We make sermons." });
+    answerQuery(api.team.business.get, { ...EMPTY, answered: true, about: "We make sermons." });
     const onDone = renderQuestions();
     expect(
       (screen.getByRole("textbox", { name: "What do you do?" }) as HTMLTextAreaElement).value,
@@ -72,14 +72,14 @@ describe("asking about the business while setting up", () => {
   });
 
   test("goes straight past for someone who cannot change the team's answers", async () => {
-    answerQuery(api.business.get, { ...EMPTY, canEdit: false });
+    answerQuery(api.team.business.get, { ...EMPTY, canEdit: false });
     const onDone = renderQuestions();
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
   test("says so when an answer could not be saved", async () => {
-    mutationOf(api.business.save).mockRejectedValue(new Error("boom"));
+    mutationOf(api.team.business.save).mockRejectedValue(new Error("boom"));
     renderQuestions();
     fireEvent.click(screen.getByRole("button", { name: "Continue without this" }));
     await waitFor(() => expect(toastError).toHaveBeenCalled());

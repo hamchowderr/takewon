@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 /** A Platform Admin page: shown to whoever runs this copy (OPERATOR_EMAILS), nobody else. */
 export function OperatorOnly({ children }: { children: ReactNode }) {
-  const operator = useQuery(api.operator.me, {});
+  const operator = useQuery(api.team.operator.me, {});
   if (operator === undefined) return <Skeleton className="h-48 rounded-xl" />;
   if (!operator) {
     return (
@@ -28,7 +28,7 @@ export function OperatorOnly({ children }: { children: ReactNode }) {
  * nobody takes it for their team's admin settings. Others see OperatorOnly's own heading.
  */
 export function PlatformAdminEyebrow() {
-  const operator = useQuery(api.operator.me, {});
+  const operator = useQuery(api.team.operator.me, {});
   if (!operator) return null;
   return (
     <p className="text-muted-foreground -mb-1 text-xs font-medium tracking-wide uppercase">

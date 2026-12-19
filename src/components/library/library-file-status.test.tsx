@@ -78,7 +78,7 @@ describe("what is being done with a file, in colour", () => {
       storyboardDrafted: true,
       broll: { use: "auto", looked: "working", looksLike: null, usable: false },
     });
-    answerQuery(api.translations.list, [
+    answerQuery(api.review.translations.list, [
       { _id: "t1", language: "es", name: "Spanish", status: "working", cues: [], total: 4 },
     ]);
     renderInApp(<LibraryItemView itemId={"i1" as never} />);

@@ -1,7 +1,7 @@
 import { sameSecret } from "../lib/hmac";
 import { onCarouselJob } from "../lib/carousel";
 import { onStoryboardVideoJob } from "../lib/storyboardVideos";
-import { onTipPreviewJob } from "../trialTips";
+import { onTipPreviewJob } from "../team/trialTips";
 import {
   failsTheSameEveryTime,
   getNodeType,

@@ -15,7 +15,7 @@ describe("keeping the page in the person's look", () => {
   });
 
   test("the account's look goes on the page and is kept for the next load", () => {
-    answerQuery(api.profiles.appearance, { ...DEFAULT_APPEARANCE, font: "inter" });
+    answerQuery(api.team.profiles.appearance, { ...DEFAULT_APPEARANCE, font: "inter" });
     render(<AppearanceSync />);
     expect(document.documentElement.getAttribute("data-look-font")).toBe("inter");
     expect(localStorage.getItem(LOOK_STORAGE_KEY)).toContain("inter");

@@ -15,8 +15,8 @@ const mine = (status: "none" | "pending" | "subscribed", since: number | null = 
 
 describe("Product news in Email Preferences", () => {
   test("starts unsubscribed, with a Subscribe button instead of a switch", async () => {
-    answerQuery(api.news.mine, mine("none"));
-    const subscribe = mutationOf(api.news.subscribeMine);
+    answerQuery(api.team.news.mine, mine("none"));
+    const subscribe = mutationOf(api.team.news.subscribeMine);
     subscribe.mockResolvedValue("sent");
     render(<EmailPreferencesCard />);
     expect(screen.getByText(/sent to maya@example.test/)).toBeTruthy();
@@ -27,10 +27,10 @@ describe("Product news in Email Preferences", () => {
   });
 
   test("while waiting for the link, says to check the inbox, and can resend or cancel", async () => {
-    answerQuery(api.news.mine, mine("pending"));
-    const subscribe = mutationOf(api.news.subscribeMine);
+    answerQuery(api.team.news.mine, mine("pending"));
+    const subscribe = mutationOf(api.team.news.subscribeMine);
     subscribe.mockResolvedValue("sent");
-    const unsubscribe = mutationOf(api.news.unsubscribeMine);
+    const unsubscribe = mutationOf(api.team.news.unsubscribeMine);
     render(<EmailPreferencesCard />);
     expect(screen.getByText("Check your inbox.")).toBeTruthy();
     expect(screen.getByText(/Open the link we sent to maya@example.test/)).toBeTruthy();
@@ -42,8 +42,8 @@ describe("Product news in Email Preferences", () => {
   });
 
   test("once confirmed, says since when, and Unsubscribe stops it", async () => {
-    answerQuery(api.news.mine, mine("subscribed", Date.UTC(2026, 10, 20, 12)));
-    const unsubscribe = mutationOf(api.news.unsubscribeMine);
+    answerQuery(api.team.news.mine, mine("subscribed", Date.UTC(2026, 10, 20, 12)));
+    const unsubscribe = mutationOf(api.team.news.unsubscribeMine);
     render(<EmailPreferencesCard />);
     expect(screen.getByText("Subscribed")).toBeTruthy();
     expect(screen.getByText(/since .*2026/)).toBeTruthy();

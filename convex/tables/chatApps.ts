@@ -101,7 +101,7 @@ export const chatAppsTables = {
     .index("by_code", ["code"])
     .index("by_organization", ["organizationId"]),
 
-  // A one-time upload page the agent sent someone in a chat app (convex/chatUploads.ts):
+  // A one-time upload page the agent sent someone in a chat app (convex/review/chatUploads.ts):
   // files picked there go straight to the team's bucket, as that person, for an hour.
   // The token in the page's address is kept only as its SHA-256.
   // A video or sound file someone sent the team's Slack app, being copied into the bucket

@@ -11,7 +11,7 @@ import { applyAppearance, fullAppearance, rememberAppearance } from "@/lib/appea
  * any computer and changes the moment they change it on another. Draws nothing.
  */
 export function AppearanceSync() {
-  const saved = useQuery(api.profiles.appearance, {});
+  const saved = useQuery(api.team.profiles.appearance, {});
   useEffect(() => {
     if (!saved) return;
     const look = fullAppearance(saved);

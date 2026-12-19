@@ -257,7 +257,7 @@ describe("a run that started another run", () => {
         steps: [],
       }),
     );
-    answerQuery(api.reviews.forStep, null);
+    answerQuery(api.review.reviews.forStep, null);
     renderInApp(
       <RunView automationId={"auto_clips" as Id<"automations">} runId={"run_1" as Id<"runs">} />,
     );

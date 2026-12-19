@@ -27,8 +27,8 @@ export function AlertNotices() {
   const team = useActiveTeam();
   const router = useRouter();
   const pathname = usePathname();
-  const data = useQuery(api.alerts.list, { organizationId: team.id });
-  const markSeen = useMutation(api.alerts.markSeen);
+  const data = useQuery(api.review.alerts.list, { organizationId: team.id });
+  const markSeen = useMutation(api.review.alerts.markSeen);
   const announced = useRef<Set<string> | null>(null);
   const notices = useRef<Set<string>>(new Set());
   const onInbox = pathname === INBOX;
@@ -84,5 +84,5 @@ export function AlertNotices() {
 /** How many alerts the person has not seen yet, for the Inbox entry in the menu. */
 export function useUnseenAlerts(): number {
   const team = useActiveTeam();
-  return useQuery(api.alerts.list, { organizationId: team.id })?.unseen ?? 0;
+  return useQuery(api.review.alerts.list, { organizationId: team.id })?.unseen ?? 0;
 }

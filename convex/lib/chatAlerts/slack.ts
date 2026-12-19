@@ -9,7 +9,7 @@ import type { ChatSender } from "./index";
  * Alerts in Slack, through the team's own Slack app: a direct message to each member
  * whose dashboard email is in the team's Slack workspace (that is how Slack people are
  * known), or who linked their Slack account by hand with a code from Settings. Approve and Send back come back through
- * `/slack/actions` (convex/chatAlertPresses.ts).
+ * `/slack/actions` (convex/review/chatAlertPresses.ts).
  *
  * A message is kept as "<workspace id>:<conversation>:<ts>".
  */
@@ -57,7 +57,7 @@ export const slackSender: ChatSender = {
   },
   async send(ctx, alert, target) {
     const connection: Doc<"slackConnections"> | null = await ctx.runQuery(
-      internal.chatAlertPresses.slackConnectionOf,
+      internal.review.chatAlertPresses.slackConnectionOf,
       { organizationId: alert.organizationId },
     );
     if (!connection) return null;

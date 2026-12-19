@@ -10,7 +10,7 @@ import { type Draft, compose } from "./draft";
 type Outcome = { id: Id<"broadcastDeliveries">; ok: boolean; detail?: string; messageId?: string };
 
 async function settle(ctx: ActionCtx, outcomes: Outcome[]) {
-  await ctx.runMutation(internal.broadcasts.record, { outcomes });
+  await ctx.runMutation(internal.team.broadcasts.record, { outcomes });
 }
 
 export async function finish(ctx: MutationCtx, broadcastId: Id<"broadcasts">) {
@@ -27,7 +27,7 @@ export async function finish(ctx: MutationCtx, broadcastId: Id<"broadcasts">) {
 export const sendOneArgs = { broadcastId: v.id("broadcasts"), batch: v.number() };
 
 export async function sendBroadcastBatch(ctx: ActionCtx, args: ObjectType<typeof sendOneArgs>) {
-  const claimed = await ctx.runMutation(internal.broadcasts.claim, args);
+  const claimed = await ctx.runMutation(internal.team.broadcasts.claim, args);
   if (!claimed || claimed.rows.length === 0) return null;
   const sending = await loadSending(ctx);
   if (!sending) {

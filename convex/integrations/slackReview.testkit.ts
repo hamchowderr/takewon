@@ -151,12 +151,12 @@ export async function setUp({ channel = true } = {}) {
 }
 
 export async function openRoom(setup: Awaited<ReturnType<typeof setUp>>) {
-  const reviewId = await setup.jordan.as.mutation(api.reviews.create, {
+  const reviewId = await setup.jordan.as.mutation(api.review.reviews.create, {
     organizationId: setup.team,
     title: "Weekly clips",
     urls: [CLIP],
   });
-  const review = await setup.jordan.as.query(api.reviews.get, { reviewId });
+  const review = await setup.jordan.as.query(api.review.reviews.get, { reviewId });
   return { reviewId, clipId: review!.clips[0]._id as Id<"reviewClips"> };
 }
 

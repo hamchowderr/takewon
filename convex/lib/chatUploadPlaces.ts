@@ -1,4 +1,4 @@
-import type { ChatApp } from "../chatUploads";
+import type { ChatApp } from "../review/chatUploads";
 
 /**
  * Where in a chat app the agent was asked for an upload page, read from the agent

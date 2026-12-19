@@ -43,7 +43,10 @@ async function agency() {
   const team = await addTeam(t, "Northlight Media");
   const owner = await addPerson(t, "Maya Ortiz", [team], "owner");
   await connectToolkit(t, team, owner.id);
-  const acme = await owner.as.mutation(api.clients.create, { organizationId: team, name: "Acme" });
+  const acme = await owner.as.mutation(api.team.clients.create, {
+    organizationId: team,
+    name: "Acme",
+  });
   const token = await owner.as.mutation(api.paid.portal.set, {
     clientId: acme,
     allowVerdict: true,

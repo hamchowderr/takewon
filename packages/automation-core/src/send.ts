@@ -1,5 +1,5 @@
 // The Send to a URL step: posts the files that reach it, with the run's details, to an
-// address such as an n8n webhook. The post itself is made by the backend (convex/send.ts).
+// address such as an n8n webhook. The post itself is made by the backend (convex/team/send.ts).
 
 /** The longest address kept. */
 export const MAX_SEND_URL = 2000;

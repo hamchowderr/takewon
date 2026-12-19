@@ -37,8 +37,8 @@ type State =
 /** The pages the agent searches before working for the team or one of its clients. */
 export function KnowledgeTab() {
   const team = useActiveTeam();
-  const members = useQuery(api.teams.members, { organizationId: team.id });
-  const clients = useQuery(api.clients.list, { organizationId: team.id });
+  const members = useQuery(api.team.teams.members, { organizationId: team.id });
+  const clients = useQuery(api.team.clients.list, { organizationId: team.id });
   const [state, setState] = useState<State>({ status: "loading" });
   const [adding, setAdding] = useState(false);
 

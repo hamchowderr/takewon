@@ -211,7 +211,7 @@ export function ReviewRoom(props: {
   reviewId: Id<"reviews">;
   focus?: { clip?: string; comment?: string };
 }) {
-  const review = useQuery(api.reviews.get, { reviewId: props.reviewId });
+  const review = useQuery(api.review.reviews.get, { reviewId: props.reviewId });
   // Someone who cannot open the review never joins its room, so nobody sees them there.
   if (review === undefined) return <Skeleton className="h-[70svh] rounded-xl" />;
   if (review === null || review.clips.length === 0) return <GoneRoom />;
@@ -241,11 +241,11 @@ function OpenRoom({
   focus?: { clip?: string; comment?: string };
 }) {
   const router = useRouter();
-  const review = useQuery(api.reviews.get, { reviewId });
+  const review = useQuery(api.review.reviews.get, { reviewId });
   const { me, people, here } = useRoomPeople(reviewId);
-  const decide = useMutation(api.reviews.decide);
-  const reopen = useMutation(api.reviews.reopen);
-  const remove = useMutation(api.reviews.remove);
+  const decide = useMutation(api.review.reviews.decide);
+  const reopen = useMutation(api.review.reviews.reopen);
+  const remove = useMutation(api.review.reviews.remove);
   const [clipId, setClipId] = useState<Id<"reviewClips"> | null>(
     (focus?.clip as Id<"reviewClips"> | undefined) ?? null,
   );
@@ -478,9 +478,9 @@ function useBusyAction() {
  */
 function useRoomPeople(reviewId: Id<"reviews">) {
   const team = useActiveTeam();
-  const roster = useQuery(api.reviews.people, { organizationId: team.id });
+  const roster = useQuery(api.review.reviews.people, { organizationId: team.id });
   // The heartbeat names the signed-in person itself; this id only keys the session.
-  const present = usePresence(api.presence, reviewId, roster?.me ?? "loading");
+  const present = usePresence(api.team.presence, reviewId, roster?.me ?? "loading");
   if (!roster) return { me: undefined, people: [] as Person[], here: [] as Here[] };
   return { me: roster.me, people: roster.people, here: whoIsHere(present, roster.people) };
 }

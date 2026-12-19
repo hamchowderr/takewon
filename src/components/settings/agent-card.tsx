@@ -54,7 +54,7 @@ export function AgentCard({
   defaultModel?: string | null;
 }) {
   const team = useActiveTeam();
-  const setAgent = useMutation(api.teamSettings.setAgent);
+  const setAgent = useMutation(api.team.teamSettings.setAgent);
   // What this person has changed and not saved yet; null shows what is saved.
   const [draft, setDraft] = useState<AgentSettings | null>(null);
   const [saving, setSaving] = useState(false);

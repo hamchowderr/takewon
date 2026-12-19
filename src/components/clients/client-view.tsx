@@ -18,7 +18,7 @@ import { errorMessage } from "@/lib/catalog";
 import { ClientMark } from "./clients-view";
 import { PortalSettings } from "./portal-settings.paid";
 
-type Loaded = NonNullable<ReturnType<typeof useQuery<typeof api.clients.get>>>;
+type Loaded = NonNullable<ReturnType<typeof useQuery<typeof api.team.clients.get>>>;
 
 function Section({
   title,
@@ -46,7 +46,7 @@ function Section({
 }
 
 function DeliveryFolder({ client }: { client: Loaded }) {
-  const setFolder = useMutation(api.clients.setDeliveryFolder);
+  const setFolder = useMutation(api.team.clients.setDeliveryFolder);
   const [folder, setFolderText] = useState(client.deliveryFolder);
   const [pending, setPending] = useState(false);
 
@@ -91,8 +91,8 @@ function DeliveryFolder({ client }: { client: Loaded }) {
 
 function Header({ client }: { client: Loaded }) {
   const router = useRouter();
-  const rename = useMutation(api.clients.rename);
-  const remove = useMutation(api.clients.remove);
+  const rename = useMutation(api.team.clients.rename);
+  const remove = useMutation(api.team.clients.remove);
   const [name, setName] = useState(client.name);
   const [confirming, setConfirming] = useState(false);
 
@@ -261,7 +261,7 @@ function Client({ client }: { client: Loaded }) {
 }
 
 export function ClientView({ clientId }: { clientId: Id<"clients"> }) {
-  const client = useQuery(api.clients.get, { clientId });
+  const client = useQuery(api.team.clients.get, { clientId });
   if (client === undefined) {
     return (
       <div className="flex flex-col gap-3">

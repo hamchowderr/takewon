@@ -79,10 +79,10 @@ export type UndoToast = {
 };
 
 export function open(review: unknown = room(), focus?: { clip?: string; comment?: string }) {
-  answerQuery(api.reviews.get, review);
-  answerQuery(api.reviews.people, { me: "u1", people });
+  answerQuery(api.review.reviews.get, review);
+  answerQuery(api.review.reviews.people, { me: "u1", people });
   answerQuery(
-    api.reviews.comments,
+    api.review.reviews.comments,
     (args: Record<string, unknown>) => NOTES[args.clipId as string] ?? [],
   );
   const view = renderInApp(<ReviewRoom reviewId={REVIEW} focus={focus} />);

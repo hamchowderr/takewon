@@ -46,7 +46,7 @@ describe("send_upload_page", () => {
     const result = (await run(resourceId)) as { sent: boolean; note: string };
     expect(calls).toEqual([
       {
-        name: "chatUploads:makeLink",
+        name: "review/chatUploads:makeLink",
         args: { organizationId: "team_1", chatRef: "slack:C0VIDEO:1700000000.0100" },
       },
     ]);

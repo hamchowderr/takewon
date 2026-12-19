@@ -38,7 +38,7 @@ export async function finishSubtitles(
 /**
  * A Translate Subtitles step in a run. Each video's words are heard first ("hear", once
  * per video, kept for every later step), then translated into each language and written
- * as SRT files in the team's folder ("translate", convex/subtitleTranslation.ts). The
+ * as SRT files in the team's folder ("translate", convex/review/subtitleTranslation.ts). The
  * translations are the same ones "Caption video" makes for a caption language, so a video
  * is never translated into one language twice. The videos carry on unchanged.
  */
@@ -124,7 +124,7 @@ export async function startSubtitles(
     subtitles,
     startedAt: step.startedAt ?? now,
   });
-  await ctx.scheduler.runAfter(0, internal.subtitleTranslation.translate, {
+  await ctx.scheduler.runAfter(0, internal.review.subtitleTranslation.translate, {
     runStepId: step._id,
   });
 }

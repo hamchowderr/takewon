@@ -202,8 +202,9 @@ function WorkflowDialog({
   onClose: () => void;
 }) {
   const team = useActiveTeam();
-  const members = useQuery(api.teams.members, { organizationId: team.id }) as Member[] | undefined;
-  const clients = useQuery(api.clients.list, { organizationId: team.id });
+  const members = useQuery(api.team.teams.members, { organizationId: team.id }) as
+    Member[] | undefined;
+  const clients = useQuery(api.team.clients.list, { organizationId: team.id });
   const create = useMutation(api.automations.workflows.create);
   const update = useMutation(api.automations.workflows.update);
   const remove = useMutation(api.automations.workflows.remove);

@@ -107,7 +107,7 @@ function checkOf(args: { ok: boolean | null; reason: string | null }): AgentChec
 
 async function tellOperator(ctx: MutationCtx, message: ReturnType<typeof compose>) {
   for (const to of operatorEmails()) {
-    await ctx.scheduler.runAfter(0, internal.email.send, { to, ...message });
+    await ctx.scheduler.runAfter(0, internal.team.email.send, { to, ...message });
   }
 }
 

@@ -8,7 +8,7 @@ import { TRIAL_ENDED_REPLY, daysLeftLabel } from "@/lib/trial";
 
 /** The team's free trial, as the bar along the top shows it: days left, and where to buy. */
 export function TrialDays({ organizationId }: { organizationId: string }) {
-  const trial = useQuery(api.trial.status, { organizationId });
+  const trial = useQuery(api.team.trial.status, { organizationId });
   if (trial?.kind !== "trial") return null;
   return (
     <span className="text-muted-foreground flex items-center gap-2 text-sm" data-trial="days">
@@ -30,7 +30,7 @@ export function TrialDays({ organizationId }: { organizationId: string }) {
  * moves the page down rather than covering any of it.
  */
 export function TrialEnded({ organizationId }: { organizationId: string }) {
-  const trial = useQuery(api.trial.status, { organizationId });
+  const trial = useQuery(api.team.trial.status, { organizationId });
   if (trial?.kind !== "ended") return null;
   return (
     <section
@@ -63,7 +63,7 @@ export function TrialEnded({ organizationId }: { organizationId: string }) {
  * or the operator blocked them. Null when all is well, undefined while it is loading.
  */
 export function useAccessRefusal(organizationId: string) {
-  return useQuery(api.access.mine, { organizationId });
+  return useQuery(api.team.access.mine, { organizationId });
 }
 
 /**

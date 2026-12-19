@@ -132,12 +132,12 @@ async function setUp({ channel = true } = {}) {
 }
 
 async function openRoom(setup: Awaited<ReturnType<typeof setUp>>) {
-  const reviewId = await setup.jordan.as.mutation(api.reviews.create, {
+  const reviewId = await setup.jordan.as.mutation(api.review.reviews.create, {
     organizationId: setup.team,
     title: "Weekly clips",
     urls: [CLIP],
   });
-  const review = await setup.jordan.as.query(api.reviews.get, { reviewId });
+  const review = await setup.jordan.as.query(api.review.reviews.get, { reviewId });
   return { reviewId, clipId: review!.clips[0]._id as Id<"reviewClips"> };
 }
 
@@ -202,7 +202,7 @@ describe("what the Teams channel hears", () => {
     // Only feedback the review posts as a thread; it is not posted a second time as an alert.
     expect(posted).toHaveLength(2);
 
-    await jordan.as.mutation(api.reviews.comment, {
+    await jordan.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "Sure, two more seconds.",
       time: 0,
@@ -237,7 +237,7 @@ describe("what the Teams channel hears", () => {
     const { clipId } = await openRoom(setup);
     await settled(setup.t);
     posted = [];
-    await setup.jordan.as.mutation(api.reviews.comment, {
+    await setup.jordan.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "@Dev Patel can you look at the cut?",
       time: 5,
@@ -280,14 +280,14 @@ describe("what the Teams channel hears", () => {
     const { clipId } = await openRoom(setup);
     await settled(setup.t);
     posted = [];
-    const rootId = await setup.jordan.as.mutation(api.reviews.comment, {
+    const rootId = await setup.jordan.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "@Dev Patel tighten the intro?",
       time: 3,
       version: 1,
     });
     await settled(setup.t);
-    await setup.dev.as.mutation(api.reviews.comment, {
+    await setup.dev.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "@Jordan Lee done.",
       time: 0,
@@ -307,13 +307,13 @@ describe("what the Teams channel hears", () => {
   test("a plain reply in the room stays out of Teams until its thread is there", async () => {
     const setup = await setUp();
     const { clipId } = await openRoom(setup);
-    const rootId = await setup.jordan.as.mutation(api.reviews.comment, {
+    const rootId = await setup.jordan.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "Note to self: tighten the intro.",
       time: 1,
       version: 1,
     });
-    await setup.dev.as.mutation(api.reviews.comment, {
+    await setup.dev.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "Agreed.",
       time: 0,

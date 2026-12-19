@@ -29,11 +29,11 @@ const client = (over: Record<string, unknown> = {}) => ({
 describe("the Clients list", () => {
   test("lists clients with what is done for them, and adds one", async () => {
     const user = userEvent.setup();
-    answerQuery(api.clients.list, [
+    answerQuery(api.team.clients.list, [
       { _id: "k1", name: "Acme", logo: null, color: "#FF0000", automations: 2, projects: 1 },
       { _id: "k2", name: "Bright Co", logo: null, color: null, automations: 0, projects: 0 },
     ]);
-    const create = mutationOf(api.clients.create).mockResolvedValue("k3");
+    const create = mutationOf(api.team.clients.create).mockResolvedValue("k3");
     renderInApp(<ClientsView />);
     const rows = screen.getAllByRole("listitem");
     expect(within(rows[0]).getByRole("link")).toHaveAttribute("href", "/clients/k1");
@@ -50,7 +50,7 @@ describe("the Clients list", () => {
   });
 
   test("explains clients when there are none", () => {
-    answerQuery(api.clients.list, []);
+    answerQuery(api.team.clients.list, []);
     renderInApp(<ClientsView />);
     expect(screen.getByText(/No clients yet/)).toBeInTheDocument();
   });
@@ -58,7 +58,7 @@ describe("the Clients list", () => {
 
 describe("a client's page", () => {
   test("shows its projects, automations, and what its brand falls back to", () => {
-    answerQuery(api.clients.get, client());
+    answerQuery(api.team.clients.get, client());
     answerQuery(api.storyboards.projects.list, []);
     answerQuery(api.library.storage.listUploads, []);
     renderInApp(<ClientView clientId={"k1" as never} />);
@@ -83,7 +83,7 @@ describe("a client's page", () => {
   });
 
   test("a client with nothing of its own says it uses the team's kit", () => {
-    answerQuery(api.clients.get, client({ brand: {} }));
+    answerQuery(api.team.clients.get, client({ brand: {} }));
     answerQuery(api.storyboards.projects.list, []);
     answerQuery(api.library.storage.listUploads, []);
     renderInApp(<ClientView clientId={"k1" as never} />);
@@ -94,12 +94,12 @@ describe("a client's page", () => {
 
   test("sets a delivery folder, renames, and deletes", async () => {
     const user = userEvent.setup();
-    answerQuery(api.clients.get, client());
+    answerQuery(api.team.clients.get, client());
     answerQuery(api.storyboards.projects.list, []);
     answerQuery(api.library.storage.listUploads, []);
-    const setFolder = mutationOf(api.clients.setDeliveryFolder);
-    const rename = mutationOf(api.clients.rename);
-    const remove = mutationOf(api.clients.remove);
+    const setFolder = mutationOf(api.team.clients.setDeliveryFolder);
+    const rename = mutationOf(api.team.clients.rename);
+    const remove = mutationOf(api.team.clients.remove);
     renderInApp(<ClientView clientId={"k1" as never} />);
 
     const folder = screen.getByLabelText("Folder");
@@ -124,7 +124,7 @@ describe("a client's page", () => {
   });
 
   test("only owners and admins can delete a client", () => {
-    answerQuery(api.clients.get, client({ canDelete: false }));
+    answerQuery(api.team.clients.get, client({ canDelete: false }));
     answerQuery(api.storyboards.projects.list, []);
     answerQuery(api.library.storage.listUploads, []);
     renderInApp(<ClientView clientId={"k1" as never} />);
@@ -145,7 +145,7 @@ const picker = (over: Record<string, unknown> = {}) =>
 
 describe("picking who an automation is for", () => {
   test("is hidden on a team of one with no clients, where there is only the team's kit", () => {
-    answerQuery(api.clients.list, []);
+    answerQuery(api.team.clients.list, []);
     picker({ canUseMine: false });
     renderInApp(<ClientPicker automationId={"a1" as never} clientId={null} brandUserId={null} />);
     expect(screen.queryByLabelText("Who it's for")).not.toBeInTheDocument();
@@ -153,9 +153,9 @@ describe("picking who an automation is for", () => {
 
   test("saves a client, or the team itself", async () => {
     const user = userEvent.setup();
-    answerQuery(api.clients.list, [{ _id: "k1", name: "Acme" }]);
+    answerQuery(api.team.clients.list, [{ _id: "k1", name: "Acme" }]);
     picker();
-    const setFor = mutationOf(api.clients.setForAutomation);
+    const setFor = mutationOf(api.team.clients.setForAutomation);
     renderInApp(
       <ClientPicker automationId={"a1" as never} clientId={"k1" as never} brandUserId={null} />,
     );
@@ -166,16 +166,16 @@ describe("picking who an automation is for", () => {
 
   test("Brand: Me saves your own kit, even before the team has a client", async () => {
     const user = userEvent.setup();
-    answerQuery(api.clients.list, []);
+    answerQuery(api.team.clients.list, []);
     picker();
-    const setFor = mutationOf(api.clients.setForAutomation);
+    const setFor = mutationOf(api.team.clients.setForAutomation);
     renderInApp(<ClientPicker automationId={"a1" as never} clientId={null} brandUserId={null} />);
     await pick(user, screen.getByLabelText("Who it's for"), "Me, in my brand kit");
     expect(setFor).toHaveBeenCalledWith({ automationId: "a1", clientId: null, me: true });
   });
 
   test("says whose kit it is when someone else picked theirs", () => {
-    answerQuery(api.clients.list, []);
+    answerQuery(api.team.clients.list, []);
     picker();
     renderInApp(<ClientPicker automationId={"a1" as never} clientId={null} brandUserId="u-maya" />);
     expect(screen.getByLabelText("Who it's for")).toHaveTextContent("Maya Ortiz, in their kit");

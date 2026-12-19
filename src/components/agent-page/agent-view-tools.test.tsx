@@ -81,7 +81,7 @@ describe("the Agent page", () => {
     test("shows the business answers first, and an owner changes and saves them", async () => {
       hosted();
       serve();
-      answerQuery(api.business.get, {
+      answerQuery(api.team.business.get, {
         about: "We bake sourdough.",
         answered: true,
         canEdit: true,
@@ -100,7 +100,7 @@ describe("the Agent page", () => {
       );
       await user.click(save);
       await waitFor(() =>
-        expect(mutationOf(api.business.save)).toHaveBeenCalledWith({
+        expect(mutationOf(api.team.business.save)).toHaveBeenCalledWith({
           organizationId: TEAM.id,
           about: "We bake sourdough.",
           audience: "Neighbours",
@@ -113,7 +113,7 @@ describe("the Agent page", () => {
     test("a member reads the business answers but cannot change them", async () => {
       hosted();
       serve();
-      answerQuery(api.business.get, { about: "We bake.", answered: true, canEdit: false });
+      answerQuery(api.team.business.get, { about: "We bake.", answered: true, canEdit: false });
       renderInApp(<AgentView />);
       await openTab("Knowledge");
       const section = await screen.findByRole("region", { name: "About Your Business" });

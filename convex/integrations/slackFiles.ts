@@ -277,7 +277,7 @@ export const copy = internalAction({
   handler: async (ctx, args): Promise<null> => {
     const place = placeOf(args.chatRef);
     const connection: Doc<"slackConnections"> | null = await ctx.runQuery(
-      internal.chatAlertPresses.slackConnectionOf,
+      internal.review.chatAlertPresses.slackConnectionOf,
       { organizationId: args.organizationId },
     );
     if (!connection || place?.app !== "slack") return null;

@@ -53,7 +53,7 @@ export async function teamBriefFor(
   if (kept && Date.now() - kept.at < fresh) return kept.brief;
   try {
     const brief = (await (trying === undefined
-      ? client.query(dash.teamSettings.agentBrief, { organizationId: session.organizationId })
+      ? client.query(dash.team.teamSettings.agentBrief, { organizationId: session.organizationId })
       : client.query(dash.agent.teamAgent.tryBrief, {
           organizationId: session.organizationId,
           version: trying,

@@ -376,7 +376,7 @@ describe("the project page", () => {
 
   test("opens on the slots, and the Storyboard tab is kept in the address", async () => {
     answerQuery(api.storyboards.projects.get, project);
-    answerQuery(api.clients.list, []);
+    answerQuery(api.team.clients.list, []);
     answerQuery(api.storyboards.storyboards.get, null);
     place.pathname = "/projects/p1";
     const user = userEvent.setup();
@@ -388,7 +388,7 @@ describe("the project page", () => {
 
   test("shows the storyboard when the address asks for it", () => {
     answerQuery(api.storyboards.projects.get, project);
-    answerQuery(api.clients.list, []);
+    answerQuery(api.team.clients.list, []);
     answerQuery(api.storyboards.storyboards.get, null);
     place.pathname = "/projects/p1";
     place.search = "view=storyboard";

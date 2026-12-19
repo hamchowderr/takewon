@@ -159,7 +159,7 @@ export function SignUp({
     },
     onSubmit: async ({ value }) => {
       const refused = await convex
-        .query(api.access.signUpAllowed, { email: value.email.trim() })
+        .query(api.team.access.signUpAllowed, { email: value.email.trim() })
         .catch(() => null)
       setRefusal(refused)
       if (refused) return

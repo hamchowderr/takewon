@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 import { AlertIcon, alertDetail, alertTitle, type Kind, LOOK } from "./alert-look";
 
-type Alert = FunctionReturnType<typeof api.alerts.list>["alerts"][number];
+type Alert = FunctionReturnType<typeof api.review.alerts.list>["alerts"][number];
 
 /** The views across the top of the Inbox, each a set of kinds. */
 const VIEWS = [
@@ -90,8 +90,8 @@ function useMinute(): number {
  */
 export function InboxView() {
   const team = useActiveTeam();
-  const data = useQuery(api.alerts.list, { organizationId: team.id });
-  const markSeen = useMutation(api.alerts.markSeen);
+  const data = useQuery(api.review.alerts.list, { organizationId: team.id });
+  const markSeen = useMutation(api.review.alerts.markSeen);
   const [view, setView] = useState<ViewId>("all");
   const now = useMinute();
 

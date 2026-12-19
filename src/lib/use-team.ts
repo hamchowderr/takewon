@@ -23,7 +23,7 @@ export function useTeam(): TeamState {
   const session = authClient.useSession();
   const convexAuth = useConvexAuth();
   const user = session.data?.user;
-  const teams = useQuery(api.teams.mine, user && convexAuth.isAuthenticated ? {} : "skip");
+  const teams = useQuery(api.team.teams.mine, user && convexAuth.isAuthenticated ? {} : "skip");
 
   const activeId = session.data?.session.activeOrganizationId ?? null;
   const team = teams?.find((candidate) => candidate.id === activeId) ?? teams?.[0] ?? null;

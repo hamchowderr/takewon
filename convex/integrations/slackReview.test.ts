@@ -69,7 +69,7 @@ describe("picking the channel review activity goes to", () => {
       channelId: null,
     });
     const { clipId } = await openRoom(setup);
-    await setup.jordan.as.mutation(api.reviews.comment, {
+    await setup.jordan.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "@Dev Patel can you look?",
       time: 2,
@@ -117,7 +117,7 @@ describe("what the channel hears", () => {
     );
 
     // A teammate's reply in the room, and the client's next one, follow in that thread.
-    await jordan.as.mutation(api.reviews.comment, {
+    await jordan.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "Sure, two more seconds.",
       time: 0,
@@ -184,7 +184,10 @@ describe("what the channel hears", () => {
       name: "Riley",
       body: "And the music a bit lower.",
     });
-    await jordan.as.mutation(api.reviews.comment, { ...reply, body: "Sure, two more seconds." });
+    await jordan.as.mutation(api.review.reviews.comment, {
+      ...reply,
+      body: "Sure, two more seconds.",
+    });
     await t.mutation(api.paid.sharedReview.comment, {
       ...reply,
       token,
@@ -214,7 +217,7 @@ describe("what the channel hears", () => {
     const { t, jordan } = setup;
     const { clipId } = await openRoom(setup);
     setDownFor(["Weekly clips"]);
-    await jordan.as.mutation(api.reviews.comment, {
+    await jordan.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "@Dev Patel is the logo too small?",
       time: 4,
@@ -222,7 +225,7 @@ describe("what the channel hears", () => {
     });
     await settled(t);
     setDownFor([]);
-    await jordan.as.mutation(api.reviews.comment, {
+    await jordan.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "@Dev Patel and the music?",
       time: 5,
@@ -259,7 +262,7 @@ describe("what the channel hears", () => {
       version: 1,
     });
     await settled(t);
-    await jordan.as.mutation(api.reviews.comment, {
+    await jordan.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "On it.",
       time: 0,
@@ -281,13 +284,13 @@ describe("what the channel hears", () => {
     const { clipId } = await openRoom(setup);
     await settled(t);
     setPosted([]);
-    await jordan.as.mutation(api.reviews.comment, {
+    await jordan.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "Note to self: check the music",
       time: 3,
       version: 1,
     });
-    await jordan.as.mutation(api.reviews.comment, {
+    await jordan.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "@Dev Patel is the logo too small?",
       time: 4,
@@ -374,7 +377,7 @@ describe("replies written in Slack", () => {
     expect((await slackEvent(t, reply)).status).toBe(200);
     await settled(t);
 
-    const comments = await jordan.as.query(api.reviews.comments, { clipId });
+    const comments = await jordan.as.query(api.review.reviews.comments, { clipId });
     const replies = comments.filter((one) => one.parentId === rootId);
     expect(replies).toHaveLength(1);
     expect(replies[0]).toMatchObject({
@@ -404,7 +407,7 @@ describe("replies written in Slack", () => {
       thread_ts: threadTs,
       channel: "C0VIDEO",
     });
-    const comments = await jordan.as.query(api.reviews.comments, { clipId });
+    const comments = await jordan.as.query(api.review.reviews.comments, { clipId });
     expect(comments.filter((one) => one.parentId === rootId)).toEqual([]);
     // Found among what was posted since the reply, not as the very last post: a message the
     // room setting up scheduled can still land after it on a slow machine.
@@ -445,7 +448,7 @@ describe("replies written in Slack", () => {
       thread_ts: "1699999999.000100",
       channel: "C0VIDEO",
     });
-    const comments = await jordan.as.query(api.reviews.comments, { clipId });
+    const comments = await jordan.as.query(api.review.reviews.comments, { clipId });
     expect(comments.filter((one) => one.parentId === rootId)).toEqual([]);
   });
 });

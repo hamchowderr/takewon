@@ -22,7 +22,7 @@ const NOTES: Record<EditorId, string> = {
 /** The video editors the team uses. Set once; every export makes the files they open. */
 export function EditorsCard({ editors, canEdit }: { editors: EditorId[]; canEdit: boolean }) {
   const team = useActiveTeam();
-  const setEditors = useMutation(api.teamSettings.setEditors);
+  const setEditors = useMutation(api.team.teamSettings.setEditors);
   const [pending, setPending] = useState(false);
 
   async function toggle(id: EditorId, on: boolean) {

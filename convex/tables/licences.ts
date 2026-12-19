@@ -57,7 +57,7 @@ export const licencesTables = {
     setBy: v.string(),
     setAt: v.number(),
   }),
-  // The newest refund list this copy has read from the licence service (convex/refundList.ts):
+  // The newest refund list this copy has read from the licence service (convex/team/refundList.ts):
   // the signed TKWR1 text as it came, and when it was made. One row.
   licenceRefundList: defineTable({
     list: v.string(),

@@ -1,14 +1,14 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import type { AccountPlan } from "@convex/accountDeletion";
+import type { AccountPlan } from "@convex/team/accountDeletion";
 import { useQuery } from "convex/react";
 
 import { cn } from "@/lib/utils";
 
 /** What deleting the signed-in person's account would do to each of their teams. */
 export function useAccountDeletionPlan(): AccountPlan | null | undefined {
-  return useQuery(api.accountDeletion.plan);
+  return useQuery(api.team.accountDeletion.plan);
 }
 
 function names(teams: { name: string }[]) {

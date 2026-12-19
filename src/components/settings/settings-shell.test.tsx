@@ -187,8 +187,8 @@ describe("settings in the sidebar", () => {
       addEventListener: () => {},
       removeEventListener: () => {},
     })) as unknown as typeof window.matchMedia;
-    answerQuery(api.alerts.list, { unseen: 0, alerts: [] });
-    answerQuery(api.teamSettings.get, { brand: {} });
+    answerQuery(api.review.alerts.list, { unseen: 0, alerts: [] });
+    answerQuery(api.team.teamSettings.get, { brand: {} });
     sessionStorage.clear();
   });
 

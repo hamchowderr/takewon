@@ -54,7 +54,7 @@ const SPANISH = {
 
 beforeEach(() => {
   answerQuery(api.library.library.get, DETAIL);
-  answerQuery(api.translations.list, []);
+  answerQuery(api.review.translations.list, []);
   answerQuery(api.automations.automations.list, []);
   actionOf(api.library.library.previewLinks).mockImplementation(async (args: unknown) =>
     (args as { itemIds: string[] }).itemIds.map((itemId) => ({
@@ -78,7 +78,7 @@ describe("translating a file", () => {
     expect(spanish.querySelector("[data-flag]")?.getAttribute("data-flag")).toBe("es");
     await user.click(spanish);
     await waitFor(() =>
-      expect(mutationOf(api.translations.start)).toHaveBeenCalledWith({
+      expect(mutationOf(api.review.translations.start)).toHaveBeenCalledWith({
         itemId: "i1",
         language: "es",
       }),
@@ -86,7 +86,7 @@ describe("translating a file", () => {
   });
 
   test("does not offer a language the file already has", async () => {
-    answerQuery(api.translations.list, [SPANISH]);
+    answerQuery(api.review.translations.list, [SPANISH]);
     const user = userEvent.setup();
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Transcript" }), { button: 0 });
@@ -96,7 +96,7 @@ describe("translating a file", () => {
   });
 
   test("shows a translation line by line and as SRT, on the original times", async () => {
-    answerQuery(api.translations.list, [SPANISH]);
+    answerQuery(api.review.translations.list, [SPANISH]);
     const user = userEvent.setup();
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Transcript" }), { button: 0 });
@@ -117,7 +117,7 @@ describe("translating a file", () => {
   });
 
   test("downloads a translation named after the file and the language", async () => {
-    answerQuery(api.translations.list, [SPANISH]);
+    answerQuery(api.review.translations.list, [SPANISH]);
     const names: string[] = [];
     const created = URL.createObjectURL;
     const revoked = URL.revokeObjectURL;
@@ -143,7 +143,7 @@ describe("translating a file", () => {
   });
 
   test("a line can be corrected by hand", async () => {
-    answerQuery(api.translations.list, [SPANISH]);
+    answerQuery(api.review.translations.list, [SPANISH]);
     const user = userEvent.setup();
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Transcript" }), { button: 0 });
@@ -153,7 +153,7 @@ describe("translating a file", () => {
     await user.clear(field);
     await user.type(field, "Hablemos de los precios.{Enter}");
     await waitFor(() =>
-      expect(mutationOf(api.translations.fixLine)).toHaveBeenCalledWith({
+      expect(mutationOf(api.review.translations.fixLine)).toHaveBeenCalledWith({
         translationId: "t1",
         index: 1,
         text: "Hablemos de los precios.",
@@ -162,7 +162,7 @@ describe("translating a file", () => {
   });
 
   test("says how far a translation has got, and carries on one that stopped", async () => {
-    answerQuery(api.translations.list, [
+    answerQuery(api.review.translations.list, [
       { ...SPANISH, status: "working", done: 1, cues: SPANISH.cues.slice(0, 1) },
       {
         ...SPANISH,
@@ -185,7 +185,7 @@ describe("translating a file", () => {
     expect(screen.getByText(/The agent did not answer/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Carry on" }));
     await waitFor(() =>
-      expect(mutationOf(api.translations.start)).toHaveBeenCalledWith({
+      expect(mutationOf(api.review.translations.start)).toHaveBeenCalledWith({
         itemId: "i1",
         language: "fr",
       }),

@@ -259,10 +259,16 @@ describe("setting the limit", () => {
   test("owners set it in dollars, see it back, and can clear it", async () => {
     const { t, team } = await setUp([], false);
     const owner = await addPerson(t, "Ines Duarte", [team], "owner");
-    await owner.as.mutation(api.teamSettings.setAiLimit, { organizationId: team, dollars: 0.75 });
-    const get = () => owner.as.query(api.teamSettings.get, { organizationId: team });
+    await owner.as.mutation(api.team.teamSettings.setAiLimit, {
+      organizationId: team,
+      dollars: 0.75,
+    });
+    const get = () => owner.as.query(api.team.teamSettings.get, { organizationId: team });
     expect((await get()).aiLimit).toBe(0.75);
-    await owner.as.mutation(api.teamSettings.setAiLimit, { organizationId: team, dollars: null });
+    await owner.as.mutation(api.team.teamSettings.setAiLimit, {
+      organizationId: team,
+      dollars: null,
+    });
     expect((await get()).aiLimit).toBeNull();
   });
 
@@ -270,10 +276,10 @@ describe("setting the limit", () => {
     const { t, team, maya } = await setUp([], false);
     const owner = await addPerson(t, "Ines Duarte", [team], "owner");
     await expect(
-      owner.as.mutation(api.teamSettings.setAiLimit, { organizationId: team, dollars: 0.001 }),
+      owner.as.mutation(api.team.teamSettings.setAiLimit, { organizationId: team, dollars: 0.001 }),
     ).rejects.toThrow(/from \$0\.05 to \$100/);
     await expect(
-      maya.as.mutation(api.teamSettings.setAiLimit, { organizationId: team, dollars: 1 }),
+      maya.as.mutation(api.team.teamSettings.setAiLimit, { organizationId: team, dollars: 1 }),
     ).rejects.toThrow();
   });
 });

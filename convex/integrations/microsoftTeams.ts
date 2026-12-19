@@ -528,7 +528,7 @@ export const alertPress = internalMutation({
           'To approve from Teams, link your Microsoft account in the dashboard first (Settings, Microsoft Teams, "Link my Microsoft account").',
       };
     }
-    return await ctx.runMutation(internal.chatAlerts.decideFromChat, {
+    return await ctx.runMutation(internal.review.chatAlerts.decideFromChat, {
       runStepId: step._id,
       userId: person.userId,
       decision: args.decision,

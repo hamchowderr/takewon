@@ -24,7 +24,7 @@ const review = (over: Record<string, unknown>) => ({
 describe("the Review list", () => {
   test("asks for the active team's reviews", () => {
     let asked: unknown;
-    answerQuery(api.reviews.list, (args: Record<string, unknown>) => {
+    answerQuery(api.review.reviews.list, (args: Record<string, unknown>) => {
       asked = args;
       return [];
     });
@@ -33,7 +33,7 @@ describe("the Review list", () => {
   });
 
   test("explains how a review starts when there are none", () => {
-    answerQuery(api.reviews.list, []);
+    answerQuery(api.review.reviews.list, []);
     renderInApp(<ReviewsView />);
     expect(screen.getByText(/Nothing to review yet/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to Library" })).toHaveAttribute(
@@ -43,7 +43,7 @@ describe("the Review list", () => {
   });
 
   test("lists each review with its status and what is left to do", () => {
-    answerQuery(api.reviews.list, [
+    answerQuery(api.review.reviews.list, [
       review({ _id: "r1", fromRun: true, comments: 5, open: 2 }),
       review({ _id: "r2", title: "Podcast cut", status: "approved", clips: 1, comments: 3 }),
       review({
@@ -83,7 +83,7 @@ describe("the Review list", () => {
   });
 
   test("puts what is waiting for a decision first, apart from what is decided", () => {
-    answerQuery(api.reviews.list, [
+    answerQuery(api.review.reviews.list, [
       review({ _id: "r1", title: "Podcast cut", status: "approved" }),
       review({ _id: "r2", title: "Weekly clips", open: 2, comments: 3 }),
       review({ _id: "r3", title: "Promo", open: 1, comments: 1 }),
@@ -107,20 +107,20 @@ describe("the Review list", () => {
   });
 
   test("says so when nothing is waiting", () => {
-    answerQuery(api.reviews.list, [review({ status: "approved" })]);
+    answerQuery(api.review.reviews.list, [review({ status: "approved" })]);
     renderInApp(<ReviewsView />);
     expect(screen.getByText("Nothing is waiting for a decision right now.")).toBeInTheDocument();
   });
 
   test("leaves out the Decided section until something is decided", () => {
-    answerQuery(api.reviews.list, [review({})]);
+    answerQuery(api.review.reviews.list, [review({})]);
     renderInApp(<ReviewsView />);
     expect(screen.queryByRole("region", { name: "Decided" })).not.toBeInTheDocument();
   });
 
   test("shows the first three clips' pictures, and how many more there are", () => {
     const covers = [1, 2, 3, 4, 5, 6].map((n) => `https://files.example/clip-${n}.mp4`);
-    answerQuery(api.reviews.list, [review({ clips: 9, covers })]);
+    answerQuery(api.review.reviews.list, [review({ clips: 9, covers })]);
     renderInApp(<ReviewsView />);
     const card = screen.getByRole("link");
     expect(card.querySelectorAll("[data-strip] video")).toHaveLength(3);
@@ -128,7 +128,7 @@ describe("the Review list", () => {
   });
 
   test("still shows the first clip's picture from a backend that sends only that", () => {
-    answerQuery(api.reviews.list, [review({ clips: 3, covers: undefined })]);
+    answerQuery(api.review.reviews.list, [review({ clips: 3, covers: undefined })]);
     renderInApp(<ReviewsView />);
     const row = screen.getByRole("link");
     expect(row.querySelectorAll("[data-strip] video")).toHaveLength(1);

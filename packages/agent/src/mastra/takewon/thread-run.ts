@@ -46,7 +46,7 @@ async function runFor(userId: string, where: ChatThread): Promise<ThreadRun | nu
     throw caught;
   }
   try {
-    const run = (await client.query(dash.chatAlerts.threadRun, where)) as ThreadRun | null;
+    const run = (await client.query(dash.review.chatAlerts.threadRun, where)) as ThreadRun | null;
     found.set(key, { at: Date.now(), run });
     return run;
   } catch {

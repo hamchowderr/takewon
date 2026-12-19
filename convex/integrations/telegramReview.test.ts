@@ -3,7 +3,7 @@ import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { toReviewChannels } from "../lib/reviewChannels";
 import { postText, speakerEntities } from "./telegramReview";
-import { fromAgentServer } from "../agentServer.testkit";
+import { fromAgentServer } from "../agent/agentServer.testkit";
 import { addPerson, addTeam, backend } from "../test.setup";
 
 // Review activity in the team's Telegram group, the way its Slack channel works: an owner
@@ -107,12 +107,12 @@ async function setUp({ pick = true } = {}) {
 }
 
 async function openRoom(setup: Awaited<ReturnType<typeof setUp>>) {
-  const reviewId = await setup.jordan.as.mutation(api.reviews.create, {
+  const reviewId = await setup.jordan.as.mutation(api.review.reviews.create, {
     organizationId: setup.team,
     title: "Weekly clips",
     urls: [CLIP],
   });
-  const review = await setup.jordan.as.query(api.reviews.get, { reviewId });
+  const review = await setup.jordan.as.query(api.review.reviews.get, { reviewId });
   return { reviewId, clipId: review!.clips[0]._id as Id<"reviewClips"> };
 }
 
@@ -196,7 +196,7 @@ describe("review activity in the group", () => {
       `Riley (client) commented on "Weekly clips", Opening hello at 1:02:\n\nCan the end card stay up longer? <b>please</b>\n\nOpen the review: http://localhost:3000/review/${room.reviewId}?clip=${room.clipId}&comment=${rootId}`,
     );
 
-    await jordan.as.mutation(api.reviews.comment, {
+    await jordan.as.mutation(api.review.reviews.comment, {
       clipId: room.clipId,
       body: "Sure, two more seconds.",
       time: 0,
@@ -220,7 +220,7 @@ describe("review activity in the group", () => {
     const room = await openRoom(setup);
     await settled(setup.t);
     sent = [];
-    await setup.jordan.as.mutation(api.reviews.comment, {
+    await setup.jordan.as.mutation(api.review.reviews.comment, {
       clipId: room.clipId,
       body: "@Dev Patel is the logo too small?",
       time: 4,

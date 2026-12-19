@@ -269,7 +269,7 @@ export async function decideAgentTool(
     toolDecided: approved ? "approved" : "declined",
   });
   // Chat messages about it say how it ended and lose their buttons.
-  await ctx.scheduler.runAfter(0, internal.chatAlerts.settle, { runStepId: step._id });
+  await ctx.scheduler.runAfter(0, internal.review.chatAlerts.settle, { runStepId: step._id });
   await advance(ctx, run._id);
   const fresh = (await ctx.db.get(step._id))!;
   if (!approved) {

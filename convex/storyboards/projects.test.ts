@@ -88,7 +88,10 @@ describe("a project", () => {
 
   test("can be for a client, and a client's list shows only its projects", async () => {
     const { team, dev } = await podcast();
-    const acme = await dev.as.mutation(api.clients.create, { organizationId: team, name: "Acme" });
+    const acme = await dev.as.mutation(api.team.clients.create, {
+      organizationId: team,
+      name: "Acme",
+    });
     await dev.as.mutation(api.storyboards.projects.create, {
       organizationId: team,
       name: "Acme launch",
@@ -120,7 +123,7 @@ describe("putting a file in a slot", () => {
     expect(project.filled).toBe(1);
     expect(project.review?.status).toBe("open");
 
-    const room = (await dev.as.query(api.reviews.get, { reviewId: project.review!._id }))!;
+    const room = (await dev.as.query(api.review.reviews.get, { reviewId: project.review!._id }))!;
     expect(room.title).toBe("Episode 12");
     expect(room.clips.map((clip) => clip.title)).toEqual(["Full episode"]);
     expect(room.clips[0]._id).toBe(episode.clipId);
@@ -144,7 +147,7 @@ describe("putting a file in a slot", () => {
     await dev.as.mutation(api.storyboards.projects.addVersion, { deliverableId, url: VIDEO });
     await dev.as.mutation(api.storyboards.projects.addVersion, { deliverableId, url: VIDEO_2 });
     const project = (await dev.as.query(api.storyboards.projects.get, { projectId }))!;
-    const room = (await dev.as.query(api.reviews.get, { reviewId: project.review!._id }))!;
+    const room = (await dev.as.query(api.review.reviews.get, { reviewId: project.review!._id }))!;
     expect(room.clips).toHaveLength(1);
     expect(room.clips[0].versions.map((version) => version.url)).toEqual([VIDEO, VIDEO_2]);
     expect(await dev.as.query(api.storyboards.projects.versions, { deliverableId })).toHaveLength(
@@ -181,7 +184,7 @@ describe("putting a file in a slot", () => {
       url: VIDEO,
     });
     const reviewId = (await dev.as.query(api.storyboards.projects.get, { projectId }))!.review!._id;
-    await dev.as.mutation(api.reviews.decide, { reviewId, approved: false });
+    await dev.as.mutation(api.review.reviews.decide, { reviewId, approved: false });
     let project = (await dev.as.query(api.storyboards.projects.get, { projectId }))!;
     expect(project.slots.find((entry) => entry.label === "Full episode")?.status).toBe(
       "in_progress",
@@ -192,8 +195,8 @@ describe("putting a file in a slot", () => {
       deliverableId: slot("Full episode")._id,
       url: VIDEO_2,
     });
-    expect((await dev.as.query(api.reviews.get, { reviewId }))?.status).toBe("open");
-    await dev.as.mutation(api.reviews.decide, { reviewId, approved: true });
+    expect((await dev.as.query(api.review.reviews.get, { reviewId }))?.status).toBe("open");
+    await dev.as.mutation(api.review.reviews.decide, { reviewId, approved: true });
     project = (await dev.as.query(api.storyboards.projects.get, { projectId }))!;
     expect(project.slots.find((entry) => entry.label === "Full episode")?.status).toBe("approved");
     // Slots that were never in review stay where they were.
@@ -209,7 +212,7 @@ describe("putting a file in a slot", () => {
     const clipId = (await dev.as.query(api.storyboards.projects.get, { projectId }))!.slots.find(
       (entry) => entry.label === "Short 1",
     )!.clipId!;
-    await dev.as.mutation(api.reviews.addVersion, { clipId, url: VIDEO_2 });
+    await dev.as.mutation(api.review.reviews.addVersion, { clipId, url: VIDEO_2 });
     const short = (await dev.as.query(api.storyboards.projects.get, { projectId }))!.slots.find(
       (entry) => entry.label === "Short 1",
     )!;
@@ -223,14 +226,14 @@ describe("putting a file in a slot", () => {
       url: VIDEO,
     });
     const reviewId = (await dev.as.query(api.storyboards.projects.get, { projectId }))!.review!._id;
-    await maya.as.mutation(api.reviews.remove, { reviewId });
+    await maya.as.mutation(api.review.reviews.remove, { reviewId });
     expect((await dev.as.query(api.storyboards.projects.get, { projectId }))!.review).toBeNull();
     await dev.as.mutation(api.storyboards.projects.addVersion, {
       deliverableId: slot("Short 1")._id,
       url: VIDEO_2,
     });
     const project = (await dev.as.query(api.storyboards.projects.get, { projectId }))!;
-    const room = (await dev.as.query(api.reviews.get, { reviewId: project.review!._id }))!;
+    const room = (await dev.as.query(api.review.reviews.get, { reviewId: project.review!._id }))!;
     // The new room's clip keeps every version the slot had.
     expect(room.clips[0].versions.map((version) => version.url)).toEqual([VIDEO, VIDEO_2]);
   });
@@ -272,7 +275,7 @@ describe("the board and slots", () => {
       label: "Cold open",
     });
     project = (await dev.as.query(api.storyboards.projects.get, { projectId }))!;
-    const room = (await dev.as.query(api.reviews.get, { reviewId: project.review!._id }))!;
+    const room = (await dev.as.query(api.review.reviews.get, { reviewId: project.review!._id }))!;
     expect(room.clips[0].title).toBe("Cold open");
 
     await dev.as.mutation(api.storyboards.projects.removeSlot, { deliverableId: added });
@@ -291,7 +294,9 @@ describe("the board and slots", () => {
       name: "Episode 12: Space",
     });
     const reviewId = (await dev.as.query(api.storyboards.projects.get, { projectId }))!.review!._id;
-    expect((await dev.as.query(api.reviews.get, { reviewId }))?.title).toBe("Episode 12: Space");
+    expect((await dev.as.query(api.review.reviews.get, { reviewId }))?.title).toBe(
+      "Episode 12: Space",
+    );
 
     await expect(dev.as.mutation(api.storyboards.projects.remove, { projectId })).rejects.toThrow(
       /owner or admin/,
@@ -301,7 +306,7 @@ describe("the board and slots", () => {
       [],
     );
     // The review room stays, with its clips.
-    expect(await maya.as.query(api.reviews.get, { reviewId })).not.toBeNull();
+    expect(await maya.as.query(api.review.reviews.get, { reviewId })).not.toBeNull();
   });
 });
 
@@ -365,7 +370,10 @@ async function finish(t: Awaited<ReturnType<typeof podcast>>["t"], runId: string
 describe("automations and projects", () => {
   test("a slot moving to a status starts the automations waiting for it, for the project's client", async () => {
     const { t, team, maya, dev, projectId, slot } = await podcast();
-    const acme = await dev.as.mutation(api.clients.create, { organizationId: team, name: "Acme" });
+    const acme = await dev.as.mutation(api.team.clients.create, {
+      organizationId: team,
+      name: "Acme",
+    });
     await dev.as.mutation(api.storyboards.projects.setClient, { projectId, clientId: acme });
     await waitingFor(t, team, maya.id, { kind: "slot", status: "approved", slotKind: "video" });
     const onShorts = await waitingFor(t, team, maya.id, {
@@ -410,7 +418,10 @@ describe("automations and projects", () => {
     });
     const project = (await dev.as.query(api.storyboards.projects.get, { projectId }))!;
     await t.run((ctx) => ctx.db.patch(automationId, { enabled: false }));
-    await maya.as.mutation(api.reviews.decide, { reviewId: project.review!._id, approved: true });
+    await maya.as.mutation(api.review.reviews.decide, {
+      reviewId: project.review!._id,
+      approved: true,
+    });
     expect(await t.run((ctx) => ctx.db.query("runs").collect())).toHaveLength(0);
     // A new version opens the room again for the next round.
     await dev.as.mutation(api.storyboards.projects.addVersion, {
@@ -418,7 +429,10 @@ describe("automations and projects", () => {
       url: VIDEO_2,
     });
     await t.run((ctx) => ctx.db.patch(automationId, { enabled: true }));
-    await maya.as.mutation(api.reviews.decide, { reviewId: project.review!._id, approved: true });
+    await maya.as.mutation(api.review.reviews.decide, {
+      reviewId: project.review!._id,
+      approved: true,
+    });
     expect(await t.run((ctx) => ctx.db.query("runs").collect())).toHaveLength(1);
   });
 

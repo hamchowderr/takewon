@@ -167,7 +167,7 @@ export function MotionCard({
   canEdit: boolean;
 }) {
   const team = useActiveTeam();
-  const setMotion = useMutation(api.teamSettings.setMotion);
+  const setMotion = useMutation(api.team.teamSettings.setMotion);
   const [draft, setDraft] = useState<MotionSetup | null>(null);
   const [saving, setSaving] = useState(false);
   const shown = draft ?? motion;

@@ -32,7 +32,7 @@ describe("Video editors", () => {
   beforeEach(() => resetConvex());
 
   test("each editor is a row with a switch, and turning one on saves it", () => {
-    const save = mutationOf(api.teamSettings.setEditors);
+    const save = mutationOf(api.team.teamSettings.setEditors);
     renderInApp(<EditorsCard editors={["premiere"]} canEdit />);
     const premiere = screen.getByRole("switch", { name: "Premiere Pro" });
     expect(premiere).toBeChecked();
@@ -55,8 +55,8 @@ describe("Runs", () => {
   beforeEach(() => resetConvex());
 
   test("each setting is a row; Save shows only once its number is changed", async () => {
-    answerQuery(api.teamSettings.get, SETTINGS);
-    const setLimit = mutationOf(api.teamSettings.setMaxParallelJobs);
+    answerQuery(api.team.teamSettings.get, SETTINGS);
+    const setLimit = mutationOf(api.team.teamSettings.setMaxParallelJobs);
     renderInApp(<RunsSettings />);
     const jobs = screen.getByLabelText("Jobs at Once");
     expect(jobs).toHaveValue(2);
@@ -69,8 +69,8 @@ describe("Runs", () => {
   });
 
   test("the limit for AI reads No limit when blank, and saves dollars as typed", () => {
-    answerQuery(api.teamSettings.get, SETTINGS);
-    const save = mutationOf(api.teamSettings.setAiLimit);
+    answerQuery(api.team.teamSettings.get, SETTINGS);
+    const save = mutationOf(api.team.teamSettings.setAiLimit);
     renderInApp(<RunsSettings />);
     const limit = screen.getByLabelText("Limit for AI per Run");
     expect(limit).toHaveValue("");
@@ -82,8 +82,8 @@ describe("Runs", () => {
   });
 
   test("clearing a saved limit saves no limit", () => {
-    answerQuery(api.teamSettings.get, { ...SETTINGS, aiLimit: 2 });
-    const save = mutationOf(api.teamSettings.setAiLimit);
+    answerQuery(api.team.teamSettings.get, { ...SETTINGS, aiLimit: 2 });
+    const save = mutationOf(api.team.teamSettings.setAiLimit);
     renderInApp(<RunsSettings />);
     const limit = screen.getByLabelText("Limit for AI per Run");
     expect(limit).toHaveValue("2.00");
@@ -93,8 +93,8 @@ describe("Runs", () => {
   });
 
   test("clearing in-between files is off, and switching it on keeps them 30 days", () => {
-    answerQuery(api.teamSettings.get, SETTINGS);
-    const save = mutationOf(api.teamSettings.setClearInBetween);
+    answerQuery(api.team.teamSettings.get, SETTINGS);
+    const save = mutationOf(api.team.teamSettings.setClearInBetween);
     renderInApp(<RunsSettings />);
     const toggle = screen.getByRole("switch", { name: "Clear In-Between Files" });
     expect(toggle).not.toBeChecked();
@@ -105,8 +105,8 @@ describe("Runs", () => {
   });
 
   test("when on, the days can be changed", () => {
-    answerQuery(api.teamSettings.get, { ...SETTINGS, clearInBetweenDays: 30 });
-    const save = mutationOf(api.teamSettings.setClearInBetween);
+    answerQuery(api.team.teamSettings.get, { ...SETTINGS, clearInBetweenDays: 30 });
+    const save = mutationOf(api.team.teamSettings.setClearInBetween);
     renderInApp(<RunsSettings />);
     const days = screen.getByLabelText("Keep Them For");
     expect(days).toHaveValue(30);
@@ -116,15 +116,15 @@ describe("Runs", () => {
   });
 
   test("switching it off saves off", () => {
-    answerQuery(api.teamSettings.get, { ...SETTINGS, clearInBetweenDays: 30 });
-    const save = mutationOf(api.teamSettings.setClearInBetween);
+    answerQuery(api.team.teamSettings.get, { ...SETTINGS, clearInBetweenDays: 30 });
+    const save = mutationOf(api.team.teamSettings.setClearInBetween);
     renderInApp(<RunsSettings />);
     fireEvent.click(screen.getByRole("switch", { name: "Clear In-Between Files" }));
     expect(save).toHaveBeenCalledWith({ organizationId: TEAM.id, days: null });
   });
 
   test("someone who cannot change them gets no Save and is told why", () => {
-    answerQuery(api.teamSettings.get, { ...SETTINGS, canEdit: false });
+    answerQuery(api.team.teamSettings.get, { ...SETTINGS, canEdit: false });
     renderInApp(<RunsSettings />);
     expect(screen.getByLabelText("Jobs at Once")).toBeDisabled();
     expect(screen.getByLabelText("Limit for AI per Run")).toBeDisabled();

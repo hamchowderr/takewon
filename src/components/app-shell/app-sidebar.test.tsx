@@ -56,8 +56,8 @@ describe("when a side query fails", () => {
     // A busy server can run a small query past its time limit; the page must not give way.
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     answerQuery(api.integrations.toolkitHealth.shown, new Error("Function execution timed out"));
-    answerQuery(api.operator.me, new Error("Function execution timed out"));
-    answerQuery(api.support.unread, new Error("Function execution timed out"));
+    answerQuery(api.team.operator.me, new Error("Function execution timed out"));
+    answerQuery(api.team.support.unread, new Error("Function execution timed out"));
     sidebar();
     expect(screen.getByRole("link", { name: "Toolkit" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Automations" })).toBeTruthy();
@@ -89,7 +89,7 @@ describe("the menu", () => {
 describe("the Admin pages in the menu", () => {
   test("show for the operator", () => {
     answerQuery(api.integrations.toolkitHealth.shown, true);
-    answerQuery(api.operator.me, true);
+    answerQuery(api.team.operator.me, true);
     sidebar();
     expect(screen.getByText("Platform Admin")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Send An Email" }).getAttribute("href")).toBe(
@@ -101,7 +101,7 @@ describe("the Admin pages in the menu", () => {
 
   test("stay hidden from everyone else", () => {
     answerQuery(api.integrations.toolkitHealth.shown, true);
-    answerQuery(api.operator.me, false);
+    answerQuery(api.team.operator.me, false);
     sidebar();
     expect(screen.queryByText("Platform Admin")).toBeNull();
     expect(screen.queryByRole("link", { name: "Sent Emails" })).toBeNull();

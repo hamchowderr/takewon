@@ -13,7 +13,7 @@ import { useActiveTeam } from "@/lib/team-context";
 
 import { isStill } from "./clip-stage";
 
-type Listed = NonNullable<ReturnType<typeof useQuery<typeof api.reviews.list>>>[number];
+type Listed = NonNullable<ReturnType<typeof useQuery<typeof api.review.reviews.list>>>[number];
 
 const opened = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -137,7 +137,7 @@ function Section({ title, reviews, empty }: { title: string; reviews: Listed[]; 
 
 export function ReviewsView() {
   const team = useActiveTeam();
-  const reviews = useQuery(api.reviews.list, { organizationId: team.id });
+  const reviews = useQuery(api.review.reviews.list, { organizationId: team.id });
 
   const waiting = reviews?.filter((review) => review.status === "open") ?? [];
   const decided = reviews?.filter((review) => review.status !== "open") ?? [];

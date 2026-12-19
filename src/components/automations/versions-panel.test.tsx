@@ -57,15 +57,15 @@ const content = (id: string, number: number) => ({
 });
 
 function answer(over: { hasDraft?: boolean } = {}) {
-  answerQuery(api.versions.list, listed(over));
-  answerQuery(api.versions.get, (args: Record<string, unknown>) =>
+  answerQuery(api.review.versions.list, listed(over));
+  answerQuery(api.review.versions.get, (args: Record<string, unknown>) =>
     content(args.versionId as string, Number(String(args.versionId).slice(1))),
   );
 }
 
 describe("the Versions tab", () => {
   test("says what it will keep when there is nothing yet", () => {
-    answerQuery(api.versions.list, { hasDraft: false, versions: [] });
+    answerQuery(api.review.versions.list, { hasDraft: false, versions: [] });
     renderInApp(<VersionsPanel automationId={"a1" as never} />);
     expect(screen.getByText(/No versions are kept yet/)).toBeInTheDocument();
   });
@@ -92,7 +92,7 @@ describe("the Versions tab", () => {
 
   test("brings an earlier version back as the draft, after setting aside unsaved work", async () => {
     answer();
-    const restore = mutationOf(api.versions.restore);
+    const restore = mutationOf(api.review.versions.restore);
     restore.mockResolvedValue({ draft: true });
     const beforeRestore = vi.fn();
     const onRestored = vi.fn();
@@ -114,7 +114,7 @@ describe("the Versions tab", () => {
 
   test("on the live version, with a draft open, offers to throw the draft away", async () => {
     answer({ hasDraft: true });
-    const restore = mutationOf(api.versions.restore);
+    const restore = mutationOf(api.review.versions.restore);
     restore.mockResolvedValue({ draft: false });
     renderInApp(<VersionsPanel automationId={"a1" as never} />);
     expect(screen.getByText(/Your draft has changes it does not/)).toBeInTheDocument();
@@ -127,7 +127,7 @@ describe("the Versions tab", () => {
 
   test("says so when a version cannot be brought back", async () => {
     answer();
-    mutationOf(api.versions.restore).mockRejectedValue(new Error("boom"));
+    mutationOf(api.review.versions.restore).mockRejectedValue(new Error("boom"));
     renderInApp(<VersionsPanel automationId={"a1" as never} />);
     fireEvent.click(screen.getByRole("button", { name: /^Version 1/ }));
     fireEvent.click(screen.getByRole("button", { name: "Bring back as draft" }));
@@ -159,8 +159,8 @@ describe("the draft bar after bringing a version back", () => {
   });
 
   test("a version's logo step reads the team's brand, as the editor does", async () => {
-    answerQuery(api.versions.list, listed());
-    answerQuery(api.versions.get, (args: Record<string, unknown>) => ({
+    answerQuery(api.review.versions.list, listed());
+    answerQuery(api.review.versions.get, (args: Record<string, unknown>) => ({
       ...content(args.versionId as string, 3),
       nodes: [
         {
@@ -172,15 +172,15 @@ describe("the draft bar after bringing a version back", () => {
         },
       ],
     }));
-    answerQuery(api.teamSettings.get, { brand: { logo: "upload:logo.png" } });
+    answerQuery(api.team.teamSettings.get, { brand: { logo: "upload:logo.png" } });
     renderInApp(<VersionsPanel automationId={"a1" as never} />);
     expect(await screen.findByText("Add a logo")).toBeInTheDocument();
     expect(screen.queryByText(/Needs your logo/)).toBeNull();
   });
 
   test("without a team logo the same step says it needs one", async () => {
-    answerQuery(api.versions.list, listed());
-    answerQuery(api.versions.get, (args: Record<string, unknown>) => ({
+    answerQuery(api.review.versions.list, listed());
+    answerQuery(api.review.versions.get, (args: Record<string, unknown>) => ({
       ...content(args.versionId as string, 3),
       nodes: [
         {
@@ -192,7 +192,7 @@ describe("the draft bar after bringing a version back", () => {
         },
       ],
     }));
-    answerQuery(api.teamSettings.get, { brand: {} });
+    answerQuery(api.team.teamSettings.get, { brand: {} });
     renderInApp(<VersionsPanel automationId={"a1" as never} />);
     expect(await screen.findByText("Needs your logo")).toBeInTheDocument();
   });

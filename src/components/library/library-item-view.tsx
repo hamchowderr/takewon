@@ -57,7 +57,7 @@ export function LibraryItemView({
   const [language, setLanguage] = useState(ORIGINAL);
   // The tab beside the player; until one is picked, the words when there are any.
   const [tab, setTab] = useState<Tab | null>(null);
-  const translations = useQuery(api.translations.list, { itemId }) ?? [];
+  const translations = useQuery(api.review.translations.list, { itemId }) ?? [];
   // The automations that ran on it, for the Runs tab and its count.
   const fileRuns = useQuery(api.library.library.runsOnFile, { itemId });
   const translation =

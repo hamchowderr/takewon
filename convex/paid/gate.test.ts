@@ -14,7 +14,7 @@ async function review() {
   const t = backend();
   const team = await addTeam(t, "Salt House");
   const maya = await addPerson(t, "Maya Ortiz", [team]);
-  const reviewId = await maya.as.mutation(api.reviews.create, {
+  const reviewId = await maya.as.mutation(api.review.reviews.create, {
     organizationId: team,
     title: "Weekly clips",
     urls: ["https://files.example/opening_hello.mp4"],

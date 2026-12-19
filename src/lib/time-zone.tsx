@@ -36,8 +36,8 @@ export function setPreferredTimeZone(zone: string | undefined) {
  * none saved, saves the browser's. Draws nothing.
  */
 export function TimeZoneSync() {
-  const profile = useQuery(api.profiles.mine);
-  const fill = useMutation(api.profiles.fillTimeZone);
+  const profile = useQuery(api.team.profiles.mine);
+  const fill = useMutation(api.team.profiles.fillTimeZone);
   const filled = useRef(false);
   useEffect(() => {
     if (!profile) return;

@@ -103,7 +103,7 @@ export function dollarsOf(typed: string): number | null {
 
 function AiLimitSetting({ settings }: { settings: Loaded }) {
   const team = useActiveTeam();
-  const setAiLimit = useMutation(api.teamSettings.setAiLimit);
+  const setAiLimit = useMutation(api.team.teamSettings.setAiLimit);
   const { typed, setTyped, saving, run } = useSaved(
     (dollars: number | null) => setAiLimit({ organizationId: team.id, dollars }),
     (dollars) => (dollars === null ? "No limit for AI" : "Saved"),
@@ -148,7 +148,7 @@ function AiLimitSetting({ settings }: { settings: Loaded }) {
 /** Whether in-between files are cleared, and after how many days. */
 function ClearInBetween({ settings }: { settings: Loaded }) {
   const team = useActiveTeam();
-  const setClear = useMutation(api.teamSettings.setClearInBetween);
+  const setClear = useMutation(api.team.teamSettings.setClearInBetween);
   const { typed, setTyped, saving, run } = useSaved(
     (days: number | null) => setClear({ organizationId: team.id, days }),
     (days) => (days === null ? "In-between files are kept" : "Saved"),
@@ -205,8 +205,8 @@ function ClearInBetween({ settings }: { settings: Loaded }) {
 
 function RunsForms({ settings }: { settings: Loaded }) {
   const team = useActiveTeam();
-  const setLimit = useMutation(api.teamSettings.setMaxParallelJobs);
-  const setRetries = useMutation(api.teamSettings.setStepRetries);
+  const setLimit = useMutation(api.team.teamSettings.setMaxParallelJobs);
+  const setRetries = useMutation(api.team.teamSettings.setStepRetries);
   return (
     <SettingsSection
       title="Runs"

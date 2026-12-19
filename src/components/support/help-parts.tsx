@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-export type Request = FunctionReturnType<typeof api.support.mine>[number];
+export type Request = FunctionReturnType<typeof api.team.support.mine>[number];
 
 /** "Firefox 140 on Windows 11", for support; nothing is sent when it can't be read. */
 export function describeBrowser(userAgent: string): string | undefined {

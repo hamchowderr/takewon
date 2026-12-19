@@ -23,7 +23,7 @@ const SPOKEN = "The language spoken";
 /**
  * The language "Caption video" captions in. Left on the language spoken, the toolkit
  * captions as it always has; another language is translated once per video, and its words
- * still light up as they are said (convex/captionTranslation.ts).
+ * still light up as they are said (convex/review/captionTranslation.ts).
  */
 export function CaptionLanguagePicker({
   nodeId,

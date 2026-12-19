@@ -31,21 +31,21 @@ beforeEach(() => {
 
 describe("getting started for a team that set up before", () => {
   test("asks about the business first when it was never asked", () => {
-    answerQuery(api.business.get, { answered: false, canEdit: true });
+    answerQuery(api.team.business.get, { answered: false, canEdit: true });
     render(<GetStartedPage />);
     fireEvent.click(screen.getByRole("button", { name: "Business questions" }));
     expect(screen.getByText("Goals from step 5")).toBeTruthy();
   });
 
   test("goes straight to what the team makes once the business was answered", () => {
-    answerQuery(api.business.get, { answered: true, canEdit: true });
+    answerQuery(api.team.business.get, { answered: true, canEdit: true });
     render(<GetStartedPage />);
     expect(screen.queryByRole("button", { name: "Business questions" })).toBeNull();
     expect(screen.getByText("Goals from step 1")).toBeTruthy();
   });
 
   test("a member who cannot answer for the team is not asked", () => {
-    answerQuery(api.business.get, { answered: false, canEdit: false });
+    answerQuery(api.team.business.get, { answered: false, canEdit: false });
     render(<GetStartedPage />);
     expect(screen.getByText("Goals from step 1")).toBeTruthy();
   });

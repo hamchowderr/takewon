@@ -18,7 +18,7 @@ vi.mock("@/lib/auth-client", () => ({
 }));
 
 function onTeamAs(role: string) {
-  answerQuery(api.teams.mine, [{ id: TEAM.id, name: TEAM.name, role }]);
+  answerQuery(api.team.teams.mine, [{ id: TEAM.id, name: TEAM.name, role }]);
 }
 
 describe("deleting the team", () => {

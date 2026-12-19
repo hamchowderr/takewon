@@ -25,8 +25,8 @@ import { useActiveTeam } from "@/lib/team-context";
  */
 export function AboutYourBusiness() {
   const team = useActiveTeam();
-  const saved = useQuery(api.business.get, { organizationId: team.id });
-  const save = useMutation(api.business.save);
+  const saved = useQuery(api.team.business.get, { organizationId: team.id });
+  const save = useMutation(api.team.business.save);
   const [typed, setTyped] = useState<Business>({});
   const [saving, setSaving] = useState(false);
 

@@ -53,7 +53,7 @@ const olu = person("u2", "Olu Bello", "member");
 const ada = person("u3", "Ada Park", "owner");
 
 function members(myRole: string, people = [maya, olu]) {
-  answerQuery(api.settings.get, {
+  answerQuery(api.team.settings.get, {
     edition: "hosted",
     trialDays: 0,
     inviteOnly: false,
@@ -61,9 +61,9 @@ function members(myRole: string, people = [maya, olu]) {
     emailConfigured: true,
     emailVerification: true,
   });
-  answerQuery(api.email.status, { configured: true } as never);
-  answerQuery(api.teams.mine, [{ id: TEAM.id, name: TEAM.name, role: myRole }]);
-  answerQuery(api.teams.people, { members: people, invitations: [] });
+  answerQuery(api.team.email.status, { configured: true } as never);
+  answerQuery(api.team.teams.mine, [{ id: TEAM.id, name: TEAM.name, role: myRole }]);
+  answerQuery(api.team.teams.people, { members: people, invitations: [] });
   render(
     <AuthUiProvider>
       <TeamContext.Provider value={TEAM}>

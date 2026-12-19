@@ -81,7 +81,7 @@ export async function answerMcp(
     );
   }
   // Nothing new for a team whose trial is over or that is blocked, and no floods.
-  const allowed = await ctx.runMutation(internal.access.mcpCall, {
+  const allowed = await ctx.runMutation(internal.team.access.mcpCall, {
     organizationId: caller.organizationId,
     userId: caller.userId,
   });

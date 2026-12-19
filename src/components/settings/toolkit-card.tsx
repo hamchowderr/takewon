@@ -58,8 +58,8 @@ export function ToolkitCard() {
   const offersOurs = useQuery(api.integrations.toolkitConnections.offersOurs, {
     organizationId: team.id,
   });
-  const settings = useQuery(api.teamSettings.get, { organizationId: team.id });
-  const operator = useQuery(api.operator.me, {});
+  const settings = useQuery(api.team.teamSettings.get, { organizationId: team.id });
+  const operator = useQuery(api.team.operator.me, {});
   const [opened, setOpened] = useState(false);
 
   if (connections === undefined || offersOurs === undefined || settings === undefined) {

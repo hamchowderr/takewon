@@ -62,7 +62,7 @@ async function shareReview(
   team: string,
   person: Awaited<ReturnType<typeof addPerson>>,
 ) {
-  const reviewId = await person.as.mutation(api.reviews.create, {
+  const reviewId = await person.as.mutation(api.review.reviews.create, {
     organizationId: team,
     title: "Weekly clips",
     urls: ["https://files.example/opening_hello.mp4"],

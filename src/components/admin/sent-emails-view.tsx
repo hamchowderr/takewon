@@ -59,7 +59,7 @@ export function SentEmailsView() {
 }
 
 function SentEmails() {
-  const rows = useQuery(api.broadcasts.list, {});
+  const rows = useQuery(api.team.broadcasts.list, {});
   const { shown, pager } = usePages(rows ?? [], "sent-emails");
   return (
     <>
@@ -126,10 +126,10 @@ export function SentEmailView({ id }: { id: string }) {
 }
 
 function SentEmail({ id }: { id: Id<"broadcasts"> }) {
-  const found = useQuery(api.broadcasts.get, { broadcastId: id });
-  const cancel = useMutation(api.broadcasts.cancel);
+  const found = useQuery(api.team.broadcasts.get, { broadcastId: id });
+  const cancel = useMutation(api.team.broadcasts.cancel);
   const preview = useQuery(
-    api.broadcasts.preview,
+    api.team.broadcasts.preview,
     found
       ? {
           draft: {

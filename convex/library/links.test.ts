@@ -297,7 +297,7 @@ describe("the team's cookies for video sites", () => {
       text: COOKIES,
     });
     expect(saved).toEqual({ sites: ["vimeo.com", "youtube.com"], runOut: [], skipped: 0 });
-    const seen = await maya.as.query(api.teamSettings.get, { organizationId: team });
+    const seen = await maya.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(seen.siteSignIns).toEqual([
       { site: "vimeo.com", setAt: expect.any(Number) },
       { site: "youtube.com", setAt: expect.any(Number) },
@@ -316,10 +316,10 @@ describe("the team's cookies for video sites", () => {
       organizationId: team,
       site: "vimeo.com",
     });
-    const one = await maya.as.query(api.teamSettings.get, { organizationId: team });
+    const one = await maya.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(one.siteSignIns.map((entry) => entry.site)).toEqual(["youtube.com"]);
     await ines.as.action(api.integrations.videoCookies.remove, { organizationId: team });
-    const after = await maya.as.query(api.teamSettings.get, { organizationId: team });
+    const after = await maya.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(after.siteSignIns).toEqual([]);
   });
 
@@ -346,7 +346,7 @@ describe("the team's cookies for video sites", () => {
         },
       ]),
     });
-    const seen = await ines.as.query(api.teamSettings.get, { organizationId: team });
+    const seen = await ines.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(seen.siteSignIns.map((entry) => entry.site)).toEqual(["vimeo.com", "youtube.com"]);
     for (const url of [
       "https://youtu.be/abc",

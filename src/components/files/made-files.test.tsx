@@ -88,7 +88,7 @@ describe("Recently made, by run", () => {
     expect(screen.getByText("Podcast episode 12 clip 1")).toBeInTheDocument();
     expect(screen.queryByText(/ca4934e3/)).not.toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Send to review" }));
-    expect(mutationOf(api.reviews.create)).toHaveBeenCalledWith(
+    expect(mutationOf(api.review.reviews.create)).toHaveBeenCalledWith(
       expect.objectContaining({ urls: [made], names }),
     );
   });
@@ -122,9 +122,9 @@ describe("Recently made, by run", () => {
 
   test("sends a run's finished files to review", async () => {
     show([run()]);
-    mutationOf(api.reviews.create).mockResolvedValueOnce("rev_9");
+    mutationOf(api.review.reviews.create).mockResolvedValueOnce("rev_9");
     await userEvent.setup().click(screen.getByRole("button", { name: "Send to review" }));
-    expect(mutationOf(api.reviews.create)).toHaveBeenCalledWith({
+    expect(mutationOf(api.review.reviews.create)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       title: "Shorts: podcast episode 12.mp4",
       urls: captioned,
@@ -137,7 +137,7 @@ describe("Recently made, by run", () => {
 
   test("says so when the review could not be opened, and can be tried again", async () => {
     show([run()]);
-    mutationOf(api.reviews.create).mockRejectedValueOnce(new Error("offline"));
+    mutationOf(api.review.reviews.create).mockRejectedValueOnce(new Error("offline"));
     const button = screen.getByRole("button", { name: "Send to review" });
     await userEvent.setup().click(button);
     await waitFor(() => expect(toastError).toHaveBeenCalledWith("The review could not be opened."));
@@ -195,13 +195,13 @@ describe("Recently made, steps run by hand", () => {
         },
       ],
     );
-    mutationOf(api.reviews.create).mockResolvedValueOnce("rev_3");
+    mutationOf(api.review.reviews.create).mockResolvedValueOnce("rev_3");
     const user = userEvent.setup();
     await user.click(screen.getByRole("combobox", { name: "Made by" }));
     await user.click(await screen.findByRole("option", { name: "Steps Run By Hand" }));
     expect(await screen.findByText("a.mp4")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Send to review" }));
-    expect(mutationOf(api.reviews.create)).toHaveBeenCalledWith({
+    expect(mutationOf(api.review.reviews.create)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       title: "Split video",
       urls: ["https://files.example/a.mp4"],

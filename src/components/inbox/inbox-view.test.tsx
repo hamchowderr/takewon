@@ -91,7 +91,7 @@ describe("alert titles", () => {
   });
 
   test("an agent's answer sits with mentions and opens the thread", () => {
-    answerQuery(api.alerts.list, {
+    answerQuery(api.review.alerts.list, {
       unseen: 1,
       alerts: [
         alert({
@@ -120,7 +120,7 @@ describe("failures in plain words", () => {
     expect(alertDetail(raw as Parameters<typeof alertDetail>[0])).toBe(
       "Captions: The toolkit could not be reached. It is set to an address on this computer, so check the toolkit's address in Settings.",
     );
-    answerQuery(api.alerts.list, { unseen: 1, alerts: [raw] });
+    answerQuery(api.review.alerts.list, { unseen: 1, alerts: [raw] });
     renderInApp(<InboxView />);
     const link = screen.getByRole("link", { name: /Weekly clips failed/ });
     expect(link).toHaveTextContent("The toolkit could not be reached.");
@@ -153,7 +153,7 @@ describe("days and times", () => {
 
 describe("the Inbox page", () => {
   test("lists approvals, mentions and failures under the day they came", () => {
-    answerQuery(api.alerts.list, MIXED);
+    answerQuery(api.review.alerts.list, MIXED);
     renderInApp(<InboxView />);
     const today = screen.getByRole("region", { name: "Today" });
     const links = within(today).getAllByRole("link");
@@ -173,31 +173,33 @@ describe("the Inbox page", () => {
   });
 
   test("opening an alert counts it as seen", () => {
-    answerQuery(api.alerts.list, MIXED);
+    answerQuery(api.review.alerts.list, MIXED);
     renderInApp(<InboxView />);
     fireEvent.click(screen.getByRole("link", { name: /waiting for your approval/ }));
-    expect(mutationOf(api.alerts.markSeen)).toHaveBeenCalledWith({
+    expect(mutationOf(api.review.alerts.markSeen)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       alertId: "a3",
     });
   });
 
   test("one can be marked as seen without opening it, or all at once", () => {
-    answerQuery(api.alerts.list, MIXED);
+    answerQuery(api.review.alerts.list, MIXED);
     renderInApp(<InboxView />);
     // Seen ones have nothing left to mark.
     expect(screen.getAllByRole("button", { name: /^Mark as seen/ })).toHaveLength(3);
     fireEvent.click(screen.getByRole("button", { name: "Mark as seen: Weekly clips failed" }));
-    expect(mutationOf(api.alerts.markSeen)).toHaveBeenLastCalledWith({
+    expect(mutationOf(api.review.alerts.markSeen)).toHaveBeenLastCalledWith({
       organizationId: TEAM.id,
       alertId: "a1",
     });
     fireEvent.click(screen.getByRole("button", { name: "Mark all as seen" }));
-    expect(mutationOf(api.alerts.markSeen)).toHaveBeenLastCalledWith({ organizationId: TEAM.id });
+    expect(mutationOf(api.review.alerts.markSeen)).toHaveBeenLastCalledWith({
+      organizationId: TEAM.id,
+    });
   });
 
   test("each view shows only its kinds, and says how many are new", () => {
-    answerQuery(api.alerts.list, MIXED);
+    answerQuery(api.review.alerts.list, MIXED);
     renderInApp(<InboxView />);
     expect(screen.getByRole("tab", { name: /^All\W+3 new$/ })).toHaveAttribute(
       "aria-selected",
@@ -215,7 +217,7 @@ describe("the Inbox page", () => {
   });
 
   test("says what will show up when there is nothing, and where to choose what you hear about", () => {
-    answerQuery(api.alerts.list, { unseen: 0, alerts: [] });
+    answerQuery(api.review.alerts.list, { unseen: 0, alerts: [] });
     renderInApp(<InboxView />);
     expect(screen.getByText(/approvals waiting for you and mentions show up here/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Mark all as seen" })).not.toBeInTheDocument();
@@ -256,8 +258,8 @@ describe("Inbox in the menu", () => {
   }
 
   test("sits under Home with how many alerts are new", () => {
-    answerQuery(api.alerts.list, MIXED);
-    answerQuery(api.teamSettings.get, { brand: {} });
+    answerQuery(api.review.alerts.list, MIXED);
+    answerQuery(api.team.teamSettings.get, { brand: {} });
     menu();
     const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
     expect(links.indexOf("/inbox")).toBe(links.lastIndexOf("/") + 1);
@@ -268,8 +270,8 @@ describe("Inbox in the menu", () => {
   });
 
   test("shows no count once everything is seen", () => {
-    answerQuery(api.alerts.list, { unseen: 0, alerts: [] });
-    answerQuery(api.teamSettings.get, { brand: {} });
+    answerQuery(api.review.alerts.list, { unseen: 0, alerts: [] });
+    answerQuery(api.team.teamSettings.get, { brand: {} });
     menu();
     expect(
       screen.getByRole("link", { name: "Inbox" }).querySelector("[data-alerts-count]"),
@@ -279,9 +281,9 @@ describe("Inbox in the menu", () => {
 
 describe("the pop-up notice", () => {
   test("pops up in plain words for news that arrives, and goes away on the Inbox page", () => {
-    answerQuery(api.alerts.list, { unseen: 0, alerts: [] });
+    answerQuery(api.review.alerts.list, { unseen: 0, alerts: [] });
     const { rerender } = renderInApp(<AlertNotices />);
-    answerQuery(api.alerts.list, {
+    answerQuery(api.review.alerts.list, {
       unseen: 1,
       alerts: [alert({ message: "Error: connect ECONNREFUSED 127.0.0.1:8080" })],
     });
@@ -293,7 +295,7 @@ describe("the pop-up notice", () => {
     expect(options.id).toBe("alert-a1");
 
     options.action.onClick();
-    expect(mutationOf(api.alerts.markSeen)).toHaveBeenCalledWith({
+    expect(mutationOf(api.review.alerts.markSeen)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       alertId: "a1",
     });
@@ -305,7 +307,7 @@ describe("the pop-up notice", () => {
   });
 
   test("alerts already there when the page opens are not announced again", () => {
-    answerQuery(api.alerts.list, MIXED);
+    answerQuery(api.review.alerts.list, MIXED);
     const { rerender } = renderInApp(<AlertNotices />);
     rerender(<AlertNotices />);
     expect(toastError).not.toHaveBeenCalled();
@@ -314,9 +316,9 @@ describe("the pop-up notice", () => {
 
   test("news that arrives while the Inbox is open is not announced on top of it", () => {
     place.pathname = "/inbox";
-    answerQuery(api.alerts.list, { unseen: 0, alerts: [] });
+    answerQuery(api.review.alerts.list, { unseen: 0, alerts: [] });
     const { rerender } = renderInApp(<AlertNotices />);
-    answerQuery(api.alerts.list, { unseen: 1, alerts: [alert({})] });
+    answerQuery(api.review.alerts.list, { unseen: 1, alerts: [alert({})] });
     rerender(<AlertNotices />);
     expect(toastError).not.toHaveBeenCalled();
   });
@@ -333,14 +335,17 @@ describe("alerts in the desktop app", () => {
   });
 
   test("each new alert is a system notification, and the unseen count goes to the app", async () => {
-    answerQuery(api.alerts.list, MIXED);
+    answerQuery(api.review.alerts.list, MIXED);
     const { rerender } = renderInApp(<AlertNotices />);
     // Alerts already there are not notified again, but the count is shown.
     expect(invoke.mock.calls.filter(([command]) => command === "notify")).toHaveLength(0);
     expect(invoke).toHaveBeenCalledWith("set_unseen", { count: MIXED.unseen });
 
     const news = alert({ _id: "new1", message: "Error: connect ECONNREFUSED 127.0.0.1:8080" });
-    answerQuery(api.alerts.list, { unseen: MIXED.unseen + 1, alerts: [news, ...MIXED.alerts] });
+    answerQuery(api.review.alerts.list, {
+      unseen: MIXED.unseen + 1,
+      alerts: [news, ...MIXED.alerts],
+    });
     rerender(<AlertNotices />);
     expect(invoke).toHaveBeenCalledWith("notify", {
       title: alertTitle(news as Parameters<typeof alertTitle>[0]),
@@ -351,9 +356,9 @@ describe("alerts in the desktop app", () => {
 
   test("still notifies while the Inbox page is open, since the window may be hidden", () => {
     place.pathname = "/inbox";
-    answerQuery(api.alerts.list, { unseen: 0, alerts: [] });
+    answerQuery(api.review.alerts.list, { unseen: 0, alerts: [] });
     const { rerender } = renderInApp(<AlertNotices />);
-    answerQuery(api.alerts.list, { unseen: 1, alerts: [alert({})] });
+    answerQuery(api.review.alerts.list, { unseen: 1, alerts: [alert({})] });
     rerender(<AlertNotices />);
     expect(invoke.mock.calls.filter(([command]) => command === "notify")).toHaveLength(1);
     expect(toastError).not.toHaveBeenCalled();

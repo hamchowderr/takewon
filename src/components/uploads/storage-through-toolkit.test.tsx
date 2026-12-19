@@ -133,7 +133,7 @@ describe("once connected", () => {
 
   test("Settings, not Home, shows where files are kept", () => {
     answerQuery(api.integrations.toolkitConnections.offersOurs, true);
-    answerQuery(api.teamSettings.get, {
+    answerQuery(api.team.teamSettings.get, {
       canEdit: true,
       maxParallelJobs: 2,
       mostAllowed: 20,

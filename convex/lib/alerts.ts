@@ -14,8 +14,8 @@ export type NewAlert = Omit<Doc<"alerts">, "_id" | "_creationTime" | "seenBy">;
  */
 export async function notify(ctx: MutationCtx, alert: NewAlert): Promise<Id<"alerts">> {
   const alertId = await ctx.db.insert("alerts", { ...alert, seenBy: [] });
-  await ctx.scheduler.runAfter(0, internal.email.sendAlert, { alertId });
-  await ctx.scheduler.runAfter(0, internal.chatAlerts.deliver, { alertId });
+  await ctx.scheduler.runAfter(0, internal.team.email.sendAlert, { alertId });
+  await ctx.scheduler.runAfter(0, internal.review.chatAlerts.deliver, { alertId });
   return alertId;
 }
 

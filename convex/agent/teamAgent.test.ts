@@ -29,7 +29,7 @@ afterEach(() => {
 describe("a team's own agent", () => {
   test("starts from the team's house rules, with nothing published", async () => {
     const { team, owner } = await setUp();
-    await owner.as.mutation(api.teamSettings.setAgent, {
+    await owner.as.mutation(api.team.teamSettings.setAgent, {
       organizationId: team,
       agent: { model: null, houseRules: "Never all capitals.", platforms: [] },
     });
@@ -46,7 +46,7 @@ describe("a team's own agent", () => {
 
   test("a draft does not reach the agent; publishing it does; Try It reads the draft", async () => {
     const { team, owner, member } = await setUp();
-    await owner.as.mutation(api.teamSettings.setAgent, {
+    await owner.as.mutation(api.team.teamSettings.setAgent, {
       organizationId: team,
       agent: { model: null, houseRules: "Old house rule.", platforms: ["TikTok"] },
     });
@@ -60,7 +60,7 @@ describe("a team's own agent", () => {
     });
     expect(made).toEqual({ name: SKILL.name, made: true, level: "passed", findings: [] });
 
-    let brief = await member.as.query(api.teamSettings.agentBrief, { organizationId: team });
+    let brief = await member.as.query(api.team.teamSettings.agentBrief, { organizationId: team });
     expect(brief.text).toContain("Old house rule.");
     expect(brief.skills).toEqual([]);
     // Trying the draft gets it at once, for members too.
@@ -80,7 +80,7 @@ describe("a team's own agent", () => {
       note: "First go",
     });
     expect(number).toBe(1);
-    brief = await member.as.query(api.teamSettings.agentBrief, { organizationId: team });
+    brief = await member.as.query(api.team.teamSettings.agentBrief, { organizationId: team });
     expect(brief.text).toContain("Always say which clip is best.");
     expect(brief.text).not.toContain("Old house rule.");
     // Default platforms still come from Setup.

@@ -38,7 +38,7 @@ describe("what a team makes", () => {
       answered: false,
       canEdit: true,
     });
-    await owner.as.mutation(api.teamSettings.setAgent, {
+    await owner.as.mutation(api.team.teamSettings.setAgent, {
       organizationId: team,
       agent: { model: null, houseRules: "", platforms: ["TikTok", "LinkedIn"] },
     });
@@ -48,7 +48,7 @@ describe("what a team makes", () => {
 
   test("is saved in order, becomes the agent's platforms and makes new files searchable", async () => {
     const { t, team, owner, member } = await setUp();
-    await owner.as.mutation(api.teamSettings.setAgent, {
+    await owner.as.mutation(api.team.teamSettings.setAgent, {
       organizationId: team,
       agent: { model: "anthropic/claude-opus-5-5", houseRules: "Be brief.", platforms: [] },
     });
@@ -64,7 +64,7 @@ describe("what a team makes", () => {
       answered: true,
       canEdit: false,
     });
-    const settings = await member.as.query(api.teamSettings.get, { organizationId: team });
+    const settings = await member.as.query(api.team.teamSettings.get, { organizationId: team });
     // Model and house rules are kept; only the platforms change.
     expect(settings.agent).toEqual({
       model: "anthropic/claude-opus-5-5",
@@ -96,7 +96,7 @@ describe("what a team makes", () => {
       kinds: ["music", "streams"],
       apps: [],
     });
-    const settings = await owner.as.query(api.teamSettings.get, { organizationId: team });
+    const settings = await owner.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(settings.agent.platforms).toEqual(["TikTok"]);
     const library = await t.run((ctx) =>
       ctx.db

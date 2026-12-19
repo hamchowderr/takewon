@@ -9,7 +9,7 @@ import { useQuery } from "convex/react";
  * it is a closed beta, where to ask for an invite. Nothing on other copies.
  */
 export function SignUpNote() {
-  const settings = useQuery(api.settings.get);
+  const settings = useQuery(api.team.settings.get);
   if (!settings) return null;
   if (settings.betaFormUrl) {
     return (

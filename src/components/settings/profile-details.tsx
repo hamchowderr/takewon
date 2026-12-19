@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { errorMessage } from "@/lib/catalog";
 import { myTimeZone } from "@/lib/time-zone";
 
-/** Longest job title, as convex/profiles.ts allows. */
+/** Longest job title, as convex/team/profiles.ts allows. */
 const TITLE_LONGEST = 60;
 
 /**
@@ -21,7 +21,7 @@ const TITLE_LONGEST = 60;
  * photo on Settings > Account. Laid out like Better Auth UI's Profile card above it.
  */
 export function ProfileDetails() {
-  const profile = useQuery(api.profiles.mine);
+  const profile = useQuery(api.team.profiles.mine);
   // Drawn afresh once the profile loads, or changes, so the fields start from it.
   return (
     <ProfileForm
@@ -36,7 +36,7 @@ function ProfileForm({
 }: {
   profile: { title: string | null; timeZone: string | null } | undefined;
 }) {
-  const update = useMutation(api.profiles.update);
+  const update = useMutation(api.team.profiles.update);
   const savedTitle = profile?.title ?? "";
   const savedZone = profile?.timeZone ?? myTimeZone();
   const [title, setTitle] = useState(savedTitle);

@@ -11,7 +11,7 @@ import { type Appearance, fullAppearance, rememberedAppearance } from "@/lib/app
  * account answers, so the sidebar is drawn in its own style from the first paint.
  */
 export function useAppearance(): Appearance {
-  const saved = useQuery(api.profiles.appearance, {});
+  const saved = useQuery(api.team.profiles.appearance, {});
   const [kept] = useState(() =>
     typeof window === "undefined" ? fullAppearance({}) : rememberedAppearance(),
   );

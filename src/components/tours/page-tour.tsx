@@ -28,7 +28,7 @@ export function StartPageTour({ tourId, ready = true }: { tourId: TourId; ready?
     offer?.(tourId);
     return () => offer?.(null);
   }, [offer, tourId]);
-  const ended = useQuery(api.tours.ended, tour ? { tourId } : "skip");
+  const ended = useQuery(api.team.tours.ended, tour ? { tourId } : "skip");
   const handled = useRef(false);
 
   useEffect(() => {

@@ -29,7 +29,7 @@ type Stage = "brand" | "business" | "goals";
 function useSetupData(teamId: string | null) {
   const args = teamId ? { organizationId: teamId } : "skip";
   const connections = useQuery(api.integrations.toolkitConnections.list, args);
-  const settings = useQuery(api.teamSettings.get, args);
+  const settings = useQuery(api.team.teamSettings.get, args);
   const goals = useQuery(api.storyboards.contentGoals.get, args);
   const offersOurs = useQuery(api.integrations.toolkitConnections.offersOurs, args);
   const loaded =

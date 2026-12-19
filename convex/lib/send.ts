@@ -1,6 +1,6 @@
 // The Send to a URL step (automation-core send.ts): posts the files that reach it, with
 // the run's details, to an address, then hands the same files on. The post is made by
-// convex/send.ts through the outbound pool (lib/pools.ts), which tries again when the
+// convex/team/send.ts through the outbound pool (lib/pools.ts), which tries again when the
 // address does not answer.
 import { type AutomationNode, sendProblem } from "@takewon/automation-core";
 import { internal } from "../_generated/api";
@@ -33,8 +33,8 @@ export async function startSend(
   });
   await outboundPool.enqueueAction(
     ctx,
-    internal.send.post,
+    internal.team.send.post,
     { runStepId: step._id },
-    { onComplete: internal.send.done, context: { runStepId: step._id } },
+    { onComplete: internal.team.send.done, context: { runStepId: step._id } },
   );
 }

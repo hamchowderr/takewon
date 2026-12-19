@@ -234,7 +234,7 @@ describe("Agent step tools", () => {
     const { t, state, maya } = await asking();
     const { agent } = await state();
     const [alert] = await t.run((ctx) => ctx.db.query("alerts").collect());
-    const planned = await t.query(internal.chatAlerts.plan, { alertId: alert._id });
+    const planned = await t.query(internal.review.chatAlerts.plan, { alertId: alert._id });
     expect(planned!.alert).toMatchObject({
       lines: [
         "The agent wants to use Trim video on interview cut.mp4.",
@@ -248,7 +248,7 @@ describe("Agent step tools", () => {
       toolAsk: { tool: "trim_video" },
     });
     // A value of the wrong kind decides nothing.
-    const bad = await t.mutation(internal.chatAlerts.decideFromChat, {
+    const bad = await t.mutation(internal.review.chatAlerts.decideFromChat, {
       runStepId: agent._id,
       userId: maya.id,
       decision: "approve",
@@ -258,7 +258,7 @@ describe("Agent step tools", () => {
     expect(bad).toEqual({ ok: false, message: "Start is set on the step and can't be changed." });
     expect((await state()).agent.status).toBe("waiting_approval");
 
-    const answer = await t.mutation(internal.chatAlerts.decideFromChat, {
+    const answer = await t.mutation(internal.review.chatAlerts.decideFromChat, {
       runStepId: agent._id,
       userId: maya.id,
       decision: "approve",
@@ -275,7 +275,7 @@ describe("Agent step tools", () => {
   test("a reply in a chat app can say no and why", async () => {
     const { t, state, maya, asked } = await asking({ text: "Left it as it was." });
     const { agent } = await state();
-    const answer = await t.mutation(internal.chatAlerts.decideFromChat, {
+    const answer = await t.mutation(internal.review.chatAlerts.decideFromChat, {
       runStepId: agent._id,
       userId: maya.id,
       decision: "approve",
@@ -303,7 +303,7 @@ describe("Agent step tools", () => {
         text: "Waiting",
       });
     });
-    const found = await t.query(internal.chatAlerts.toSettle, { runStepId: agent._id });
+    const found = await t.query(internal.review.chatAlerts.toSettle, { runStepId: agent._id });
     expect(found?.outcome).toBe("Declined by Maya Ortiz.");
   });
 

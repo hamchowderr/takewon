@@ -113,7 +113,7 @@ export const messagingTables = {
 
   // Product news (newsletters): one row per email address that asked for it, with or
   // without an account. Website sign-ups stay "pending" until they confirm by email
-  // (double opt-in). Only "subscribed" rows get product news. See convex/news.ts.
+  // (double opt-in). Only "subscribed" rows get product news. See convex/team/news.ts.
   subscribers: defineTable({
     email: v.string(),
     userId: v.optional(v.string()),
@@ -133,7 +133,7 @@ export const messagingTables = {
 
   // Every time someone agreed to, confirmed or stopped product news: the proof of consent
   // EU and Canadian law ask for. Never changed or deleted, except with the person's account.
-  // People who asked to test Takewon in beta on the website (convex/beta.ts). The site
+  // People who asked to test Takewon in beta on the website (convex/team/beta.ts). The site
   // sends each sign-up here server to server; the operator invites them from the Admin
   // page Beta Testers, and the row turns "joined" when that address makes an account.
   betaTesters: defineTable({
@@ -175,7 +175,7 @@ export const messagingTables = {
     .index("by_email", ["email", "at"])
     .index("by_broadcast", ["broadcastId"]),
 
-  // Emails the operator writes on the Send An Email page (convex/broadcasts.ts).
+  // Emails the operator writes on the Send An Email page (convex/team/broadcasts.ts).
   broadcasts: defineTable({
     subject: v.string(),
     heading: v.optional(v.string()),

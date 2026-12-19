@@ -9,7 +9,7 @@ import { failStep } from "./stepFail";
 /**
  * Steps that keep a paid creator's ad disclosure in every cut (Length Cuts, Hook And
  * Ending Variants) need each video's words. Before such a step's jobs are queued, the run
- * transcribes the videos it has not heard before ("hear"; convex/disclosure.ts reads the
+ * transcribes the videos it has not heard before ("hear"; convex/review/disclosure.ts reads the
  * words in and keeps them), then queues the jobs, which are handed the words as they are
  * sent (convex/automations/jobs.ts). What was found is kept on the step for the run page.
  */

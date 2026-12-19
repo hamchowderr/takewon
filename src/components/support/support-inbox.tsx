@@ -26,7 +26,7 @@ import { CategoryLabel, ViaLabel } from "./categories";
 import { Composer, listTime, MessageList } from "./conversation";
 import { FactoryPanel } from "./factory-panel";
 
-type Row = FunctionReturnType<typeof api.support.inbox>["tickets"][number];
+type Row = FunctionReturnType<typeof api.team.support.inbox>["tickets"][number];
 type Status = "open" | "closed";
 
 /** What was kept with a request when it was asked, in the order support reads it. */
@@ -46,7 +46,7 @@ const CONTEXT_LABELS: [key: string, label: string][] = [
  * an answer (emailed to them) and a private note (seen only here).
  */
 export function SupportInbox() {
-  const operator = useQuery(api.operator.me, {});
+  const operator = useQuery(api.team.operator.me, {});
   if (operator === undefined) return <Skeleton className="h-64 w-full rounded-2xl" />;
   if (!operator) {
     return (
@@ -66,7 +66,7 @@ function Inbox() {
   const selected = search.get("ticket");
   const wanted = search.get("category");
   const category = isSupportCategory(wanted) ? wanted : null;
-  const data = useQuery(api.support.inbox, { status, ...(category ? { category } : {}) });
+  const data = useQuery(api.team.support.inbox, { status, ...(category ? { category } : {}) });
   const openIn = (id: string) =>
     data?.counts.byCategory.find((each) => each.category === id)?.open ?? 0;
 
@@ -231,11 +231,11 @@ function InboxRow({ row, active, onOpen }: { row: Row; active: boolean; onOpen: 
 }
 
 function StaffConversation({ ticketId, onBack }: { ticketId: string; onBack: () => void }) {
-  const data = useQuery(api.support.staffConversation, { ticketId });
-  const answer = useMutation(api.support.answer);
-  const setStatus = useMutation(api.support.setStatus);
-  const markRead = useMutation(api.support.staffMarkRead);
-  const setCategory = useMutation(api.support.setCategory);
+  const data = useQuery(api.team.support.staffConversation, { ticketId });
+  const answer = useMutation(api.team.support.answer);
+  const setStatus = useMutation(api.team.support.setStatus);
+  const markRead = useMutation(api.team.support.staffMarkRead);
+  const setCategory = useMutation(api.team.support.setCategory);
   const unread = data?.ticket.unread;
 
   useEffect(() => {

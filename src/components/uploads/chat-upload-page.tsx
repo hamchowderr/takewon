@@ -48,12 +48,12 @@ function minutesLeft(expiresAt: number, now: number): number {
 }
 
 export function ChatUploadPage({ token }: { token: string }) {
-  const about = useQuery(api.chatUploads.about, { token });
-  const start = useAction(api.chatUploads.start);
-  const signParts = useAction(api.chatUploads.signParts);
-  const completeParts = useAction(api.chatUploads.completeParts);
-  const cancel = useAction(api.chatUploads.cancel);
-  const finish = useMutation(api.chatUploads.finish);
+  const about = useQuery(api.review.chatUploads.about, { token });
+  const start = useAction(api.review.chatUploads.start);
+  const signParts = useAction(api.review.chatUploads.signParts);
+  const completeParts = useAction(api.review.chatUploads.completeParts);
+  const cancel = useAction(api.review.chatUploads.cancel);
+  const finish = useMutation(api.review.chatUploads.finish);
 
   const input = useRef<HTMLInputElement>(null);
   const [sending, setSending] = useState<Sending[]>([]);

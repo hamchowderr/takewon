@@ -40,12 +40,15 @@ async function agency() {
   const dev = await addPerson(t, "Dev Patel", [team], "member");
   const otherTeam = await addTeam(t, "Other Team");
   const outsider = await addPerson(t, "Someone Else", [otherTeam]);
-  const acme = await maya.as.mutation(api.clients.create, { organizationId: team, name: "Acme" });
-  const bright = await maya.as.mutation(api.clients.create, {
+  const acme = await maya.as.mutation(api.team.clients.create, {
+    organizationId: team,
+    name: "Acme",
+  });
+  const bright = await maya.as.mutation(api.team.clients.create, {
     organizationId: team,
     name: "Bright Co",
   });
-  const elsewhere = await outsider.as.mutation(api.clients.create, {
+  const elsewhere = await outsider.as.mutation(api.team.clients.create, {
     organizationId: otherTeam,
     name: "Theirs",
   });
@@ -157,7 +160,7 @@ describe("creators and their deals", () => {
       usage: "paid",
       note: "Spark Ads",
     });
-    await maya.as.mutation(api.clients.remove, { clientId: acme });
+    await maya.as.mutation(api.team.clients.remove, { clientId: acme });
     const page = await maya.as.query(api.style.creators.get, { creatorId: ana });
     expect(page?.deals.map((deal) => [deal.client, deal.note])).toEqual([
       [null, "For Acme. Spark Ads"],
@@ -264,7 +267,7 @@ describe("a week before a deal ends", () => {
     expect(sent.map((one) => one.target.userId).sort()).toEqual([dev.id, maya.id].sort());
     expect(sent[0].alert.title).toBe("Ana Ruiz's rights for Acme end soon");
     expect(sent[0].alert.link).toContain(`/creators/${ana}`);
-    const inbox = await maya.as.query(api.alerts.list, { organizationId: team });
+    const inbox = await maya.as.query(api.review.alerts.list, { organizationId: team });
     expect(inbox.alerts.map((alert) => alert.kind)).toEqual(["rights_ending"]);
 
     // The next day Ben's deal is a week out; Ana's is not told again.
@@ -305,7 +308,7 @@ describe("a week before a deal ends", () => {
     }
     const { t, team, maya, dev } = await withDeals();
     const sent = standIn();
-    await maya.as.mutation(api.notifications.set, {
+    await maya.as.mutation(api.team.notifications.set, {
       organizationId: team,
       kind: "rights_ending",
       channel: "slack",

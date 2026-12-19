@@ -240,7 +240,7 @@ export const reply = internalMutation({
     const body = args.text.trim();
     if (!body) return { handled: true, message: null };
     const id: Id<"reviewComments"> | null = await ctx.runMutation(
-      internal.reviews.commentFromTelegram,
+      internal.review.reviews.commentFromTelegram,
       {
         commentId: thread.commentId,
         userId: member.userId,

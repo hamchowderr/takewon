@@ -51,8 +51,8 @@ const team = [
 
 function show(seen: unknown, clients: unknown[] = []) {
   answerQuery(api.automations.workflows.forAutomation, seen);
-  answerQuery(api.teams.members, team);
-  answerQuery(api.clients.list, clients);
+  answerQuery(api.team.teams.members, team);
+  answerQuery(api.team.clients.list, clients);
   renderInApp(<WorkflowBar automationId={CAPTIONS} />);
 }
 

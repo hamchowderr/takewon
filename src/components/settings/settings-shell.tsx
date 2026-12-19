@@ -17,7 +17,7 @@ import { integrationsTabHref, settingsLocation } from "./settings-pages";
 
 export function useTeamSettings() {
   const team = useActiveTeam();
-  return useQuery(api.teamSettings.get, { organizationId: team.id });
+  return useQuery(api.team.teamSettings.get, { organizationId: team.id });
 }
 
 export function SettingsLoading() {

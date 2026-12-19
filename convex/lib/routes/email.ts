@@ -89,7 +89,7 @@ export function emailRoutes(http: HttpRouter): void {
         const fromForm = form.get("token");
         if (typeof fromForm === "string" && fromForm) token = fromForm;
       }
-      const done = await ctx.runMutation(internal.email.unsubscribe, { token });
+      const done = await ctx.runMutation(internal.team.email.unsubscribe, { token });
       if (oneClick)
         return new Response(done ? "Unsubscribed" : "Unknown link", { status: done ? 200 : 400 });
       if (!done) {
@@ -124,7 +124,7 @@ export function emailRoutes(http: HttpRouter): void {
     method: "POST",
     handler: httpAction(async (ctx, request) => {
       const { token, oneClick } = await tokenOf(request);
-      const done = await ctx.runMutation(internal.news.unsubscribe, { token });
+      const done = await ctx.runMutation(internal.team.news.unsubscribe, { token });
       if (oneClick)
         return new Response(done ? "Unsubscribed" : "Unknown link", { status: done ? 200 : 400 });
       if (!done)
@@ -160,7 +160,7 @@ export function emailRoutes(http: HttpRouter): void {
     handler: httpAction(async (ctx, request) => {
       const { token } = await tokenOf(request);
       const userAgent = request.headers.get("user-agent");
-      const done = await ctx.runMutation(internal.news.confirm, {
+      const done = await ctx.runMutation(internal.team.news.confirm, {
         token,
         ...(userAgent ? { userAgent } : {}),
       });
@@ -210,7 +210,7 @@ export function emailRoutes(http: HttpRouter): void {
       // A filled-in hidden "website" field is a bot: say thanks and do nothing.
       const outcome = trap
         ? "ok"
-        : await ctx.runMutation(internal.news.requestFromWebsite, {
+        : await ctx.runMutation(internal.team.news.requestFromWebsite, {
             email,
             ...(userAgent ? { userAgent } : {}),
           });
@@ -235,7 +235,7 @@ export function emailRoutes(http: HttpRouter): void {
     }),
   });
 
-  // The website's "Join the beta" form, server to server (lib/betaSignUp.ts, convex/beta.ts).
+  // The website's "Join the beta" form, server to server (lib/betaSignUp.ts, convex/team/beta.ts).
   http.route({
     path: "/beta/apply",
     method: "POST",
@@ -256,7 +256,7 @@ export function emailRoutes(http: HttpRouter): void {
       }
       const signUp = readBetaSignUp(body);
       if (!signUp) return json(400, { outcome: "invalid" });
-      const outcome = await ctx.runMutation(internal.beta.apply, signUp);
+      const outcome = await ctx.runMutation(internal.team.beta.apply, signUp);
       return json(outcome === "ok" ? 200 : outcome === "invalid" ? 400 : 429, { outcome });
     }),
   });
@@ -295,7 +295,7 @@ export function emailRoutes(http: HttpRouter): void {
         return new Response("OK", { status: 200 });
       }
       const when = Date.parse(typeof data.timestamp === "string" ? data.timestamp : "");
-      await ctx.runMutation(internal.email.recordProblem, {
+      await ctx.runMutation(internal.team.email.recordProblem, {
         email,
         kind: event.type,
         permanent: event.type === "complaint" || data.is_hard_bounce === true,

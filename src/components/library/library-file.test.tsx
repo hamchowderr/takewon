@@ -209,7 +209,7 @@ describe("a library file", () => {
   });
 
   test("says which client a file is for, and changes it", async () => {
-    answerQuery(api.clients.list, [ACME]);
+    answerQuery(api.team.clients.list, [ACME]);
     answerQuery(api.library.library.get, { ...DETAIL, client: ACME });
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     openWords();
@@ -267,7 +267,7 @@ describe("a library file", () => {
   });
 
   test("no client picker until the team has a client", () => {
-    answerQuery(api.clients.list, []);
+    answerQuery(api.team.clients.list, []);
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     openWords();
     expect(screen.queryByLabelText("Client")).toBeNull();

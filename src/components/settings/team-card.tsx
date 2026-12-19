@@ -30,8 +30,8 @@ function initials(name: string) {
 /** Who is on the team. Inviting more people is paid (team-invites.paid.tsx). */
 export function TeamCard({ canEdit }: { canEdit: boolean }) {
   const team = useActiveTeam();
-  const people = useQuery(api.teams.people, { organizationId: team.id });
-  const myRole = useQuery(api.teams.mine)?.find((each) => each.id === team.id)?.role;
+  const people = useQuery(api.team.teams.people, { organizationId: team.id });
+  const myRole = useQuery(api.team.teams.mine)?.find((each) => each.id === team.id)?.role;
   const owners = people?.members.filter((person) => person.role === "owner").length ?? 0;
 
   return (

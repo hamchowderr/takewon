@@ -239,7 +239,7 @@ function finishedRun(args: Args) {
 
 /** The stand-in dashboard's answer to each function the agent calls, by name. */
 const ANSWERS: Record<string, (args: Args) => unknown> = {
-  "teamSettings:agentBrief": () => ({ model: null, text: "" }),
+  "team/teamSettings:agentBrief": () => ({ model: null, text: "" }),
   "automations/automations:list": () =>
     [...automations.entries()].map(([id, a]) => ({
       _id: id,

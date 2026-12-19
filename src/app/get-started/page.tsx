@@ -22,7 +22,7 @@ export default function GetStartedPage() {
   const state = useTeam();
   const ready = state.status === "ready" ? { organizationId: state.team.id } : "skip";
   const connections = useQuery(api.integrations.toolkitConnections.list, ready);
-  const business = useQuery(api.business.get, ready);
+  const business = useQuery(api.team.business.get, ready);
   // Asked about the business on this visit; fixed when the page opens, so answering
   // does not skip ahead.
   const [askBusiness, setAskBusiness] = useState<boolean | null>(null);

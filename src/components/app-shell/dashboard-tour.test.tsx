@@ -54,7 +54,7 @@ beforeEach(() => {
   })) as unknown as typeof window.matchMedia;
   window.history.replaceState(null, "", "/");
   answerQuery(api.integrations.toolkitHealth.shown, true);
-  answerQuery(api.tours.ended, false);
+  answerQuery(api.team.tours.ended, false);
 });
 
 describe("the tour of the dashboard", () => {
@@ -77,10 +77,10 @@ describe("the tour of the dashboard", () => {
       fireEvent.click(screen.getByRole("button", { name: "Next" }));
     }
     expect(card()).toHaveTextContent("Your Teams");
-    expect(mutationOf(api.tours.end)).not.toHaveBeenCalled();
+    expect(mutationOf(api.team.tours.end)).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Finish" }));
     expect(card()).toBeNull();
-    expect(mutationOf(api.tours.end)).toHaveBeenCalledWith({
+    expect(mutationOf(api.team.tours.end)).toHaveBeenCalledWith({
       tourId: "dashboard",
       how: "finished",
     });
@@ -95,13 +95,16 @@ describe("the tour of the dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     fireEvent.click(screen.getByRole("button", { name: "Close the tour" }));
     expect(card()).toBeNull();
-    expect(mutationOf(api.tours.end)).toHaveBeenCalledWith({ tourId: "dashboard", how: "closed" });
+    expect(mutationOf(api.team.tours.end)).toHaveBeenCalledWith({
+      tourId: "dashboard",
+      how: "closed",
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(card()).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(card()).toBeNull();
-    expect(mutationOf(api.tours.end)).toHaveBeenCalledTimes(2);
+    expect(mutationOf(api.team.tours.end)).toHaveBeenCalledTimes(2);
     await act(async () => {});
     // Only finishing says where to find it again.
     expect(toastSuccess).not.toHaveBeenCalled();
@@ -119,7 +122,7 @@ describe("the tour of the dashboard", () => {
   test("does not start by itself for someone who has had it already", async () => {
     window.history.replaceState(null, "", "/?tour=start");
     place.search = "?tour=start";
-    answerQuery(api.tours.ended, true);
+    answerQuery(api.team.tours.ended, true);
     renderTour();
     await act(async () => {});
     expect(card()).toBeNull();

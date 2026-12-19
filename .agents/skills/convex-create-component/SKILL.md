@@ -151,7 +151,7 @@ export default app;
 ```
 
 ```ts
-// convex/notifications.ts  (app-side wrapper)
+// convex/team/notifications.ts  (app-side wrapper)
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { components } from "./_generated/api";

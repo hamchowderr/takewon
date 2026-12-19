@@ -56,7 +56,7 @@ function Section({
 
 export function HomeView() {
   const team = useActiveTeam();
-  const summary = useQuery(api.home.summary, { organizationId: team.id });
+  const summary = useQuery(api.team.home.summary, { organizationId: team.id });
   const approvals = useQuery(api.automations.runs.waitingApprovals, { organizationId: team.id });
   const connections = useQuery(api.integrations.toolkitConnections.list, {
     organizationId: team.id,
@@ -292,7 +292,7 @@ export function HomeView() {
   );
 }
 
-type Summary = FunctionReturnType<typeof api.home.summary>;
+type Summary = FunctionReturnType<typeof api.team.home.summary>;
 
 function weekSentence(summary: Summary) {
   const { automations, week } = summary;

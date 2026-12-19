@@ -66,7 +66,7 @@ function SiteSignInsDialog({
 
 export function SiteSignIns({ forSite }: { forSite?: string }) {
   const team = useActiveTeam();
-  const settings = useQuery(api.teamSettings.get, { organizationId: team.id });
+  const settings = useQuery(api.team.teamSettings.get, { organizationId: team.id });
   if (!settings) {
     return (
       <div className="px-6 pb-6">

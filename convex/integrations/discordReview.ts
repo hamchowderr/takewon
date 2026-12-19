@@ -438,7 +438,7 @@ export const takeReply = internalAction({
     });
     const member = team.members.find((one) => one.userId === found.userId);
     if (!member) return { kind: "ignored" };
-    await ctx.runMutation(internal.reviews.commentFromDiscord, {
+    await ctx.runMutation(internal.review.reviews.commentFromDiscord, {
       commentId: found.thread.commentId,
       userId: member.userId,
       authorName: member.name,

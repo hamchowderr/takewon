@@ -49,8 +49,8 @@ export function BusinessQuestions({
   stepsTotal: number;
   onDone: () => void;
 }) {
-  const saved = useQuery(api.business.get, { organizationId });
-  const save = useMutation(api.business.save);
+  const saved = useQuery(api.team.business.get, { organizationId });
+  const save = useMutation(api.team.business.save);
   const [index, setIndex] = useState(0);
   const [typed, setTyped] = useState<Business>({});
   const [busy, setBusy] = useState(false);

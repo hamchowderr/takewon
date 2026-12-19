@@ -15,7 +15,7 @@ import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { useFileLink } from "@/lib/use-brand-upload";
 
-type Listed = NonNullable<ReturnType<typeof useQuery<typeof api.clients.list>>>[number];
+type Listed = NonNullable<ReturnType<typeof useQuery<typeof api.team.clients.list>>>[number];
 
 function count(amount: number, one: string, many: string) {
   return `${amount} ${amount === 1 ? one : many}`;
@@ -79,7 +79,7 @@ function ClientRow({ client }: { client: Listed }) {
 function AddClient() {
   const team = useActiveTeam();
   const router = useRouter();
-  const create = useMutation(api.clients.create);
+  const create = useMutation(api.team.clients.create);
   const [name, setName] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -121,7 +121,7 @@ function AddClient() {
  */
 export function ClientsView() {
   const team = useActiveTeam();
-  const clients = useQuery(api.clients.list, { organizationId: team.id });
+  const clients = useQuery(api.team.clients.list, { organizationId: team.id });
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
