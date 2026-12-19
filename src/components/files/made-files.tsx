@@ -74,7 +74,7 @@ const HAND = "hand";
 export function MadeFiles() {
   const team = useActiveTeam();
   const [madeBy, setMadeBy] = useState(ALL);
-  const automations = useQuery(api.automations.list, { organizationId: team.id });
+  const automations = useQuery(api.automations.automations.list, { organizationId: team.id });
 
   return (
     <div className="flex flex-col gap-4">

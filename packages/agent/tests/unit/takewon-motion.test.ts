@@ -42,7 +42,7 @@ afterEach(() => {
 describe("motion_guide", () => {
   it("asks the dashboard's motion guide", async () => {
     const result = await motionGuide.execute?.({}, ctx);
-    expect(calls).toEqual([{ name: "automations:motionGuide", args: {} }]);
+    expect(calls).toEqual([{ name: "automations/automations:motionGuide", args: {} }]);
     expect(result).toEqual({ text: "## Preset styles\n- bold-hook (Bold Hook): Coaching." });
   });
 

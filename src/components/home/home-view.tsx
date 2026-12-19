@@ -57,7 +57,7 @@ function Section({
 export function HomeView() {
   const team = useActiveTeam();
   const summary = useQuery(api.home.summary, { organizationId: team.id });
-  const approvals = useQuery(api.runs.waitingApprovals, { organizationId: team.id });
+  const approvals = useQuery(api.automations.runs.waitingApprovals, { organizationId: team.id });
   const connections = useQuery(api.integrations.toolkitConnections.list, {
     organizationId: team.id,
   });

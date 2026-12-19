@@ -55,7 +55,7 @@ const SPANISH = {
 beforeEach(() => {
   answerQuery(api.library.get, DETAIL);
   answerQuery(api.translations.list, []);
-  answerQuery(api.automations.list, []);
+  answerQuery(api.automations.automations.list, []);
   actionOf(api.library.previewLinks).mockImplementation(async (args: unknown) =>
     (args as { itemIds: string[] }).itemIds.map((itemId) => ({
       itemId,

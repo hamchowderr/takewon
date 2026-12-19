@@ -210,7 +210,7 @@ describe("a project's page", () => {
     const user = userEvent.setup();
     answerQuery(api.projects.get, project({ review: { _id: "r1", status: "open" } }));
     answerQuery(api.clients.list, []);
-    answerQuery(api.jobs.outputs, [
+    answerQuery(api.automations.jobs.outputs, [
       {
         jobId: "j1",
         stepId: "video-caption",
@@ -259,7 +259,7 @@ describe("a project's page", () => {
     const user = userEvent.setup();
     answerQuery(api.projects.get, project());
     answerQuery(api.clients.list, []);
-    answerQuery(api.jobs.outputs, []);
+    answerQuery(api.automations.jobs.outputs, []);
     const addVersion = mutationOf(api.projects.addVersion);
     const rename = mutationOf(api.projects.renameSlot);
     const remove = mutationOf(api.projects.removeSlot);
@@ -323,8 +323,8 @@ describe("running an automation on a slot", () => {
     const user = userEvent.setup();
     answerQuery(api.projects.get, project());
     answerQuery(api.clients.list, []);
-    answerQuery(api.jobs.outputs, []);
-    answerQuery(api.automations.list, [{ _id: "a1", name: "Make the shorts" }]);
+    answerQuery(api.automations.jobs.outputs, []);
+    answerQuery(api.automations.automations.list, [{ _id: "a1", name: "Make the shorts" }]);
     const runOnSlot = mutationOf(api.projects.runOnSlot);
     renderInApp(<ProjectView projectId={"p1" as never} />);
 

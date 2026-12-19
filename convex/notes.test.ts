@@ -7,7 +7,7 @@ async function setUp() {
   const t = backend();
   const team = await addTeam(t, "Salt House");
   const maya = await addPerson(t, "Maya Ortiz", [team]);
-  const automationId = await maya.as.mutation(api.automations.create, {
+  const automationId = await maya.as.mutation(api.automations.automations.create, {
     organizationId: team,
     name: "Clips for the week",
   });
@@ -101,7 +101,7 @@ describe("notes on an automation's canvas", () => {
     await maya.as.mutation(api.notes.remove, { noteId: first });
     expect(await maya.as.query(api.notes.list, { automationId })).toHaveLength(1);
 
-    await maya.as.mutation(api.automations.remove, { automationId });
+    await maya.as.mutation(api.automations.automations.remove, { automationId });
     expect(await t.run((ctx) => ctx.db.query("automationNotes").collect())).toEqual([]);
   });
 
@@ -110,8 +110,8 @@ describe("notes on an automation's canvas", () => {
     const noteId = await maya.as.mutation(api.notes.add, { automationId, x: 10, y: 20 });
     await maya.as.mutation(api.notes.update, { noteId, text: "Captions first." });
 
-    const exported = await maya.as.query(api.automations.exportFile, { automationId });
-    const imported = await maya.as.mutation(api.automations.importFile, {
+    const exported = await maya.as.query(api.automations.automations.exportFile, { automationId });
+    const imported = await maya.as.mutation(api.automations.automations.importFile, {
       organizationId: team,
       file: JSON.parse(JSON.stringify(exported.file)),
     });

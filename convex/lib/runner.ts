@@ -239,7 +239,10 @@ export async function bookRetry(
     tries: withTry(step, error),
   });
   await ctx.db.patch(run._id, { retries: (run.retries ?? 0) + 1 });
-  await ctx.scheduler.runAfter(delay, internal.runs.retryStep, { runStepId: step._id, retry });
+  await ctx.scheduler.runAfter(delay, internal.automations.runs.retryStep, {
+    runStepId: step._id,
+    retry,
+  });
   return true;
 }
 
@@ -267,7 +270,7 @@ export async function bookAgentRetry(
     tries: withTry(step, error),
   });
   await ctx.db.patch(run._id, { retries: (run.retries ?? 0) + 1 });
-  await ctx.scheduler.runAfter(delay, internal.runs.retryAgentStep, {
+  await ctx.scheduler.runAfter(delay, internal.automations.runs.retryAgentStep, {
     runStepId: step._id,
     retry,
     ask,

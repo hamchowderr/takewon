@@ -119,6 +119,6 @@ export async function startCloudImport<T extends ImportTable>(
   });
   // Sent on separately, so bringing in several files never clashes with jobs other
   // work on the team is starting or finishing at the same moment.
-  await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, { organizationId });
+  await ctx.scheduler.runAfter(0, internal.automations.jobs.pumpTeam, { organizationId });
   return "started";
 }

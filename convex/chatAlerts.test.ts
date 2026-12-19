@@ -203,7 +203,7 @@ describe("alerts in chat apps", () => {
     const app = standIn(new Set([olu.id]));
     const { step } = await state();
     await settleDown(t);
-    await olu.as.mutation(api.runs.decide, { runStepId: step._id, approved: false });
+    await olu.as.mutation(api.automations.runs.decide, { runStepId: step._id, approved: false });
     await settleDown(t);
     expect(app.settled).toEqual([expect.objectContaining({ outcome: "Sent back by Olu Bello." })]);
   });

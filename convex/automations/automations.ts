@@ -10,11 +10,11 @@ import {
   nodeTypeIndex,
   readAutomationFile,
 } from "@takewon/automation-core";
-import { RUNS_AT_ONCE, startWaitingRuns } from "./lib/runLimit";
+import { RUNS_AT_ONCE, startWaitingRuns } from "../lib/runLimit";
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
-import { getCaller } from "./lib/caller";
-import type { Id } from "./_generated/dataModel";
+import { internal } from "../_generated/api";
+import { getCaller } from "../lib/caller";
+import type { Id } from "../_generated/dataModel";
 import {
   action,
   internalAction,
@@ -22,22 +22,22 @@ import {
   internalQuery,
   mutation,
   query,
-} from "./_generated/server";
-import { isMember, requireMember } from "./lib/teamAuthz";
+} from "../_generated/server";
+import { isMember, requireMember } from "../lib/teamAuthz";
 
-import { deleteVersions, recordVersion } from "./lib/versions";
-import { deleteNotes, notesOf } from "./notes";
-import { bucketForFile, presign, storageConnection } from "./lib/bucket";
+import { deleteVersions, recordVersion } from "../lib/versions";
+import { deleteNotes, notesOf } from "../notes";
+import { bucketForFile, presign, storageConnection } from "../lib/bucket";
 import {
   edgeValidator,
   moreTriggersValidator,
   nodeValidator,
   operationValidator,
   triggerValidator,
-} from "./tables/validators";
-import { multiTriggerOf, teamEnabledWithTrigger, triggersOfKind } from "./lib/triggers";
-import { advance } from "./lib/runner";
-import { startRun, startedForUpload } from "./lib/runStart";
+} from "../tables/validators";
+import { multiTriggerOf, teamEnabledWithTrigger, triggersOfKind } from "../lib/triggers";
+import { advance } from "../lib/runner";
+import { startRun, startedForUpload } from "../lib/runStart";
 import {
   READ_LINK_SECONDS,
   type Version,
@@ -48,7 +48,7 @@ import {
   randomToken,
   versionOf,
   workingCopy,
-} from "./lib/automationRules";
+} from "../lib/automationRules";
 import {
   changeAutomation,
   createAutomation,
@@ -59,14 +59,14 @@ import {
   switchAutomation,
   withWorkingCopy,
   withoutReservedKeys,
-} from "./lib/automationEdits";
-import { describeAutomation, describedValidator } from "./agent/automationsForAgent";
+} from "../lib/automationEdits";
+import { describeAutomation, describedValidator } from "../agent/automationsForAgent";
 import { madeFollowOnValidator, makeFollowOn } from "./automationFollowOns";
 import {
   startFromHookCall,
   startDueSchedules,
   startFromFinishedUpload,
-} from "./lib/automations/triggers";
+} from "../lib/automations/triggers";
 
 /** A team's automations with the state of each one's latest run. */
 export const list = query({
@@ -547,14 +547,17 @@ export const tryOnUpload = action({
   },
   returns: v.object({ runId: v.id("runs"), fileName: v.string() }),
   handler: async (ctx, args): Promise<{ runId: Id<"runs">; fileName: string }> => {
-    const { upload, storage } = await ctx.runQuery(internal.automationTries.tryTarget, args);
+    const { upload, storage } = await ctx.runQuery(
+      internal.automations.automationTries.tryTarget,
+      args,
+    );
     const fileUrl = await presign(
       await bucketForFile(storage, upload),
       "GET",
       upload.key,
       READ_LINK_SECONDS,
     );
-    const runId: Id<"runs"> = await ctx.runMutation(internal.automationTries.startTry, {
+    const runId: Id<"runs"> = await ctx.runMutation(internal.automations.automationTries.startTry, {
       automationId: args.automationId,
       ...(args.triggerId ? { triggerId: args.triggerId } : {}),
       trigger: {

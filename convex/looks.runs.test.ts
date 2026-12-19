@@ -75,7 +75,7 @@ describe("Match A Saved Look in a run", () => {
       "[0:v]scale=1080:1080:force_original_aspect_ratio=decrease,pad=1080:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=yuv420p[v]",
     );
     expect(sent.some((one) => one.url.startsWith(AGENT_URL))).toBe(false);
-    const run = await ines.as.query(api.runs.get, { runId });
+    const run = await ines.as.query(api.automations.runs.get, { runId });
     expect(run?.status).toBe("done");
   });
 
@@ -116,7 +116,7 @@ describe("Match A Saved Look in a run", () => {
       return started.runId as Id<"runs">;
     });
     await settled(t);
-    const run = await ines.as.query(api.runs.get, { runId });
+    const run = await ines.as.query(api.automations.runs.get, { runId });
     expect(JSON.stringify(run)).toContain('There is no saved look called \\"Gone\\".');
   });
 });
@@ -143,7 +143,7 @@ describe("Match A Saved Look on the Steps page", () => {
         at: 0,
       });
     });
-    await ines.as.mutation(api.jobs.run, {
+    await ines.as.mutation(api.automations.jobs.run, {
       organizationId: team,
       stepId: "recipe-saved-look",
       input: { video_url: "https://files.example/in.mp4", look: "" },
@@ -158,7 +158,7 @@ describe("Match A Saved Look on the Steps page", () => {
   test("a looks kit of Takewon's own can be named when the team has no look by that name", async () => {
     const sent = fakeServers();
     const { t, team, ines } = await setUp();
-    await ines.as.mutation(api.jobs.run, {
+    await ines.as.mutation(api.automations.jobs.run, {
       organizationId: team,
       stepId: "recipe-saved-look",
       input: { video_url: "https://files.example/in.mp4", look: "moody film", shape: "wide" },

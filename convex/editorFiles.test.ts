@@ -10,7 +10,7 @@ describe("the files to open in an editor", () => {
     const team = await addTeam(t, "Salt House");
     const owner = await addPerson(t, "Maya Ortiz", [team], "owner");
     const stranger = await addPerson(t, "Ana Cruz", [await addTeam(t, "Far Away")], "owner");
-    const automationId = await owner.as.mutation(api.automations.create, {
+    const automationId = await owner.as.mutation(api.automations.automations.create, {
       organizationId: team,
       name: "Weekly clips",
       starterId: "social-clips",
@@ -49,12 +49,12 @@ describe("the files to open in an editor", () => {
       return runId;
     });
 
-    const files = await owner.as.query(api.runs.editorFiles, { runId });
+    const files = await owner.as.query(api.automations.runs.editorFiles, { runId });
     expect(files?.folder).toMatch(/^Weekly clips \d{4}-\d{2}-\d{2}$/);
     expect(files?.recordings).toEqual([{ url: RECORDING, name: "talk.mp4" }]);
     // The timelines link the recording by that same name, so it opens from the folder.
     expect(files?.files.some((file) => file.text.includes("talk.mp4"))).toBe(true);
 
-    expect(await stranger.as.query(api.runs.editorFiles, { runId })).toBeNull();
+    expect(await stranger.as.query(api.automations.runs.editorFiles, { runId })).toBeNull();
   });
 });

@@ -333,7 +333,7 @@ describe("a run started by hand from an upload", () => {
         edges: [],
       }),
     );
-    const runId = await maya.as.mutation(api.automations.runNow, {
+    const runId = await maya.as.mutation(api.automations.automations.runNow, {
       automationId,
       fileUrl: `${LINK}/uploads/x/IMG_4521.mp4?sig=1`,
       uploadId: shot,
@@ -353,7 +353,7 @@ describe("a run started by hand from an upload", () => {
         createdBy: olu.id,
       }),
     );
-    const other = await maya.as.mutation(api.automations.runNow, {
+    const other = await maya.as.mutation(api.automations.automations.runNow, {
       automationId,
       fileUrl: `${LINK}/uploads/y/theirs.mp4?sig=1`,
       uploadId: theirs,

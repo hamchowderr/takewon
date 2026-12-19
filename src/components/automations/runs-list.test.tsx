@@ -12,7 +12,7 @@ const NOW = Date.now();
 
 describe("an automation's Runs tab", () => {
   test("lists runs as separate rows named by the day and time they started", () => {
-    answerQuery(api.runs.listForAutomation, [
+    answerQuery(api.automations.runs.listForAutomation, [
       {
         _id: "r1",
         startedAt: NOW - 60_000,

@@ -115,14 +115,14 @@ export async function takewonBackend(options: TakewonOptions): Promise<Backend> 
     async automationFor(readyMadeId, name) {
       const existing = (await (
         await authed()
-      ).query(api.automations.list, {
+      ).query(api.automations.automations.list, {
         organizationId,
       })) as { _id: string; name: string }[];
       const found = existing.find((automation) => automation.name === name);
       if (found) return found._id;
       return (await (
         await authed()
-      ).mutation(api.automations.create, {
+      ).mutation(api.automations.automations.create, {
         organizationId,
         name,
         starterId: readyMadeId,
@@ -131,16 +131,16 @@ export async function takewonBackend(options: TakewonOptions): Promise<Backend> 
     async start(automationId, fileUrl) {
       return (await (
         await authed()
-      ).mutation(api.automations.runNow, {
+      ).mutation(api.automations.automations.runNow, {
         automationId,
         fileUrl,
       })) as string;
     },
     async run(runId) {
-      return (await (await authed()).query(api.runs.get, { runId })) as RunView | null;
+      return (await (await authed()).query(api.automations.runs.get, { runId })) as RunView | null;
     },
     async cancel(runId) {
-      await (await authed()).mutation(api.runs.cancel, { runId });
+      await (await authed()).mutation(api.automations.runs.cancel, { runId });
     },
     async toolkit() {
       if (!options.toolkit) return null;

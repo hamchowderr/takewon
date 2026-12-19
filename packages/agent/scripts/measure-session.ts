@@ -240,7 +240,7 @@ function finishedRun(args: Args) {
 /** The stand-in dashboard's answer to each function the agent calls, by name. */
 const ANSWERS: Record<string, (args: Args) => unknown> = {
   "teamSettings:agentBrief": () => ({ model: null, text: "" }),
-  "automations:list": () =>
+  "automations/automations:list": () =>
     [...automations.entries()].map(([id, a]) => ({
       _id: id,
       name: a.draft.name,
@@ -249,14 +249,14 @@ const ANSWERS: Record<string, (args: Args) => unknown> = {
       trigger: a.draft.trigger,
       lastRun: null,
     })),
-  "automations:nodeTypes": (args) => {
+  "automations/automations:nodeTypes": (args) => {
     if (!args.type) return { index: core.nodeTypeIndex() };
     const found = core.getNodeType(args.type);
     if (!found) throw new Error(`There is no step type called ${args.type}.`);
     return { type: found };
   },
-  "automations:platformGuide": (args) => core.platformGuideText(args.platforms),
-  "automations:create": (args) => {
+  "automations/automations:platformGuide": (args) => core.platformGuideText(args.platforms),
+  "automations/automations:create": (args) => {
     const id = `auto_${automations.size + 1}`;
     automations.set(id, {
       draft: { name: args.name, trigger: { kind: "manual" }, nodes: [], edges: [] } as Draft,
@@ -264,23 +264,23 @@ const ANSWERS: Record<string, (args: Args) => unknown> = {
     });
     return id;
   },
-  "automations:describe": (args) => described(String(args.automationId)),
-  "automations:change": (args) => {
+  "automations/automations:describe": (args) => described(String(args.automationId)),
+  "automations/automations:change": (args) => {
     const a = automationOf(args);
     a.draft = core.applyOperations(a.draft, args.operations);
     return described(String(args.automationId));
   },
-  "automations:setEnabled": (args) => {
+  "automations/automations:setEnabled": (args) => {
     const a = automations.get(String(args.automationId));
     if (a) a.enabled = args.enabled === true;
     return null;
   },
   "storage:listUploads": uploads,
-  "automations:tryOnUpload": () => {
+  "automations/automations:tryOnUpload": () => {
     runs += 1;
     return { runId: `run_${runs}`, fileName: "Episode 42 - Building in public.mp4" };
   },
-  "runs:get": finishedRun,
+  "automations/runs:get": finishedRun,
   "library:search": () => [],
 };
 

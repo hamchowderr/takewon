@@ -3,7 +3,7 @@ import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 
 import { addPerson, addTeam, backend } from "./test.setup";
-import { standAlone } from "./automationTries";
+import { standAlone } from "./automations/automationTries";
 
 const FILE = "https://files.example/uploads/station_interview.mp4?X-Amz-Signature=abc";
 
@@ -71,7 +71,7 @@ async function setUp({ toolkit = true } = {}) {
 describe("testing one step on its own", () => {
   test("runs only that step, on the chosen file, even where it pointed at an earlier step", async () => {
     const { maya, automationId, look } = await setUp();
-    const runId = await maya.as.mutation(api.automationTries.testStep, {
+    const runId = await maya.as.mutation(api.automations.automationTries.testStep, {
       automationId,
       node: CAPTION,
       fileUrl: FILE,
@@ -82,13 +82,13 @@ describe("testing one step on its own", () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0]).toMatchObject({ stepId: "media-generate-ass", input: { media_url: FILE } });
     // The file is named from its address, signed links and all.
-    const shown = await maya.as.query(api.runs.get, { runId });
+    const shown = await maya.as.query(api.automations.runs.get, { runId });
     expect(shown?.startedWith).toBe("station_interview.mp4");
   });
 
   test("does the step's work even while the step is turned off", async () => {
     const { maya, automationId, look } = await setUp();
-    const runId = await maya.as.mutation(api.automationTries.testStep, {
+    const runId = await maya.as.mutation(api.automations.automationTries.testStep, {
       automationId,
       node: { ...CAPTION, off: true },
       fileUrl: FILE,
@@ -100,18 +100,18 @@ describe("testing one step on its own", () => {
 
   test("shows as a test in the runs list, named after the step", async () => {
     const { maya, automationId } = await setUp();
-    await maya.as.mutation(api.automationTries.testStep, {
+    await maya.as.mutation(api.automations.automationTries.testStep, {
       automationId,
       node: CAPTION,
       fileUrl: FILE,
     });
-    const [listed] = await maya.as.query(api.runs.listForAutomation, { automationId });
+    const [listed] = await maya.as.query(api.automations.runs.listForAutomation, { automationId });
     expect(listed.testOf).toBe("Caption video");
   });
 
   test("a test that fails tells nobody, since the person testing is watching", async () => {
     const { maya, automationId, look } = await setUp({ toolkit: false });
-    const runId = await maya.as.mutation(api.automationTries.testStep, {
+    const runId = await maya.as.mutation(api.automations.automationTries.testStep, {
       automationId,
       node: CAPTION,
       fileUrl: FILE,
@@ -124,13 +124,13 @@ describe("testing one step on its own", () => {
   test("logic steps and people outside the team cannot test", async () => {
     const { maya, outsider, automationId } = await setUp();
     await expect(
-      maya.as.mutation(api.automationTries.testStep, {
+      maya.as.mutation(api.automations.automationTries.testStep, {
         automationId,
         node: { id: "w", kind: "wait", input: {}, position: { x: 0, y: 0 } },
       }),
     ).rejects.toThrow(/Only steps that do work/);
     await expect(
-      outsider.as.mutation(api.automationTries.testStep, {
+      outsider.as.mutation(api.automations.automationTries.testStep, {
         automationId,
         node: CAPTION,
         fileUrl: FILE,
@@ -141,7 +141,7 @@ describe("testing one step on its own", () => {
   test("a file address must be a web address", async () => {
     const { maya, automationId } = await setUp();
     await expect(
-      maya.as.mutation(api.automationTries.testStep, {
+      maya.as.mutation(api.automations.automationTries.testStep, {
         automationId,
         node: CAPTION,
         fileUrl: "file:///etc/passwd",
@@ -170,12 +170,12 @@ describe("a step's settings, made to stand alone", () => {
 describe("running a test again", () => {
   test("tests the same step again, not the whole automation", async () => {
     const { maya, automationId, look } = await setUp({ toolkit: false });
-    const first = await maya.as.mutation(api.automationTries.testStep, {
+    const first = await maya.as.mutation(api.automations.automationTries.testStep, {
       automationId,
       node: CAPTION,
       fileUrl: FILE,
     });
-    const again = await maya.as.mutation(api.runs.runAgain, { runId: first });
+    const again = await maya.as.mutation(api.automations.runs.runAgain, { runId: first });
     const { run, steps, alerts } = await look(again);
     expect(run?.test).toBe("caption");
     expect(steps.map((step) => step.nodeId)).toEqual(["caption"]);

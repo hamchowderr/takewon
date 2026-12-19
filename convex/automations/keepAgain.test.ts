@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import { internal } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
 import { KEEP_AGAIN_AFTER_MS, KEEP_TRIES } from "./keepAgain";
-import { isCopyName } from "./lib/keptCopies";
-import { addPerson, addTeam, backend } from "./test.setup";
-import { connectToolkit, fakeToolkitStorage } from "./test.toolkit";
+import { isCopyName } from "../lib/keptCopies";
+import { addPerson, addTeam, backend } from "../test.setup";
+import { connectToolkit, fakeToolkitStorage } from "../test.toolkit";
 
 /**
  * Keeping a finished run's files is one action. When the backend restarts in the middle of
@@ -92,7 +92,7 @@ describe("a keep the backend cut off", () => {
     const { t, runId } = await finishedRun();
     // Nothing kept, and the keep that started is long gone.
     vi.advanceTimersByTime(KEEP_AGAIN_AFTER_MS + 1000);
-    await t.mutation(internal.keepAgain.sweep, {});
+    await t.mutation(internal.automations.keepAgain.sweep, {});
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     const run = await t.run((ctx) => ctx.db.get(runId));
     expect(run?.keepPending).toBeUndefined();
@@ -103,7 +103,7 @@ describe("a keep the backend cut off", () => {
 
   test("a keep still within its time is left alone", async () => {
     const { t, runId } = await finishedRun();
-    await t.mutation(internal.keepAgain.sweep, {});
+    await t.mutation(internal.automations.keepAgain.sweep, {});
     expect((await t.run((ctx) => ctx.db.get(runId)))?.keepTries).toBeUndefined();
   });
 
@@ -146,7 +146,7 @@ describe("a keep the backend cut off", () => {
     const { t, runId } = await finishedRun();
     await t.run((ctx) => ctx.db.patch(runId, { keepTries: KEEP_TRIES }));
     vi.advanceTimersByTime(KEEP_AGAIN_AFTER_MS + 1000);
-    await t.mutation(internal.keepAgain.sweep, {});
+    await t.mutation(internal.automations.keepAgain.sweep, {});
     const run = await t.run((ctx) => ctx.db.get(runId));
     expect(run?.keepPending).toBeUndefined();
     expect(run?.keepTries).toBe(KEEP_TRIES);

@@ -231,8 +231,8 @@ describe("opening a run's cuts in an editor", () => {
     const { t, teamId, member } = await team();
     const runId = await clipsRun(t, teamId);
 
-    expect((await member.as.query(api.runs.get, { runId }))?.hasCuts).toBe(true);
-    const result = await member.as.query(api.runs.editorFiles, { runId });
+    expect((await member.as.query(api.automations.runs.get, { runId }))?.hasCuts).toBe(true);
+    const result = await member.as.query(api.automations.runs.editorFiles, { runId });
     expect(result?.timelines).toBe(3);
     // Until a team says which editors it uses: every editor that opens a timeline.
     expect(result?.editors).toEqual(["Premiere Pro", "DaVinci Resolve", "Final Cut Pro"]);
@@ -255,7 +255,7 @@ describe("opening a run's cuts in an editor", () => {
 
   test("the finished clips are what the last step handed on, once each", async () => {
     const { t, teamId, member } = await team();
-    const result = await member.as.query(api.runs.editorFiles, {
+    const result = await member.as.query(api.automations.runs.editorFiles, {
       runId: await clipsRun(t, teamId),
     });
     expect(result?.clips).toEqual([
@@ -267,16 +267,16 @@ describe("opening a run's cuts in an editor", () => {
   test("someone on another team sees nothing", async () => {
     const { t, teamId, outsider } = await team();
     const runId = await clipsRun(t, teamId);
-    expect(await outsider.as.query(api.runs.editorFiles, { runId })).toBeNull();
-    expect(await outsider.as.query(api.runs.get, { runId })).toBeNull();
+    expect(await outsider.as.query(api.automations.runs.editorFiles, { runId })).toBeNull();
+    expect(await outsider.as.query(api.automations.runs.get, { runId })).toBeNull();
   });
 
   test("a Trim of the recording gives a timeline and captions timed to the cut", async () => {
     const { t, teamId, member } = await team();
     const runId = await trimRun(t, teamId);
 
-    expect((await member.as.query(api.runs.get, { runId }))?.hasCuts).toBe(true);
-    const result = await member.as.query(api.runs.editorFiles, { runId });
+    expect((await member.as.query(api.automations.runs.get, { runId }))?.hasCuts).toBe(true);
+    const result = await member.as.query(api.automations.runs.editorFiles, { runId });
     expect(result?.timelines).toBe(1);
     expect(result?.files.map((file) => file.name)).toEqual([
       "Interview trim.xml",
@@ -299,7 +299,7 @@ describe("opening a run's cuts in an editor", () => {
   test("captions handed back as a link are left out", async () => {
     const { t, teamId, member } = await team();
     const runId = await trimRun(t, teamId, { srt: "https://files.example/out/words.srt" });
-    const result = await member.as.query(api.runs.editorFiles, { runId });
+    const result = await member.as.query(api.automations.runs.editorFiles, { runId });
     expect(result?.files.some((file) => file.captions)).toBe(false);
   });
 
@@ -308,14 +308,14 @@ describe("opening a run's cuts in an editor", () => {
     const runId = await trimRun(t, teamId, {
       trimmedFile: "https://files.example/team/out/already-cut.mp4",
     });
-    expect((await member.as.query(api.runs.get, { runId }))?.hasCuts).toBe(false);
-    expect(await member.as.query(api.runs.editorFiles, { runId })).toBeNull();
+    expect((await member.as.query(api.automations.runs.get, { runId }))?.hasCuts).toBe(false);
+    expect(await member.as.query(api.automations.runs.editorFiles, { runId })).toBeNull();
   });
 
   test("without the recording's frame rate and size there is no timeline", async () => {
     const { t, teamId, member } = await team();
     const runId = await trimRun(t, teamId, { trigger: { file_url: RECORDING } });
-    expect((await member.as.query(api.runs.get, { runId }))?.hasCuts).toBe(false);
+    expect((await member.as.query(api.automations.runs.get, { runId }))?.hasCuts).toBe(false);
   });
 });
 
@@ -364,7 +364,7 @@ describe("the team's editors", () => {
       organizationId: teamId,
       editors: ["finalcut", "capcut"],
     });
-    const some = await member.as.query(api.runs.editorFiles, { runId });
+    const some = await member.as.query(api.automations.runs.editorFiles, { runId });
     expect(some?.editors).toEqual(["Final Cut Pro", "CapCut"]);
     expect(some?.usesCapCut).toBe(true);
     expect(some?.files.map((file) => file.name)).toEqual([
@@ -377,7 +377,7 @@ describe("the team's editors", () => {
       organizationId: teamId,
       editors: ["capcut"],
     });
-    const capcut = await member.as.query(api.runs.editorFiles, { runId });
+    const capcut = await member.as.query(api.automations.runs.editorFiles, { runId });
     expect(capcut?.files).toEqual([]);
     expect(capcut?.clips).toHaveLength(2);
   });

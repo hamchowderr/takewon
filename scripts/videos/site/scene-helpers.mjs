@@ -359,9 +359,9 @@ export async function removeTeamSteps(page, origin) {
       body: JSON.stringify({ path, args, format: "json" }),
     }).then((r) => r.json());
   const args = { organizationId: left.organizationId };
-  const list = await call("query", "teamSteps:list", args);
+  const list = await call("query", "automations/teamSteps:list", args);
   for (const step of list.value ?? []) {
-    await call("mutation", "teamSteps:remove", { ...args, stepId: step.stepId });
+    await call("mutation", "automations/teamSteps:remove", { ...args, stepId: step.stepId });
   }
 }
 

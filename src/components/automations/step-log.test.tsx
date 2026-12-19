@@ -29,7 +29,7 @@ const job = {
 
 describe("a step's log on the run page", () => {
   test("opens to what each try sent, how long it took and how it ended", async () => {
-    answerQuery(api.runs.stepLog, {
+    answerQuery(api.automations.runs.stepLog, {
       tries: [{ at: AT, error: "The toolkit answered 503." }],
       jobs: [
         {
@@ -69,7 +69,7 @@ describe("a step's log on the run page", () => {
   test("lists the files a step handed on and where each came from", async () => {
     const CUT = "https://files.example/out/episode-4-trimmed.mp4";
     const BURNED = "https://files.example/out/episode-4-captioned.mp4";
-    answerQuery(api.runs.stepLog, {
+    answerQuery(api.automations.runs.stepLog, {
       tries: [],
       jobs: [job],
       more: false,

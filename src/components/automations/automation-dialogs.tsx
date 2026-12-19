@@ -28,7 +28,7 @@ export function RemoveAutomationDialog({
   removing: { id: Id<"automations">; name: string } | null;
   onClose: () => void;
 }) {
-  const remove = useMutation(api.automations.remove);
+  const remove = useMutation(api.automations.automations.remove);
   return (
     <Dialog open={removing !== null} onOpenChange={(next) => !next && onClose()}>
       <DialogContent>
@@ -68,7 +68,7 @@ export function ImportAutomation({
   onBusy: (busy: boolean) => void;
 }) {
   const router = useRouter();
-  const importFile = useMutation(api.automations.importFile);
+  const importFile = useMutation(api.automations.automations.importFile);
   const picker = useRef<HTMLInputElement>(null);
 
   /** Reads a file someone exported and opens the automation it holds, switched off. */

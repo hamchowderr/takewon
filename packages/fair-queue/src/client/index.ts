@@ -50,7 +50,7 @@ type StartMutation<C> = FunctionReference<
  *
  * ```ts
  * const queue = new FairQueue(components.fairQueue);
- * const itemId = await queue.enqueue(ctx, internal.jobs.start, { jobId }, {
+ * const itemId = await queue.enqueue(ctx, internal.automations.jobs.start, { jobId }, {
  *   key: teamId,
  *   limit: 3,
  * });

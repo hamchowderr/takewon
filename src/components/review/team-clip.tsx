@@ -33,7 +33,7 @@ const finishedAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", tim
 /** Picks one of the team's recent result files as the clip's next version. */
 function AddVersion({ clip, organizationId }: { clip: Clip; organizationId: string }) {
   const [open, setOpen] = useState(false);
-  const groups = useQuery(api.jobs.outputs, open ? { organizationId } : "skip");
+  const groups = useQuery(api.automations.jobs.outputs, open ? { organizationId } : "skip");
   const addVersion = useMutation(api.reviews.addVersion);
   // Each file once, newest first, leaving out the ones this clip already has.
   const seen = new Set(clip.versions.map((version) => version.url));

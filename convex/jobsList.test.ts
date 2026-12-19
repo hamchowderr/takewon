@@ -82,14 +82,20 @@ async function setUp() {
 describe("the Jobs page's list", () => {
   test("run by hand leaves out the steps automations ran", async () => {
     const { team, maya, hand } = await setUp();
-    const jobs = await maya.as.query(api.jobs.list, { organizationId: team, show: "hand" });
+    const jobs = await maya.as.query(api.automations.jobs.list, {
+      organizationId: team,
+      show: "hand",
+    });
     expect(jobs.map((job) => job._id)).toEqual([hand]);
     expect(jobs[0]).toMatchObject({ madeFor: null, run: null });
   });
 
   test("everything lists them too, each with its run and automation", async () => {
     const { team, maya, hand, fromRun, runId, automationId } = await setUp();
-    const jobs = await maya.as.query(api.jobs.list, { organizationId: team, show: "all" });
+    const jobs = await maya.as.query(api.automations.jobs.list, {
+      organizationId: team,
+      show: "all",
+    });
     expect(jobs.map((job) => job._id)).toEqual([fromRun, hand]);
     expect(jobs[0]).toMatchObject({
       madeFor: "run",

@@ -70,7 +70,7 @@ async function setUp(shape: "parallel" | "chain") {
       return { run, byNode, alerts };
     });
   const finishJob = async (jobId: Id<"jobs">, ok: boolean) =>
-    t.mutation(internal.jobs.finish, {
+    t.mutation(internal.automations.jobs.finish, {
       jobId,
       ok,
       ...(ok ? { result: "https://files.example/out/thumb.png" } : { error: "FFmpeg gave up." }),
@@ -93,7 +93,7 @@ describe("a run where one branch fails and another finishes", () => {
       "The rest of the run finished, and what it made is in Files.",
     );
     // The run page and the lists say so too.
-    const shown = await maya.as.query(api.runs.get, { runId });
+    const shown = await maya.as.query(api.automations.runs.get, { runId });
     expect(shown).toMatchObject({ status: "failed", partly: true });
   });
 
@@ -106,7 +106,9 @@ describe("a run where one branch fails and another finishes", () => {
     expect(end.run?.status).toBe("failed");
     expect(end.run?.partly).toBeUndefined();
     expect(end.alerts[0].message).not.toContain("The rest of the run finished");
-    expect(await maya.as.query(api.runs.get, { runId })).toMatchObject({ partly: false });
+    expect(await maya.as.query(api.automations.runs.get, { runId })).toMatchObject({
+      partly: false,
+    });
   });
 
   test("a run where every branch fails is not partly done", async () => {

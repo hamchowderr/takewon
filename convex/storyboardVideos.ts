@@ -191,7 +191,7 @@ async function startVideo(
   });
   const jobs = await queueTakes(ctx, board, videoId, made, userId);
   await ctx.db.patch(videoId, { takes: jobs });
-  await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, {
+  await ctx.scheduler.runAfter(0, internal.automations.jobs.pumpTeam, {
     organizationId: board.organizationId,
   });
   return { videoId, takes: jobs.length, skipped, plain };

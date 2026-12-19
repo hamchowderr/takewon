@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { ApprovalWaitingNote } from "./approval-status.paid";
 import { Spinner } from "@/components/ui/spinner";
 
-type Run = NonNullable<FunctionReturnType<typeof api.runs.get>>;
+type Run = NonNullable<FunctionReturnType<typeof api.automations.runs.get>>;
 type Step = Run["steps"][number];
 
 type ClipState =

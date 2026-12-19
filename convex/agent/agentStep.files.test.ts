@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Doc } from "../_generated/dataModel";
 import { api, internal } from "../_generated/api";
-import { isStuck, STUCK_AFTER_MS } from "../stuck";
+import { isStuck, STUCK_AFTER_MS } from "../automations/stuck";
 import { addPerson, backend } from "../test.setup";
 import { templateSteps } from "../lib/stepInputs";
 import {
@@ -147,7 +147,7 @@ describe("the run page for an Agent step once per file", () => {
 
     const { run, agent } = await state();
     expect(run.status).toBe("waiting");
-    const page = await maya.as.query(api.runs.get, { runId: run._id });
+    const page = await maya.as.query(api.automations.runs.get, { runId: run._id });
     // The run page lists the Agent step once, with its files under it.
     expect(page!.steps.map((one) => one.nodeId)).toEqual(["agent", "after"]);
     const files = page!.steps.find((one) => one._id === agent._id)!.files!;
@@ -159,19 +159,19 @@ describe("the run page for an Agent step once per file", () => {
     expect(files[0].approval).toMatchObject({ mayDecide: true });
     expect(files[1].answer).toEqual({ text: "Fine as it is." });
     expect(files[1].approval).toBeNull();
-    const waiting = await maya.as.query(api.runs.waitingApprovals, {
+    const waiting = await maya.as.query(api.automations.runs.waitingApprovals, {
       organizationId: run.organizationId,
     });
     expect(waiting.map((one) => one.runStepId)).toEqual([files[0]._id]);
 
     // Saying no from the run page lets that file's agent carry on.
-    await maya.as.mutation(api.runs.decide, {
+    await maya.as.mutation(api.automations.runs.decide, {
       runStepId: files[0]._id,
       approved: false,
       reason: "Keep it whole.",
     });
     await t.finishAllScheduledFunctions(vi.runAllTimers);
-    const done = await maya.as.query(api.runs.get, { runId: run._id });
+    const done = await maya.as.query(api.automations.runs.get, { runId: run._id });
     const after = done!.steps.find((one) => one._id === agent._id)!;
     expect(after.status).toBe("done");
     expect(after.files!.map((one) => one.answer)).toEqual([
@@ -188,7 +188,7 @@ describe("the run page for an Agent step once per file", () => {
     await start({ files: CLIPS.slice(0, 2) });
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     const { run } = await state();
-    const page = await maya.as.query(api.runs.get, { runId: run._id });
+    const page = await maya.as.query(api.automations.runs.get, { runId: run._id });
     expect(page!.steps.find((one) => one.nodeId === "agent")!.files).toBeNull();
   });
 });
@@ -227,7 +227,7 @@ describe("later steps reading an Agent step's answer for each file", () => {
       [[CLIPS[1]], "Shorten this: About part 2.mp4"],
     ]);
     expect((await state()).run.status).toBe("done");
-    const last = await maya.as.query(api.insertData.lastRun, { automationId });
+    const last = await maya.as.query(api.automations.insertData.lastRun, { automationId });
     expect(last?.steps.agent).toMatchObject({
       "result.files": "2 items",
       "answer.text": "About part 1.mp4",
@@ -316,7 +316,7 @@ describe("what an Agent step keeps of a run", () => {
     await start();
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     const jobId = (await state()).agent.jobIds.at(-1)!;
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId,
       ok: true,
       result: "https://files.example/out/trimmed.mp4",
@@ -350,7 +350,7 @@ describe("what an Agent step keeps of a run", () => {
     // The run page gets the history with each tool's jobs and what they made. (The timers
     // ran the clock past the first sign-in's expiry, so someone signs in now.)
     const viewer = await addPerson(t, "Ana Lee", [run.organizationId]);
-    const page = await viewer.as.query(api.runs.get, { runId: run._id });
+    const page = await viewer.as.query(api.automations.runs.get, { runId: run._id });
     const shown = page!.steps.find((one) => one._id === agent._id)!;
     expect(shown.agentRan).toEqual(agent.agentRan);
     expect(shown.agentTraceId).toBe(TRACE);
@@ -406,7 +406,7 @@ describe("what an Agent step keeps of a run", () => {
     expect(waiting.agent.status).toBe("waiting_approval");
     expect(waiting.agent.agentLog?.map((entry) => entry.kind)).toEqual(["asked"]);
 
-    await maya.as.mutation(api.runs.decide, {
+    await maya.as.mutation(api.automations.runs.decide, {
       runStepId: waiting.agent._id,
       approved: false,
       reason: "Keep it whole.",

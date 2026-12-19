@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import type { WorkId } from "@convex-dev/workpool";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { ASK_AFTER_MS, LOST_AFTER_MS, LOST_JOB_ERROR, NOT_SENT_ERROR } from "./jobs";
+import { ASK_AFTER_MS, LOST_AFTER_MS, LOST_JOB_ERROR, NOT_SENT_ERROR } from "./automations/jobs";
 import { encryptSecret } from "./lib/crypto";
 
 import { addPerson, addTeam, backend } from "./test.setup";
@@ -143,7 +143,7 @@ describe("a job whose result is late", () => {
     const { t, handedOver } = await setUp();
     await handedOver(ASK_AFTER_MS / 2);
     const asked = toolkitKnows({ job_status: "running" });
-    await t.mutation(internal.jobs.checkLate, {});
+    await t.mutation(internal.automations.jobs.checkLate, {});
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     expect(asked).toHaveLength(0);
   });
@@ -153,7 +153,7 @@ describe("a job whose result is late", () => {
     const { t, handedOver, splitJob } = await setUp();
     await handedOver(ASK_AFTER_MS + 1000);
     const asked = toolkitKnows({ job_status: "running" });
-    await t.mutation(internal.jobs.checkLate, {});
+    await t.mutation(internal.automations.jobs.checkLate, {});
     // The question goes through the toolkit pool (lib/pools.ts).
     await vi.advanceTimersByTimeAsync(5_000);
     await t.finishInProgressScheduledFunctions();
@@ -162,7 +162,7 @@ describe("a job whose result is late", () => {
     expect(asked).toEqual(["tk-split"]);
     expect((await splitJob()).lastAskedAt).toBeGreaterThan(0);
 
-    await t.mutation(internal.jobs.checkLate, {});
+    await t.mutation(internal.automations.jobs.checkLate, {});
     await vi.advanceTimersByTimeAsync(5_000);
     await t.finishInProgressScheduledFunctions();
     expect(asked).toHaveLength(1);
@@ -180,7 +180,7 @@ describe("a job whose result is late", () => {
         message: "success",
       },
     });
-    await t.action(internal.jobs.askToolkit, { jobId });
+    await t.action(internal.automations.jobs.askToolkit, { jobId });
     expect(asked).toEqual(["tk-split"]);
     expect(await splitJob()).toMatchObject({
       status: "done",
@@ -198,7 +198,7 @@ describe("a job whose result is late", () => {
       job_status: "done",
       response: { code: 500, response: null, message: { error: "Could not download the file." } },
     });
-    await t.action(internal.jobs.askToolkit, { jobId });
+    await t.action(internal.automations.jobs.askToolkit, { jobId });
     expect(await splitJob()).toMatchObject({
       status: "failed",
       error: "Could not download the file.",
@@ -209,7 +209,7 @@ describe("a job whose result is late", () => {
     const { t, handedOver, splitJob } = await setUp();
     const jobId = await handedOver(LOST_AFTER_MS * 3);
     toolkitKnows({ job_status: "running" });
-    await t.action(internal.jobs.askToolkit, { jobId });
+    await t.action(internal.automations.jobs.askToolkit, { jobId });
     expect((await splitJob()).status).toBe("running");
   });
 
@@ -219,7 +219,7 @@ describe("a job whose result is late", () => {
     vi.stubGlobal("fetch", async () => {
       throw new TypeError("fetch failed");
     });
-    await t.action(internal.jobs.askToolkit, { jobId });
+    await t.action(internal.automations.jobs.askToolkit, { jobId });
     expect((await splitJob()).status).toBe("running");
   });
 
@@ -227,7 +227,7 @@ describe("a job whose result is late", () => {
     const { t, handedOver, splitJob, look } = await setUp();
     const jobId = await handedOver(LOST_AFTER_MS + 1000);
     toolkitKnows(null);
-    await t.action(internal.jobs.askToolkit, { jobId });
+    await t.action(internal.automations.jobs.askToolkit, { jobId });
     const job = await splitJob();
     expect(job).toMatchObject({ status: "failed", error: LOST_JOB_ERROR });
     expect(job.permanent).toBeUndefined();
@@ -239,7 +239,7 @@ describe("a job whose result is late", () => {
     const { t, handedOver, splitJob } = await setUp();
     const jobId = await handedOver(ASK_AFTER_MS + 1000);
     toolkitKnows(null);
-    await t.action(internal.jobs.askToolkit, { jobId });
+    await t.action(internal.automations.jobs.askToolkit, { jobId });
     expect((await splitJob()).status).toBe("running");
   });
 
@@ -250,9 +250,9 @@ describe("a job whose result is late", () => {
       job_status: "done",
       response: { code: 200, response: [{ file_url: "https://files.example/out/a.mp4" }] },
     });
-    await t.action(internal.jobs.askToolkit, { jobId });
+    await t.action(internal.automations.jobs.askToolkit, { jobId });
     const job = await splitJob();
-    const outcome = await t.mutation(internal.jobs.finish, {
+    const outcome = await t.mutation(internal.automations.jobs.finish, {
       jobId: jobId as Id<"jobs">,
       token: job.webhookToken,
       ok: false,
@@ -269,7 +269,7 @@ describe("a job whose sending broke", () => {
     const { t, sendBroke, splitJob, look } = await setUp();
     const jobId = await sendBroke(0);
     // What the toolkit pool reports when the send crashed or ran out of time.
-    await t.mutation(internal.jobs.sent, {
+    await t.mutation(internal.automations.jobs.sent, {
       workId: "work-1" as WorkId,
       context: { jobId },
       result: { kind: "failed", error: "Your request timed out." },
@@ -287,7 +287,7 @@ describe("a job whose sending broke", () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     const { t, sendBroke, splitJob } = await setUp();
     const jobId = await sendBroke(0);
-    await t.mutation(internal.jobs.sent, {
+    await t.mutation(internal.automations.jobs.sent, {
       workId: "work-1" as WorkId,
       context: { jobId },
       result: { kind: "success", returnValue: null },

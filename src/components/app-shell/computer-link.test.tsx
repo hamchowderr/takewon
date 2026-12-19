@@ -88,7 +88,7 @@ describe("the This Computer link", () => {
   });
 
   test("saves a run for an editor and opens its timeline", async () => {
-    answerQuery(api.runs.editorFiles, {
+    answerQuery(api.automations.runs.editorFiles, {
       folder: "Weekly clips 2026-11-29",
       files: [{ name: "Weekly clips.xml", text: "<xmeml/>", editors: ["Premiere Pro"] }],
       recordings: [],

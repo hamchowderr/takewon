@@ -1,4 +1,4 @@
-// Starts a step's background work through the stage pool; convex/stages.ts ends a step
+// Starts a step's background work through the stage pool; convex/automations/stages.ts ends a step
 // whose work broke.
 import type { FunctionReference } from "convex/server";
 import { internal } from "../_generated/api";
@@ -21,7 +21,7 @@ export async function startStageWork(
   const step = await ctx.db.get(args.runStepId);
   await stagePool.enqueueAction(ctx, work, args, {
     retry,
-    onComplete: internal.stages.ended,
+    onComplete: internal.automations.stages.ended,
     context: {
       runStepId: args.runStepId,
       stage: step?.stage ?? null,

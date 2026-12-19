@@ -359,13 +359,13 @@ describe("the toolkit bringing a Drive file in", () => {
     const { t, job } = await started();
     expect(job.queueItemId).toBeUndefined();
     const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
-    expect(scheduled.map((one) => one.name)).toContain("jobs:pumpTeam");
+    expect(scheduled.map((one) => one.name)).toContain("automations/jobs:pumpTeam");
   });
 
   test("the toolkit gets a fresh Google sign-in as a header, made as the job is sent", async () => {
     const { t, row, job } = await started();
     await t.run((ctx) => ctx.db.patch(row._id, { expiresAt: Date.now() + 30 * 60 * 1000 }));
-    await t.action(internal.jobs.dispatch, { jobId: job._id });
+    await t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     expect(toolkitCalls).toHaveLength(1);
     expect(toolkitCalls[0].body).toMatchObject({
       file_url: `${G}/drive/v3/files/a?alt=media&supportsAllDrives=true`,
@@ -375,7 +375,7 @@ describe("the toolkit bringing a Drive file in", () => {
 
   test("once the file is in, it is a ready upload in the library, from Google Drive", async () => {
     const { t, team, owner, job } = await started();
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: job._id,
       ok: true,
       result: { file_url: "https://r2.example/a.mp4" },
@@ -388,12 +388,18 @@ describe("the toolkit bringing a Drive file in", () => {
       organizationId: team,
     });
     expect(view?.imports).toMatchObject([{ name: "a.mp4", status: "done" }]);
-    expect(await owner.as.query(api.jobs.outputs, { organizationId: team })).toEqual([]);
+    expect(await owner.as.query(api.automations.jobs.outputs, { organizationId: team })).toEqual(
+      [],
+    );
   });
 
   test("a failed copy says why, takes the upload away, and the next press tries again", async () => {
     const { t, team, owner, job } = await started();
-    await t.mutation(internal.jobs.finish, { jobId: job._id, ok: false, error: "403 Forbidden" });
+    await t.mutation(internal.automations.jobs.finish, {
+      jobId: job._id,
+      ok: false,
+      error: "403 Forbidden",
+    });
     expect(await t.run((ctx) => ctx.db.query("uploads").collect())).toEqual([]);
     const view = await owner.as.query(api.integrations.googleDrive.forTeam, {
       organizationId: team,

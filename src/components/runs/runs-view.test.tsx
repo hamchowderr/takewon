@@ -45,7 +45,7 @@ const FAILED = [
 function showFailed() {
   place.pathname = "/runs";
   place.search = "show=failed";
-  answerQuery(api.runs.listForTeam, ({ status }: Record<string, unknown>) => ({
+  answerQuery(api.automations.runs.listForTeam, ({ status }: Record<string, unknown>) => ({
     runs: status === "failed" ? FAILED : [run("r0", { status: "done", error: null }), ...FAILED],
     failedCount: 3,
   }));
@@ -55,7 +55,7 @@ function showFailed() {
 describe("the Runs page", () => {
   test("lists every run across the team, each linking to its page", () => {
     place.pathname = "/runs";
-    answerQuery(api.runs.listForTeam, {
+    answerQuery(api.automations.runs.listForTeam, {
       runs: [run("r0", { status: "done", error: null, failedStep: null, canPickUp: false })],
       failedCount: 3,
     });
@@ -95,10 +95,12 @@ describe("the Runs page", () => {
 
   test("picks up one run from its row", async () => {
     showFailed();
-    mutationOf(api.runs.pickUp).mockResolvedValue({ withCurrentSettings: true });
+    mutationOf(api.automations.runs.pickUp).mockResolvedValue({ withCurrentSettings: true });
     const row = document.querySelector("[data-run='r1']") as HTMLElement;
     fireEvent.click(within(row).getByRole("button", { name: /Pick up/ }));
-    await waitFor(() => expect(mutationOf(api.runs.pickUp)).toHaveBeenCalledWith({ runId: "r1" }));
+    await waitFor(() =>
+      expect(mutationOf(api.automations.runs.pickUp)).toHaveBeenCalledWith({ runId: "r1" }),
+    );
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith("Picked up the run where it stopped."),
     );
@@ -106,7 +108,7 @@ describe("the Runs page", () => {
 
   test("picks up every failed run at once, or only the ones chosen", async () => {
     showFailed();
-    const many = mutationOf(api.runs.pickUpMany);
+    const many = mutationOf(api.automations.runs.pickUpMany);
     many.mockResolvedValue({ pickedUp: 2, passedOver: 0, more: false });
     fireEvent.click(screen.getByRole("button", { name: "Pick up all 2" }));
     await waitFor(() => expect(many).toHaveBeenCalledWith({ organizationId: "team_1" }));
@@ -123,7 +125,7 @@ describe("the Runs page", () => {
 
   test("switching views keeps it in the address", () => {
     place.pathname = "/runs";
-    answerQuery(api.runs.listForTeam, { runs: [], failedCount: 0 });
+    answerQuery(api.automations.runs.listForTeam, { runs: [], failedCount: 0 });
     renderInApp(<RunsView />);
     expect(screen.getByText(/Nothing has run yet/)).toBeInTheDocument();
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Failed" }));
@@ -135,7 +137,7 @@ describe("the Runs page", () => {
     const many = Array.from({ length: 30 }, (_, n) =>
       run(`r${n}`, { status: "done", error: null, canPickUp: false, automationName: `Clips ${n}` }),
     );
-    answerQuery(api.runs.listForTeam, { runs: many, failedCount: 0 });
+    answerQuery(api.automations.runs.listForTeam, { runs: many, failedCount: 0 });
     renderInApp(<RunsView />);
     expect(document.querySelectorAll("[data-run]")).toHaveLength(25);
     const pages = screen.getByRole("navigation", { name: "Pages of runs" });

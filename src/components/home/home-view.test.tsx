@@ -54,7 +54,7 @@ const CONNECTION = {
 
 beforeEach(() => {
   answerQuery(api.integrations.toolkitConnections.list, [CONNECTION]);
-  answerQuery(api.runs.waitingApprovals, []);
+  answerQuery(api.automations.runs.waitingApprovals, []);
 });
 
 describe("the home page", () => {
@@ -77,7 +77,7 @@ describe("the home page", () => {
 
   test("puts what needs you first: approvals and this week's failures", () => {
     answerQuery(api.home.summary, summary());
-    answerQuery(api.runs.waitingApprovals, [
+    answerQuery(api.automations.runs.waitingApprovals, [
       {
         runStepId: "s1",
         runId: "run9",

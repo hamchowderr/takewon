@@ -99,7 +99,7 @@ async function clipsThenCaption({
       return { step, jobs: jobs.filter((job) => job !== null) };
     });
   const finish = async (jobId: Id<"jobs">, result: unknown, ok = true) =>
-    t.mutation(internal.jobs.finish, {
+    t.mutation(internal.automations.jobs.finish, {
       jobId,
       ok,
       result,

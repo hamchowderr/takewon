@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import type { Id } from "./_generated/dataModel";
-import { internal } from "./_generated/api";
-import { enqueueJob, pump, waitReason } from "./lib/queue";
-import { addPerson, addTeam, backend } from "./test.setup";
-import { connectToolkit } from "./test.toolkit";
+import type { Id } from "../_generated/dataModel";
+import { internal } from "../_generated/api";
+import { enqueueJob, pump, waitReason } from "../lib/queue";
+import { addPerson, addTeam, backend } from "../test.setup";
+import { connectToolkit } from "../test.toolkit";
 
 /**
  * Found on 2026-12-17: an automation run again on a talk it had already transcribed sent
@@ -37,7 +37,11 @@ async function setUp() {
   const job = (id: Id<"jobs">) => t.run(async (ctx) => (await ctx.db.get(id))!);
   // The first transcript, as the toolkit sends it back.
   const first = await transcribe({ media_url: `${TALK}?X-Amz-Signature=first`, language: "en" });
-  await t.mutation(internal.jobs.finish, { jobId: first, ok: true, result: TRANSCRIPT });
+  await t.mutation(internal.automations.jobs.finish, {
+    jobId: first,
+    ok: true,
+    result: TRANSCRIPT,
+  });
   return { t, salt, maya, transcribe, job, first };
 }
 
@@ -121,7 +125,7 @@ describe("jobs finished before transcripts were reused", () => {
     const { t, transcribe, job, first } = await setUp();
     // As the job was saved before: no key.
     await t.run((ctx) => ctx.db.patch(first, { reuseKey: undefined }));
-    await t.mutation(internal.knownResults.addKeys, {
+    await t.mutation(internal.automations.knownResults.addKeys, {
       paginationOpts: { numItems: 1, cursor: null },
     });
     await t.finishAllScheduledFunctions(vi.runAllTimers);

@@ -4,13 +4,13 @@
 // This check ends such a step as failed, so the team hears about it and can pick the run
 // up where it stopped.
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
-import { nodeOfStep } from "./lib/agentFiles";
-import { advance } from "./lib/runner";
-import { failStep } from "./lib/stepFail";
-import { stepsByNode } from "./lib/runSteps";
+import { internal } from "../_generated/api";
+import type { Doc } from "../_generated/dataModel";
+import { internalMutation, type MutationCtx } from "../_generated/server";
+import { nodeOfStep } from "../lib/agentFiles";
+import { advance } from "../lib/runner";
+import { failStep } from "../lib/stepFail";
+import { stepsByNode } from "../lib/runSteps";
 
 /** A step with nothing in flight and no news for this long has stopped moving. */
 export const STUCK_AFTER_MS = 60 * 60 * 1000;
@@ -79,7 +79,9 @@ export const endStuckSteps = internalMutation({
       await advance(ctx, run._id);
     }
     if (!isDone) {
-      await ctx.scheduler.runAfter(0, internal.stuck.endStuckSteps, { cursor: continueCursor });
+      await ctx.scheduler.runAfter(0, internal.automations.stuck.endStuckSteps, {
+        cursor: continueCursor,
+      });
     }
   },
 });

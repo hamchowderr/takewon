@@ -74,7 +74,7 @@ describe("Best Moments on long talks and slides", () => {
     expect(avoid[0].end).toBeGreaterThanOrEqual(SEGMENTS[4].end);
 
     // Running it again on the same file does not look at its slides again.
-    await maya.as.mutation(api.runs.runAgain, { runId: first });
+    await maya.as.mutation(api.automations.runs.runAgain, { runId: first });
     await settled(t);
     expect(sent.filter((one) => one.url.endsWith("/v1/video/screens"))).toHaveLength(1);
   });

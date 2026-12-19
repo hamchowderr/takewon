@@ -51,7 +51,7 @@ afterEach(() => {
 
 describe("trying a step the agent wrote", () => {
   it("sends uploads as upload ids and links as they are", async () => {
-    answers["teamSteps:tryOut"] = () => ({ jobId: "job_1" });
+    answers["automations/teamSteps:tryOut"] = () => ({ jobId: "job_1" });
     const result = await run(tryTeamStep, {
       step: STEP,
       files: { video_url: "up_1", logo_url: "https://files.example/logo.png" },
@@ -65,7 +65,7 @@ describe("trying a step the agent wrote", () => {
   });
 
   it("passes the dashboard's plain words back when the step is not right", async () => {
-    answers["teamSteps:tryOut"] = () => {
+    answers["automations/teamSteps:tryOut"] = () => {
       throw new Error('The setting "blur" is never used in the request.');
     };
     await expect(run(tryTeamStep, { step: STEP, files: { video_url: "up_1" } })).rejects.toThrow(
@@ -76,7 +76,7 @@ describe("trying a step the agent wrote", () => {
 
 describe("checking the try", () => {
   it("gives back the files it made by name, without their signing", async () => {
-    answers["jobs:get"] = () => ({
+    answers["automations/jobs:get"] = () => ({
       status: "done",
       outputs: ["https://r2.example/teams/t/out%20file.mp4?X-Amz-Signature=abc"],
       error: null,
@@ -86,13 +86,17 @@ describe("checking the try", () => {
   });
 
   it("gives back the toolkit's error when it failed", async () => {
-    answers["jobs:get"] = () => ({ status: "failed", outputs: [], error: "Invalid filtergraph" });
+    answers["automations/jobs:get"] = () => ({
+      status: "failed",
+      outputs: [],
+      error: "Invalid filtergraph",
+    });
     const result = await run(checkJob, { jobId: "job_1", waitSeconds: 0 });
     expect(result).toMatchObject({ finished: true, error: "Invalid filtergraph" });
   });
 
   it("says when it is still going after the wait", async () => {
-    answers["jobs:get"] = () => ({ status: "running", outputs: [], error: null });
+    answers["automations/jobs:get"] = () => ({ status: "running", outputs: [], error: null });
     const result = await run(checkJob, { jobId: "job_1", waitSeconds: 0 });
     expect(result).toMatchObject({ status: "running", finished: false });
   });
@@ -100,14 +104,14 @@ describe("checking the try", () => {
 
 describe("saving it", () => {
   it("returns the step type to add to an automation", async () => {
-    answers["teamSteps:save"] = () => ({ stepId: "team-abc", title: STEP.title });
+    answers["automations/teamSteps:save"] = () => ({ stepId: "team-abc", title: STEP.title });
     const result = await run(saveTeamStep, { step: STEP });
     expect(result).toEqual({ stepId: "team-abc", title: STEP.title, type: "step:team-abc" });
     expect(calls[0].args).not.toHaveProperty("stepId");
   });
 
   it("changes a saved one when given its id", async () => {
-    answers["teamSteps:save"] = () => ({ stepId: "team-abc", title: STEP.title });
+    answers["automations/teamSteps:save"] = () => ({ stepId: "team-abc", title: STEP.title });
     await run(saveTeamStep, { step: STEP, stepId: "team-abc" });
     expect(calls[0].args).toMatchObject({ stepId: "team-abc" });
   });

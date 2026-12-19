@@ -65,7 +65,7 @@ function fileName(url: string, names: Record<string, string>) {
 /** Recent finished files that fit the slot, to put one in with a click, or a pasted link. */
 function AddFile({ slot }: { slot: Slot }) {
   const team = useActiveTeam();
-  const outputs = useQuery(api.jobs.outputs, { organizationId: team.id });
+  const outputs = useQuery(api.automations.jobs.outputs, { organizationId: team.id });
   const addVersion = useMutation(api.projects.addVersion);
   const [link, setLink] = useState("");
   const [pending, setPending] = useState(false);
@@ -150,7 +150,7 @@ function AddFile({ slot }: { slot: Slot }) {
  */
 function RunAutomation({ slot }: { slot: Slot }) {
   const team = useActiveTeam();
-  const automations = useQuery(api.automations.list, { organizationId: team.id });
+  const automations = useQuery(api.automations.automations.list, { organizationId: team.id });
   const runOnSlot = useMutation(api.projects.runOnSlot);
   const [picked, setPicked] = useState("");
   const [pending, setPending] = useState(false);

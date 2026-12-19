@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 async function openDialog() {
-  answerQuery(api.runs.editorFiles, FILES);
+  answerQuery(api.automations.runs.editorFiles, FILES);
   renderInApp(<EditorExport runId={RUN} />);
   fireEvent.click(screen.getByRole("button", { name: "Open in editor" }));
   return screen.findByRole("dialog");

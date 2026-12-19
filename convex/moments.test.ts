@@ -178,7 +178,7 @@ describe("Best Moments", () => {
     const first = await start();
     await settled(t);
     // Find more moments runs it again, with a fresh link to the same file.
-    const again = await maya.as.mutation(api.runs.runAgain, { runId: first });
+    const again = await maya.as.mutation(api.automations.runs.runAgain, { runId: first });
     await settled(t);
 
     const run = (await runOf(again))!;

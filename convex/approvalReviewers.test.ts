@@ -58,7 +58,7 @@ async function waitingOn(input: Record<string, unknown>, reviewers?: "ana" | "go
           .withIndex("by_organization", (q) => q.eq("organizationId", team))
           .collect(),
         timers: (await ctx.db.system.query("_scheduled_functions").collect()).filter(
-          (job) => job.name === "runs:approvalTimeUp",
+          (job) => job.name === "automations/runs:approvalTimeUp",
         ),
       };
     });
@@ -79,7 +79,7 @@ describe("an Approval step with nobody picked", () => {
     expect(timers).toEqual([]);
     for (const person of [olu, ana, ben]) expect(await kinds(person)).toEqual(["approval_waiting"]);
 
-    const run = await ben.as.query(api.runs.get, { runId });
+    const run = await ben.as.query(api.automations.runs.get, { runId });
     expect(run?.steps[0].approval).toMatchObject({
       asked: [],
       mayDecide: true,
@@ -87,7 +87,7 @@ describe("an Approval step with nobody picked", () => {
     });
 
     const { step } = await state();
-    await ben.as.mutation(api.runs.decide, { runStepId: step._id, approved: true });
+    await ben.as.mutation(api.automations.runs.decide, { runStepId: step._id, approved: true });
     const after = await state();
     expect(after.step).toMatchObject({ status: "done", decidedBy: ben.id });
     // The alert asking for a decision goes once it is decided.
@@ -104,9 +104,13 @@ describe("an Approval step with a named reviewer", () => {
     expect(await kinds(ben)).toEqual([]);
     expect(await kinds(olu)).toEqual([]);
 
-    const forAna = await ana.as.query(api.runs.waitingApprovals, { organizationId: team });
+    const forAna = await ana.as.query(api.automations.runs.waitingApprovals, {
+      organizationId: team,
+    });
     expect(forAna[0]).toMatchObject({ forYou: true, mayDecide: true, asked: ["Ana Reyes"] });
-    const forBen = await ben.as.query(api.runs.waitingApprovals, { organizationId: team });
+    const forBen = await ben.as.query(api.automations.runs.waitingApprovals, {
+      organizationId: team,
+    });
     expect(forBen[0]).toMatchObject({ forYou: false, mayDecide: false });
   });
 
@@ -114,20 +118,22 @@ describe("an Approval step with a named reviewer", () => {
     const { ben, state } = await waitingOn({}, "ana");
     const { step } = await state();
     await expect(
-      ben.as.mutation(api.runs.decide, { runStepId: step._id, approved: true }),
+      ben.as.mutation(api.automations.runs.decide, { runStepId: step._id, approved: true }),
     ).rejects.toThrow("Only Ana Reyes, or a team owner or admin, can decide this.");
     expect((await state()).step.status).toBe("waiting_approval");
   });
 
   test("a team owner can always decide", async () => {
     const { olu, state, runId } = await waitingOn({}, "ana");
-    expect((await olu.as.query(api.runs.get, { runId }))?.steps[0].approval?.mayDecide).toBe(true);
+    expect(
+      (await olu.as.query(api.automations.runs.get, { runId }))?.steps[0].approval?.mayDecide,
+    ).toBe(true);
     const { step } = await state();
-    await olu.as.mutation(api.runs.decide, { runStepId: step._id, approved: false });
+    await olu.as.mutation(api.automations.runs.decide, { runStepId: step._id, approved: false });
     const after = await state();
     expect(after.step).toMatchObject({ status: "failed", decidedBy: olu.id });
     expect(after.run?.status).toBe("failed");
-    const decided = await olu.as.query(api.runs.get, { runId });
+    const decided = await olu.as.query(api.automations.runs.get, { runId });
     expect(decided?.steps[0].approval?.decidedBy).toBe("Olu Bello");
   });
 
@@ -135,7 +141,7 @@ describe("an Approval step with a named reviewer", () => {
     const { ben, state } = await waitingOn({}, "gone");
     const { alerts, step } = await state();
     expect(alerts[0].recipients).toBeUndefined();
-    await ben.as.mutation(api.runs.decide, { runStepId: step._id, approved: true });
+    await ben.as.mutation(api.automations.runs.decide, { runStepId: step._id, approved: true });
     expect((await state()).step.status).toBe("done");
   });
 });
@@ -149,7 +155,7 @@ describe("a time limit", () => {
     expect(timers).toHaveLength(1);
     expect(timers[0].args[0]).toEqual({ runStepId: step._id });
     expect(alerts[0].message).toBe("If nobody decides within 2 hours, it is rejected by itself.");
-    const run = await ana.as.query(api.runs.get, { runId });
+    const run = await ana.as.query(api.automations.runs.get, { runId });
     expect(run?.steps[0].approval).toMatchObject({ whenTimeUp: "reject" });
   });
 
@@ -193,7 +199,7 @@ describe("a time limit", () => {
   test("does nothing once someone has decided", async () => {
     const { t, state, ana } = await waitingOn({ timeLimit: 1, timeLimitUnit: "hours" });
     const { step } = await state();
-    await ana.as.mutation(api.runs.decide, { runStepId: step._id, approved: true });
+    await ana.as.mutation(api.automations.runs.decide, { runStepId: step._id, approved: true });
     await timeUp(t, step._id);
     expect((await state()).step).toMatchObject({ status: "done", decidedBy: ana.id });
   });
@@ -223,7 +229,7 @@ describe("a time limit", () => {
         updatedAt: Date.now(),
       }),
     );
-    const described = await olu.as.query(api.automations.describe, { automationId });
+    const described = await olu.as.query(api.automations.automations.describe, { automationId });
     expect(described.problems.map((problem) => problem.message)).toContain(
       "Approval: The time limit can be 6 days at most, because links to files stop working after a week.",
     );
@@ -260,5 +266,5 @@ describe("approval emails", () => {
 });
 
 function timeUp(t: ReturnType<typeof backend>, runStepId: Id<"runSteps">) {
-  return t.mutation(internal.runs.approvalTimeUp, { runStepId });
+  return t.mutation(internal.automations.runs.approvalTimeUp, { runStepId });
 }

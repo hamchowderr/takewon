@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
-import { isStuck, STUCK_AFTER_MS } from "../stuck";
+import { isStuck, STUCK_AFTER_MS } from "../automations/stuck";
 import {
   AGENT_URL,
   CLIP,
@@ -53,7 +53,7 @@ describe("Agent step tools", () => {
     // The person's fixed start wins over the one the agent sent.
     expect(job.input).toMatchObject({ start: "00:00:00", end: "00:00:30", video_url: CLIP });
 
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: job._id,
       ok: true,
       result: "https://files.example/out/trimmed.mp4",
@@ -83,7 +83,7 @@ describe("Agent step tools", () => {
     await start();
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     const jobId = (await state()).agent.jobIds.at(-1)!;
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId,
       ok: false,
       error: "FFmpeg gave up.",
@@ -171,7 +171,7 @@ describe("Agent step tools", () => {
   test("the run page and the team's approvals show what the agent wants to do", async () => {
     const { state, maya } = await asking();
     const { run, agent } = await state();
-    const page = await maya.as.query(api.runs.get, { runId: run._id });
+    const page = await maya.as.query(api.automations.runs.get, { runId: run._id });
     const shown = page!.steps.find((one) => one._id === agent._id)!;
     expect(shown.approval).toMatchObject({ mayDecide: true, asked: [] });
     expect(shown.toolAsk).toMatchObject({ tool: "trim_video", files: ["interview cut.mp4"] });
@@ -179,7 +179,7 @@ describe("Agent step tools", () => {
       value: "00:00:30",
       mayChange: true,
     });
-    const waiting = await maya.as.query(api.runs.waitingApprovals, {
+    const waiting = await maya.as.query(api.automations.runs.waitingApprovals, {
       organizationId: run.organizationId,
     });
     expect(waiting.map((one) => one.toolAsk?.tool)).toEqual(["trim_video"]);
@@ -189,7 +189,7 @@ describe("Agent step tools", () => {
     const { t, state, maya } = await asking();
     const { agent } = await state();
     const as = maya.as;
-    await as.mutation(api.runs.decide, {
+    await as.mutation(api.automations.runs.decide, {
       runStepId: agent._id,
       approved: true,
       edits: { end: "00:00:20", start: "00:05:00" },
@@ -204,7 +204,7 @@ describe("Agent step tools", () => {
     expect(job.input).toMatchObject({ start: "00:00:00", end: "00:00:20", video_url: CLIP });
     // The first answer decides.
     await expect(
-      as.mutation(api.runs.decide, { runStepId: agent._id, approved: false }),
+      as.mutation(api.automations.runs.decide, { runStepId: agent._id, approved: false }),
     ).rejects.toThrow("Someone has already decided this.");
   });
 
@@ -212,7 +212,7 @@ describe("Agent step tools", () => {
     const { t, state, maya, asked } = await asking({ text: "Left it as it was." });
     const { agent } = await state();
     const as = maya.as;
-    await as.mutation(api.runs.decide, {
+    await as.mutation(api.automations.runs.decide, {
       runStepId: agent._id,
       approved: false,
       reason: "Keep the whole answer.",

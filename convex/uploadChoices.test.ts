@@ -68,24 +68,26 @@ describe("what starts on an upload", () => {
     const captions = await automation("Captions", false);
     await automation("Sermon pack", true);
     const uploadId = await upload("episode.mp4", [captions]);
-    const found = await t.query(internal.automations.loadUploadForTrigger, { uploadId });
+    const found = await t.query(internal.automations.automations.loadUploadForTrigger, {
+      uploadId,
+    });
     expect(found?.starts.map((start) => start.automationId)).toEqual([clips]);
     // Nothing set to run by itself is left: nothing starts at all.
     const second = await upload("second.mp4", [clips, captions]);
-    expect(await t.query(internal.automations.loadUploadForTrigger, { uploadId: second })).toBe(
-      null,
-    );
+    expect(
+      await t.query(internal.automations.automations.loadUploadForTrigger, { uploadId: second }),
+    ).toBe(null);
   });
 
   test("On this upload lists only the ones that run by themselves, for members", async () => {
     const { team, maya, stranger, automation } = await studio();
     await automation("Podcast clips", false);
     await automation("Sermon pack", true);
-    expect(await maya.as.query(api.automations.runOnUpload, { organizationId: team })).toEqual([
-      expect.objectContaining({ name: "Podcast clips", fileTypes: ["video"] }),
-    ]);
+    expect(
+      await maya.as.query(api.automations.automations.runOnUpload, { organizationId: team }),
+    ).toEqual([expect.objectContaining({ name: "Podcast clips", fileTypes: ["video"] })]);
     await expect(
-      stranger.as.query(api.automations.runOnUpload, { organizationId: team }),
+      stranger.as.query(api.automations.automations.runOnUpload, { organizationId: team }),
     ).rejects.toThrow();
   });
 

@@ -8,10 +8,10 @@
 // started in lib/stageWork.ts.
 import { vOnCompleteArgs } from "@convex-dev/workpool";
 import { v } from "convex/values";
-import { internalMutation } from "./_generated/server";
-import { advance } from "./lib/runner";
-import { failStep } from "./lib/stepFail";
-import { stepsByNode } from "./lib/runSteps";
+import { internalMutation } from "../_generated/server";
+import { advance } from "../lib/runner";
+import { failStep } from "../lib/stepFail";
+import { stepsByNode } from "../lib/runSteps";
 
 export const STAGE_ERROR =
   "This step stopped before it finished, so it was ended. Pick the run up where it stopped to try it again.";

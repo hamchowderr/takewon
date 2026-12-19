@@ -17,11 +17,11 @@ async function studio({ storage = true } = {}) {
   const team = await addTeam(t, "Salt House");
   const maya = await addPerson(t, "Maya Ortiz", [team]);
   const outsider = await addPerson(t, "Someone Else", [await addTeam(t, "Other Team")]);
-  const automationId = await maya.as.mutation(api.automations.create, {
+  const automationId = await maya.as.mutation(api.automations.automations.create, {
     organizationId: team,
     name: "Clips from new recordings",
   });
-  await maya.as.mutation(api.automations.change, {
+  await maya.as.mutation(api.automations.automations.change, {
     automationId,
     operations: [
       { op: "trigger", trigger: { kind: "upload", fileType: "video" } },
@@ -56,7 +56,7 @@ describe("trying an automation on an upload", () => {
     await upload("song.mp3", "audio/mpeg");
     await upload("logo.png", "image/png", { purpose: "brand" });
 
-    const { runId, fileName } = await maya.as.action(api.automations.tryOnUpload, {
+    const { runId, fileName } = await maya.as.action(api.automations.automations.tryOnUpload, {
       automationId,
     });
     expect(fileName).toBe("newest.mp4");
@@ -81,7 +81,7 @@ describe("trying an automation on an upload", () => {
     const automation = await t.run((ctx) => ctx.db.get(automationId));
     expect(automation?.enabled).toBe(false);
     await expect(
-      maya.as.action(api.automations.tryOnUpload, { automationId }),
+      maya.as.action(api.automations.automations.tryOnUpload, { automationId }),
     ).resolves.toHaveProperty("runId");
   });
 
@@ -89,7 +89,7 @@ describe("trying an automation on an upload", () => {
     const { maya, automationId, upload } = await studio();
     const asked = await upload("first.mp4", "video/mp4");
     await upload("second.mp4", "video/mp4");
-    const { fileName } = await maya.as.action(api.automations.tryOnUpload, {
+    const { fileName } = await maya.as.action(api.automations.automations.tryOnUpload, {
       automationId,
       uploadId: asked,
     });
@@ -98,30 +98,32 @@ describe("trying an automation on an upload", () => {
 
   test("says what to do when there is nothing to try it on", async () => {
     const { maya, automationId, upload } = await studio();
-    await expect(maya.as.action(api.automations.tryOnUpload, { automationId })).rejects.toThrow(
-      /no uploads to try it on/,
-    );
+    await expect(
+      maya.as.action(api.automations.automations.tryOnUpload, { automationId }),
+    ).rejects.toThrow(/no uploads to try it on/);
     await upload("song.mp3", "audio/mpeg");
-    await expect(maya.as.action(api.automations.tryOnUpload, { automationId })).rejects.toThrow(
-      /None of your uploads is the kind of file/,
-    );
+    await expect(
+      maya.as.action(api.automations.automations.tryOnUpload, { automationId }),
+    ).rejects.toThrow(/None of your uploads is the kind of file/);
   });
 
   test("needs the team's toolkit connected", async () => {
     const { maya, automationId, upload } = await studio({ storage: false });
     await upload("talk.mp4", "video/mp4");
-    await expect(maya.as.action(api.automations.tryOnUpload, { automationId })).rejects.toThrow(
-      /Connect your toolkit/,
-    );
+    await expect(
+      maya.as.action(api.automations.automations.tryOnUpload, { automationId }),
+    ).rejects.toThrow(/Connect your toolkit/);
   });
 
   test("is closed to people outside the team, and to other teams' files", async () => {
     const { t, outsider, maya, automationId, upload } = await studio();
     await upload("talk.mp4", "video/mp4");
     await expect(
-      outsider.as.action(api.automations.tryOnUpload, { automationId }),
+      outsider.as.action(api.automations.automations.tryOnUpload, { automationId }),
     ).rejects.toThrow();
-    await expect(t.action(api.automations.tryOnUpload, { automationId })).rejects.toThrow();
+    await expect(
+      t.action(api.automations.automations.tryOnUpload, { automationId }),
+    ).rejects.toThrow();
     // Maya cannot name another team's upload either.
     const elsewhere = await t.run((ctx) =>
       ctx.db.insert("uploads", {
@@ -135,7 +137,10 @@ describe("trying an automation on an upload", () => {
       }),
     );
     await expect(
-      maya.as.action(api.automations.tryOnUpload, { automationId, uploadId: elsewhere }),
+      maya.as.action(api.automations.automations.tryOnUpload, {
+        automationId,
+        uploadId: elsewhere,
+      }),
     ).rejects.toThrow(/not in your team's uploads/);
   });
 });

@@ -55,7 +55,7 @@ function runWith(step: Record<string, unknown>) {
 }
 
 function show(step: Record<string, unknown>) {
-  answerQuery(api.runs.get, runWith(step));
+  answerQuery(api.automations.runs.get, runWith(step));
   answerQuery(api.reviews.forStep, null);
   renderInApp(<RunView automationId={"auto1" as Id<"automations">} runId={"run1" as Id<"runs">} />);
   return within(document.querySelector("[data-step=approval]") as HTMLElement);
@@ -69,7 +69,7 @@ describe("an approval on the run page", () => {
     expect(card.getByText("You are asked to decide.")).toBeInTheDocument();
     expect(card.getByText(/it is rejected by itself/)).toBeInTheDocument();
     fireEvent.click(card.getByRole("button", { name: "Approve" }));
-    expect(mutationOf(api.runs.decide)).toHaveBeenCalledWith({
+    expect(mutationOf(api.automations.runs.decide)).toHaveBeenCalledWith({
       runStepId: "step1",
       approved: true,
     });
@@ -118,7 +118,7 @@ describe("the run's canvas", () => {
 
 describe("a failed run on the run page", () => {
   function showFailed(pickUp: Record<string, unknown>) {
-    answerQuery(api.runs.get, {
+    answerQuery(api.automations.runs.get, {
       ...runWith({ status: "failed", error: "FFmpeg gave up." }),
       status: "failed",
       error: "FFmpeg gave up.",
@@ -133,11 +133,11 @@ describe("a failed run on the run page", () => {
 
   test("picks up from the step that failed, beside Run again", async () => {
     showFailed({ ok: true, stepId: "step1", stepName: "Video thumbnail" });
-    mutationOf(api.runs.pickUp).mockResolvedValue({ withCurrentSettings: true });
+    mutationOf(api.automations.runs.pickUp).mockResolvedValue({ withCurrentSettings: true });
     fireEvent.click(screen.getByRole("button", { name: "Pick up from Video thumbnail" }));
     expect(screen.getByRole("button", { name: "Run again" })).toBeInTheDocument();
     await waitFor(() =>
-      expect(mutationOf(api.runs.pickUp)).toHaveBeenCalledWith({ runId: "run1" }),
+      expect(mutationOf(api.automations.runs.pickUp)).toHaveBeenCalledWith({ runId: "run1" }),
     );
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Picked up where it stopped."));
   });
@@ -151,7 +151,7 @@ describe("a failed run on the run page", () => {
 
 describe("the edit style a run used", () => {
   test("is named with its strength under the run's title", () => {
-    answerQuery(api.runs.get, {
+    answerQuery(api.automations.runs.get, {
       ...runWith({}),
       editStyles: [{ name: "Rapid Fire", strength: "strong" }],
     });

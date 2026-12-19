@@ -231,7 +231,10 @@ describe("what the toolkit is working on for the team", () => {
       return steps.flatMap((step) => step.jobIds);
     });
     // The first was handed to the toolkit and accepted.
-    await t.mutation(internal.jobs.markRunning, { jobId: jobs[0], toolkitJobId: "tk-1" });
+    await t.mutation(internal.automations.jobs.markRunning, {
+      jobId: jobs[0],
+      toolkitJobId: "tk-1",
+    });
     // A job from earlier today that finished.
     await t.run(async (ctx) => {
       const old = await ctx.db.get(jobs[0]);

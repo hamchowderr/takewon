@@ -32,7 +32,7 @@ function suggestedStartersOf(ids: string[]): Starter[] {
 
 /** What goes on after an automation, or undefined while it loads. */
 function useFollowOns(automationId: Id<"automations">): FollowOns | undefined {
-  return useQuery(api.automationFollowOns.followOns, { automationId });
+  return useQuery(api.automations.automationFollowOns.followOns, { automationId });
 }
 
 /**
@@ -41,7 +41,7 @@ function useFollowOns(automationId: Id<"automations">): FollowOns | undefined {
  * new one by itself.
  */
 export function useSetUp({ open = true }: { open?: boolean } = {}) {
-  const setUp = useMutation(api.automations.setUpFollowOn);
+  const setUp = useMutation(api.automations.automations.setUpFollowOn);
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
   async function onSetUp(
@@ -162,7 +162,7 @@ export function FollowOnsAfterRun({
  * each built in one click. Shows nothing when there are none.
  */
 export function TeamFollowOns({ organizationId }: { organizationId: string }) {
-  const picks = useQuery(api.automationFollowOns.teamFollowOns, { organizationId });
+  const picks = useQuery(api.automations.automationFollowOns.teamFollowOns, { organizationId });
   const { pending, onSetUp } = useSetUp();
   const shown = (picks ?? []).flatMap((pick) => {
     const starter = STARTERS.find((each) => each.id === pick.starterId);

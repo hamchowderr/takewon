@@ -240,7 +240,7 @@ describe("Recent files for a review room's new version", () => {
         });
       }
     });
-    const groups = await olu.as.query(api.jobs.outputs, { organizationId: teamId });
+    const groups = await olu.as.query(api.automations.jobs.outputs, { organizationId: teamId });
     const named = Object.fromEntries(groups.map((group) => [group.urls[0], group.stepName]));
     // Named in the automation, then the catalog's name for a step left unnamed.
     expect(named["https://files.example/out/cut.mp4"]).toBe("TikTok clips");

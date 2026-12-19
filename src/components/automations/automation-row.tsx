@@ -31,9 +31,9 @@ import { RunStatusBadge } from "./run-status";
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-type Automation = FunctionReturnType<typeof api.automations.list>[number];
+type Automation = FunctionReturnType<typeof api.automations.automations.list>[number];
 type Client = FunctionReturnType<typeof api.clients.list>[number];
-export type Folder = FunctionReturnType<typeof api.automationFolders.list>[number];
+export type Folder = FunctionReturnType<typeof api.automations.automationFolders.list>[number];
 
 /**
  * The last run shows on a row only while it is going or needs someone. A finished run is

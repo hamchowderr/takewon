@@ -70,11 +70,11 @@ export function RunView({
   runId: Id<"runs">;
 }) {
   useTeamStepsVersion();
-  const run = useQuery(api.runs.get, { runId });
-  const decide = useMutation(api.runs.decide);
-  const cancel = useMutation(api.runs.cancel);
-  const runAgain = useMutation(api.runs.runAgain);
-  const pickUp = useMutation(api.runs.pickUp);
+  const run = useQuery(api.automations.runs.get, { runId });
+  const decide = useMutation(api.automations.runs.decide);
+  const cancel = useMutation(api.automations.runs.cancel);
+  const runAgain = useMutation(api.automations.runs.runAgain);
+  const pickUp = useMutation(api.automations.runs.pickUp);
   const router = useRouter();
   const { resolvedTheme } = useTheme();
   const [busy, setBusy] = useState(false);

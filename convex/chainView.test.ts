@@ -10,7 +10,11 @@ async function setUp() {
   const otherTeam = await addTeam(t, "Far Away");
   const stranger = await addPerson(t, "Ana Cruz", [otherTeam], "owner");
   const make = (starterId: string, name = "") =>
-    owner.as.mutation(api.automations.create, { organizationId: team, name, starterId });
+    owner.as.mutation(api.automations.automations.create, {
+      organizationId: team,
+      name,
+      starterId,
+    });
   return { t, team, owner, stranger, make };
 }
 
@@ -36,7 +40,9 @@ describe("the chain view", () => {
       }),
     );
 
-    const view = await owner.as.query(api.automationFollowOns.chainView, { automationId: brand });
+    const view = await owner.as.query(api.automations.automationFollowOns.chainView, {
+      automationId: brand,
+    });
     expect(view.columns).toEqual([[clips], [brand]]);
     expect(view.links).toEqual([{ from: clips, to: brand, how: "done" }]);
     expect(view.automations.map((each) => each.automationId)).toEqual([clips, brand]);
@@ -48,7 +54,9 @@ describe("the chain view", () => {
     // Brand Every Clip is already set up after the clips, so it is not suggested again.
     expect(view.automations[0].suggestions).not.toContain("brand-every-clip");
 
-    const alone = await owner.as.query(api.automationFollowOns.chainView, { automationId: lonely });
+    const alone = await owner.as.query(api.automations.automationFollowOns.chainView, {
+      automationId: lonely,
+    });
     expect(alone.columns).toEqual([[lonely]]);
     expect(alone.links).toEqual([]);
   });
@@ -57,7 +65,7 @@ describe("the chain view", () => {
     const { stranger, make } = await setUp();
     const clips: Id<"automations"> = await make("social-clips");
     await expect(
-      stranger.as.query(api.automationFollowOns.chainView, { automationId: clips }),
+      stranger.as.query(api.automations.automationFollowOns.chainView, { automationId: clips }),
     ).rejects.toThrow();
   });
 });

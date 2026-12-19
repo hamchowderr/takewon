@@ -94,7 +94,7 @@ describe("an approval step and its review room", () => {
   test("deciding on the run's page closes the room too", async () => {
     const { maya, team, state } = await waitingRun();
     const { step } = await state();
-    await maya.as.mutation(api.runs.decide, { runStepId: step!._id, approved: true });
+    await maya.as.mutation(api.automations.runs.decide, { runStepId: step!._id, approved: true });
     const [listed] = await maya.as.query(api.reviews.list, { organizationId: team });
     expect(listed.status).toBe("approved");
   });

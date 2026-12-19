@@ -1,23 +1,23 @@
 import { v } from "convex/values";
 
-import { components, internal } from "./_generated/api";
+import { components, internal } from "../_generated/api";
 import {
   type ActionCtx,
   internalAction,
   internalMutation,
   internalQuery,
   type MutationCtx,
-} from "./_generated/server";
-import { createAuth } from "./auth";
-import { blockOf } from "./lib/access";
+} from "../_generated/server";
+import { createAuth } from "../auth";
+import { blockOf } from "../lib/access";
 
 // For the operator: block a team or a person, and take it back.
 //
-//   npx convex run blocks:blockTeam '{"organizationId":"...","reason":"Card testing"}'
-//   npx convex run blocks:unblockTeam '{"organizationId":"..."}'
-//   npx convex run blocks:blockUser '{"email":"someone@example.com"}'
-//   npx convex run blocks:unblockUser '{"email":"someone@example.com"}'
-//   npx convex run blocks:list
+//   npx convex run automations/blocks:blockTeam '{"organizationId":"...","reason":"Card testing"}'
+//   npx convex run automations/blocks:unblockTeam '{"organizationId":"..."}'
+//   npx convex run automations/blocks:blockUser '{"email":"someone@example.com"}'
+//   npx convex run automations/blocks:unblockUser '{"email":"someone@example.com"}'
+//   npx convex run automations/blocks:list
 //
 // A blocked team keeps everything it made, and its people can still sign in and look,
 // but nothing new starts: no runs, no agent replies (dashboard, Slack or Discord), no MCP
@@ -95,7 +95,7 @@ export const blockUser = internalAction({
   handler: async (ctx, args): Promise<string | null> => {
     const userId = await personId(ctx, args);
     if (!userId) return null;
-    await ctx.runMutation(internal.blocks.put, {
+    await ctx.runMutation(internal.automations.blocks.put, {
       kind: "user",
       targetId: userId,
       reason: args.reason,
@@ -113,7 +113,7 @@ export const unblockUser = internalAction({
   handler: async (ctx, args): Promise<string | null> => {
     const userId = await personId(ctx, args);
     if (!userId) return null;
-    await ctx.runMutation(internal.blocks.remove, { kind: "user", targetId: userId });
+    await ctx.runMutation(internal.automations.blocks.remove, { kind: "user", targetId: userId });
     return userId;
   },
 });

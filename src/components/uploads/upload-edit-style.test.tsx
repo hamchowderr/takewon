@@ -29,7 +29,7 @@ function Host() {
 }
 
 function library(teamDefault: string | null) {
-  answerQuery(api.automations.runOnUpload, []);
+  answerQuery(api.automations.automations.runOnUpload, []);
   answerQuery(api.styleLibrary.list, { entries: BUILTIN_ENTRIES, clients: {} });
   answerQuery(api.editStyleDefault.get, {
     style: teamDefault

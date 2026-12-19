@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
-import { internal } from "./_generated/api";
+import { internal } from "../_generated/api";
 import { titleCaseName } from "./starterNames";
-import { addPerson, addTeam, backend } from "./test.setup";
+import { addPerson, addTeam, backend } from "../test.setup";
 
 // Ready-made automations are named in Title Case. Ones made before that keep their old
 // sentence-case name until this renames them; a name someone chose is left alone.
@@ -33,7 +33,7 @@ test("renames every team's automations still called by an old ready-made name", 
       });
     return [await add("Clips for social"), await add("Music release pack"), await add("Mine")];
   });
-  await t.mutation(internal.starterNames.titleCase, {});
+  await t.mutation(internal.automations.starterNames.titleCase, {});
   await t.finishAllScheduledFunctions(() => {});
   const names = await t.run(async (ctx) =>
     Promise.all(ids.map(async (id) => (await ctx.db.get(id))?.name)),

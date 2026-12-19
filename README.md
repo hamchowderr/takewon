@@ -19,7 +19,7 @@ Takewon works with [the toolkit fork](https://github.com/hamchowderr/no-code-arc
 ## What is here
 
 - `src/` is the Next.js app: sign-in, onboarding and the dashboard shell (open-source shadcn/ui).
-- `convex/` is the backend: Better Auth with teams (`convex/betterAuth`), toolkit connections, jobs (one run of one step, finished by the toolkit's webhook), storage and uploads, the automation runner (`convex/lib/runner.ts`, with its triggers in `convex/automations.ts`), and the edition setting.
+- `convex/` is the backend: Better Auth with teams (`convex/betterAuth`), toolkit connections, jobs (one run of one step, finished by the toolkit's webhook), storage and uploads, the automation runner (`convex/lib/runner.ts`, with its triggers in `convex/automations/automations.ts`), and the edition setting.
 - `packages/automation-core/` holds the rules an automation follows: what makes a valid graph, which steps are ready, placeholders, schedules. It also holds the node registry and the building operations, described under Automations.
 - `packages/email/` holds the emails the app sends (as plain data) and a small client for toSend, the service that delivers them.
 - `packages/step-catalog/` describes every toolkit endpoint once (inputs, outputs, how to call it). The app, the automation runner and the agent all read from it. Its tests compare every step with `test/toolkit-schemas.json`, the request schemas read out of the toolkit's own routes, because the toolkit rejects fields it does not know.
@@ -335,11 +335,11 @@ Operator commands:
 ```bash
 npx convex run trial:markPaid '{"organizationId":"..."}'
 npx convex run trial:extend '{"organizationId":"...","days":2}'
-npx convex run blocks:blockTeam '{"organizationId":"...","reason":"..."}'
-npx convex run blocks:unblockTeam '{"organizationId":"..."}'
-npx convex run blocks:blockUser '{"email":"someone@example.com"}'   # also signs them out everywhere
-npx convex run blocks:unblockUser '{"email":"someone@example.com"}'
-npx convex run blocks:list
+npx convex run automations/blocks:blockTeam '{"organizationId":"...","reason":"..."}'
+npx convex run automations/blocks:unblockTeam '{"organizationId":"..."}'
+npx convex run automations/blocks:blockUser '{"email":"someone@example.com"}'   # also signs them out everywhere
+npx convex run automations/blocks:unblockUser '{"email":"someone@example.com"}'
+npx convex run automations/blocks:list
 ```
 
 ## Issues

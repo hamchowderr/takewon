@@ -260,7 +260,11 @@ describe("watching folders", () => {
     const b = rows.find((one) => one.name === "b.mp4")!;
     expect(b.status).toBe("failed");
     expect(b.error).toMatch(/no longer in Dropbox/);
-    await setup.t.mutation(internal.jobs.finish, { jobId: a.jobId!, ok: true, result: {} });
+    await setup.t.mutation(internal.automations.jobs.finish, {
+      jobId: a.jobId!,
+      ok: true,
+      result: {},
+    });
     const ready = (await uploads(setup.t)).find((one) => one.fileName === "a.mp4");
     expect(ready?.status).toBe("ready");
     expect((await imports(setup.t)).find((one) => one.name === "a.mp4")?.status).toBe("done");

@@ -204,7 +204,7 @@ describe("steps that read their files first", () => {
     toolkit({ duration: 30, width: 1920, height: 1080, has_video: true, has_audio: true });
     const runId = await start({ file_url: VIDEO });
     const [job] = await jobsOf(runId, "wrap_1");
-    await t.action(internal.jobs.dispatch, { jobId: job._id });
+    await t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     const [after] = await jobsOf(runId, "wrap_1");
     expect(after.status).toBe("failed");
     expect(after.permanent).toBe(true);

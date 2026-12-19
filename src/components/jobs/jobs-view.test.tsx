@@ -25,7 +25,10 @@ function job(id: string, over: Record<string, unknown> = {}) {
 
 describe("the Jobs page", () => {
   test("lists each job as a row with when it started, how long it took and what it made", () => {
-    answerQuery(api.jobs.list, [job("j1"), job("j2", { status: "failed", outputs: [] })]);
+    answerQuery(api.automations.jobs.list, [
+      job("j1"),
+      job("j2", { status: "failed", outputs: [] }),
+    ]);
     renderInApp(<JobsView />);
     const first = document.querySelector("[data-job='j1']") as HTMLElement;
     expect(first).toHaveTextContent(/Started (Today|Yesterday) at \d{1,2}:\d{2} [AP]M/);
@@ -39,7 +42,7 @@ describe("the Jobs page", () => {
   });
 
   test("a job that has not started says why it is waiting", () => {
-    answerQuery(api.jobs.list, [
+    answerQuery(api.automations.jobs.list, [
       job("j1", {
         status: "queued",
         outputs: [],
@@ -82,8 +85,8 @@ describe("the Jobs page", () => {
       finishedAt: null,
       waiting: { reason: "own", limit: 3 },
     });
-    answerQuery(api.jobs.list, [waiting]);
-    answerQuery(api.jobs.get, waiting);
+    answerQuery(api.automations.jobs.list, [waiting]);
+    answerQuery(api.automations.jobs.get, waiting);
     renderInApp(<JobsView />);
     fireEvent.click(screen.getByRole("button", { name: /job, started/ }));
     expect(screen.getByRole("dialog")).toHaveTextContent(
@@ -92,22 +95,22 @@ describe("the Jobs page", () => {
   });
 
   test("a job's name opens its details", () => {
-    answerQuery(api.jobs.list, [job("j1")]);
-    answerQuery(api.jobs.get, null);
+    answerQuery(api.automations.jobs.list, [job("j1")]);
+    answerQuery(api.automations.jobs.get, null);
     renderInApp(<JobsView />);
     fireEvent.click(screen.getByRole("button", { name: /job, started/ }));
     expect(screen.getByRole("dialog")).toHaveTextContent("Run this step again");
   });
 
   test("nothing run yet points to the steps", () => {
-    answerQuery(api.jobs.list, []);
+    answerQuery(api.automations.jobs.list, []);
     renderInApp(<JobsView />);
     expect(screen.getByRole("link", { name: "Browse steps" })).toHaveAttribute("href", "/steps");
   });
 
   test("shows steps run by hand at first, and Everything on asking, kept in the address", () => {
     place.pathname = "/jobs";
-    answerQuery(api.jobs.list, ({ show }: Record<string, unknown>) =>
+    answerQuery(api.automations.jobs.list, ({ show }: Record<string, unknown>) =>
       show === "all" ? [job("j1"), job("j2", { madeFor: "run", run: null })] : [job("j1")],
     );
     renderInApp(<JobsView />);
@@ -124,7 +127,7 @@ describe("the Jobs page", () => {
 
   test("the Run By Hand and Everything tabs are a full finger tall on touch screens", () => {
     place.pathname = "/jobs";
-    answerQuery(api.jobs.list, [job("j1")]);
+    answerQuery(api.automations.jobs.list, [job("j1")]);
     renderInApp(<JobsView />);
     expect(screen.getByRole("tablist", { name: "Show" }).className).toContain(
       "pointer-coarse:group-data-horizontal/tabs:h-12",
@@ -134,7 +137,7 @@ describe("the Jobs page", () => {
   test("in Everything, a step an automation ran links to its run", () => {
     place.pathname = "/jobs";
     place.search = "show=all";
-    answerQuery(api.jobs.list, [
+    answerQuery(api.automations.jobs.list, [
       job("j1", {
         madeFor: "run",
         run: { runId: "r1", automationId: "a1", automationName: "Weekly clips" },
@@ -160,8 +163,8 @@ describe("the Jobs page", () => {
         "The site asks for a sign-in before it shares this video. Add your browser's cookies in Site Sign-Ins, then try again.",
       link: { url, site: "YouTube" },
     });
-    answerQuery(api.jobs.list, [failed]);
-    answerQuery(api.jobs.get, failed);
+    answerQuery(api.automations.jobs.list, [failed]);
+    answerQuery(api.automations.jobs.get, failed);
     const bringIn = mutationOf(api.links.bringIn);
     renderInApp(<JobsView />);
     const row = document.querySelector("[data-job='j3']") as HTMLElement;

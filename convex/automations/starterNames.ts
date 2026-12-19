@@ -1,7 +1,7 @@
 import { STARTERS } from "@takewon/automation-core";
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
-import { internalMutation } from "./_generated/server";
+import { internal } from "../_generated/api";
+import { internalMutation } from "../_generated/server";
 
 const PAGE = 200;
 
@@ -21,7 +21,7 @@ export function titleCaseName(name: string): string | null {
 /**
  * Gives automations made from ready-mades before their names went Title Case (2026-11-29)
  * the new names. Run once on each backend after deploying, with
- * `npx convex run starterNames:titleCase`.
+ * `npx convex run automations/starterNames:titleCase`.
  */
 export const titleCase = internalMutation({
   args: { cursor: v.optional(v.union(v.null(), v.string())) },
@@ -36,7 +36,7 @@ export const titleCase = internalMutation({
       if (name) await ctx.db.patch(automation._id, { name });
     }
     if (!page.isDone) {
-      await ctx.scheduler.runAfter(0, internal.starterNames.titleCase, {
+      await ctx.scheduler.runAfter(0, internal.automations.starterNames.titleCase, {
         cursor: page.continueCursor,
       });
     }

@@ -109,7 +109,7 @@ export async function stopSlowTranscript(
   const item = await ctx.db.get(job.libraryItemId);
   const duration = item?.details?.duration ?? null;
   if (now - since < transcriptLimitMs(duration)) return false;
-  await ctx.scheduler.runAfter(0, internal.jobs.finish, {
+  await ctx.scheduler.runAfter(0, internal.automations.jobs.finish, {
     jobId: job._id,
     ok: false,
     error: transcriptTooSlowError(now - since, duration),

@@ -96,7 +96,7 @@ async function setUp() {
       };
     });
   const finishJob = (jobId: Id<"jobs">, ok: boolean, result = "https://files.example/out/a.mp4") =>
-    t.mutation(internal.jobs.finish, {
+    t.mutation(internal.automations.jobs.finish, {
       jobId,
       ok,
       ...(ok ? { result } : { error: "FFmpeg gave up." }),
@@ -120,10 +120,10 @@ describe("picking a failed run up where it stopped", () => {
     expect(before.run.status).toBe("failed");
     expect(before.byNode.caption.status).toBe("skipped");
 
-    const page = await maya.as.query(api.runs.get, { runId });
+    const page = await maya.as.query(api.automations.runs.get, { runId });
     expect(page?.pickUp).toMatchObject({ ok: true, stepName: "Video thumbnail" });
 
-    await expect(maya.as.mutation(api.runs.pickUp, { runId })).resolves.toEqual({
+    await expect(maya.as.mutation(api.automations.runs.pickUp, { runId })).resolves.toEqual({
       withCurrentSettings: true,
     });
     const after = await look(runId);
@@ -154,7 +154,7 @@ describe("picking a failed run up where it stopped", () => {
         nodes: [TRIM, { ...THUMBNAIL, input: { second: 4 } }, CAPTION],
       });
     });
-    await maya.as.mutation(api.runs.pickUp, { runId });
+    await maya.as.mutation(api.automations.runs.pickUp, { runId });
     expect((await look(runId)).jobs.thumbnail!.input.second).toBe(4);
   });
 
@@ -167,7 +167,7 @@ describe("picking a failed run up where it stopped", () => {
         edges: [{ id: "e1", source: "trim", target: "thumbnail" }],
       });
     });
-    await expect(maya.as.mutation(api.runs.pickUp, { runId })).resolves.toEqual({
+    await expect(maya.as.mutation(api.automations.runs.pickUp, { runId })).resolves.toEqual({
       withCurrentSettings: false,
     });
     const after = await look(runId);
@@ -178,14 +178,16 @@ describe("picking a failed run up where it stopped", () => {
   test("refuses runs it cannot pick up, and other teams' runs", async () => {
     const { maya, outsider, start, failedRun } = await setUp();
     const going = await start();
-    await expect(maya.as.mutation(api.runs.pickUp, { runId: going })).rejects.toThrow(
+    await expect(maya.as.mutation(api.automations.runs.pickUp, { runId: going })).rejects.toThrow(
       /Only a run that failed/,
     );
     const failed = await failedRun();
-    await expect(outsider.as.mutation(api.runs.pickUp, { runId: failed })).rejects.toThrow();
-    await maya.as.mutation(api.runs.pickUp, { runId: failed });
+    await expect(
+      outsider.as.mutation(api.automations.runs.pickUp, { runId: failed }),
+    ).rejects.toThrow();
+    await maya.as.mutation(api.automations.runs.pickUp, { runId: failed });
     // Once going again, it cannot be picked up twice.
-    await expect(maya.as.mutation(api.runs.pickUp, { runId: failed })).rejects.toThrow(
+    await expect(maya.as.mutation(api.automations.runs.pickUp, { runId: failed })).rejects.toThrow(
       /Only a run that failed/,
     );
   });
@@ -201,7 +203,7 @@ describe("picking a failed run up where it stopped", () => {
         .first();
       await ctx.db.patch(step!._id, { decidedBy: maya.id });
     });
-    const page = await maya.as.query(api.runs.get, { runId });
+    const page = await maya.as.query(api.automations.runs.get, { runId });
     expect(page?.pickUp).toMatchObject({ ok: false, reason: expect.stringMatching(/rejected/) });
   });
 
@@ -220,10 +222,13 @@ describe("picking a failed run up where it stopped", () => {
       await ctx.db.patch(step!._id, { decidedAutomatically: true });
     });
 
-    const all = await maya.as.query(api.runs.listForTeam, { organizationId: team, status: "all" });
+    const all = await maya.as.query(api.automations.runs.listForTeam, {
+      organizationId: team,
+      status: "all",
+    });
     expect(all.runs.map((run) => run._id)).toEqual([rejected, going, second, first]);
     expect(all.failedCount).toBe(3);
-    const failed = await maya.as.query(api.runs.listForTeam, {
+    const failed = await maya.as.query(api.automations.runs.listForTeam, {
       organizationId: team,
       status: "failed",
     });
@@ -239,10 +244,12 @@ describe("picking a failed run up where it stopped", () => {
     });
     expect(failed.runs[0].whyNot).toMatch(/rejected/);
     await expect(
-      outsider.as.query(api.runs.listForTeam, { organizationId: team, status: "all" }),
+      outsider.as.query(api.automations.runs.listForTeam, { organizationId: team, status: "all" }),
     ).rejects.toThrow();
 
-    await expect(maya.as.mutation(api.runs.pickUpMany, { organizationId: team })).resolves.toEqual({
+    await expect(
+      maya.as.mutation(api.automations.runs.pickUpMany, { organizationId: team }),
+    ).resolves.toEqual({
       pickedUp: 2,
       passedOver: 1,
       more: false,
@@ -260,7 +267,7 @@ describe("picking a failed run up where it stopped", () => {
     const otherTeam = await addTeam(t, "Harbour Films");
     await t.run((ctx) => ctx.db.patch(theirs, { organizationId: otherTeam }));
     await expect(
-      maya.as.mutation(api.runs.pickUpMany, {
+      maya.as.mutation(api.automations.runs.pickUpMany, {
         organizationId: team,
         runIds: [second, theirs],
       }),

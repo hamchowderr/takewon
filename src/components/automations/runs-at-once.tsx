@@ -25,7 +25,7 @@ export function RunsAtOnce({
   automationId: string;
   runsAtOnce: number | null;
 }) {
-  const save = useMutation(api.automations.setRunsAtOnce);
+  const save = useMutation(api.automations.automations.setRunsAtOnce);
   const [problem, setProblem] = useState<string | null>(null);
   return (
     <Field>

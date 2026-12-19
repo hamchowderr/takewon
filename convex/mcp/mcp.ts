@@ -13,7 +13,7 @@ import { CHATGPT_EDITS, CHATGPT_STEPS, NOT_IN_CHATGPT } from "../lib/mcpChatgpt"
 import { membersOf } from "../lib/members";
 
 import { brandOf } from "../lib/queue";
-import { cancelRun } from "../runs";
+import { cancelRun } from "../automations/runs";
 import { withTeamSteps } from "../lib/teamSteps";
 import {
   startsWith,

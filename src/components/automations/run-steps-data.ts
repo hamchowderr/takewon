@@ -13,7 +13,7 @@ import { nodeTitle } from "@/lib/automations";
 import { type ToolDecision } from "./agent-tool-ask";
 import { TRIGGER_ID } from "./node-look";
 
-export type RunDetails = NonNullable<FunctionReturnType<typeof api.runs.get>>;
+export type RunDetails = NonNullable<FunctionReturnType<typeof api.automations.runs.get>>;
 export type RunStep = RunDetails["steps"][number];
 
 /**

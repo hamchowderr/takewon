@@ -2,11 +2,11 @@
 // placeholder would read (automation-core insert-data.ts builds the rows from it).
 import { flattenForInsert, type LastRunData, transcriptText } from "@takewon/automation-core";
 import { v } from "convex/values";
-import { components } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
-import { type QueryCtx, query } from "./_generated/server";
-import { isMember } from "./lib/authz";
-import { wordsFor } from "./lib/moments";
+import { components } from "../_generated/api";
+import type { Doc } from "../_generated/dataModel";
+import { type QueryCtx, query } from "../_generated/server";
+import { isMember } from "../lib/authz";
+import { wordsFor } from "../lib/moments";
 
 // How many recent runs a step's values are looked for in, newest first.
 const RECENT_RUNS = 10;

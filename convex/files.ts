@@ -437,7 +437,7 @@ export const settleEveryTeam = internalAction({
  * own links, so nothing that already points at a file changes.
  */
 export const keepFinished = internalAction({
-  // again: started again after a backend restart cut it off (convex/keepAgain.ts); files
+  // again: started again after a backend restart cut it off (convex/automations/keepAgain.ts); files
   // the first try already copied are used as they are, not copied a second time.
   args: { runId: v.id("runs"), again: v.optional(v.boolean()) },
   returns: v.array(v.string()),

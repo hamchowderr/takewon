@@ -89,7 +89,7 @@ async function team() {
 describe("clips say which platform they were made for", () => {
   test("the run page has each clip's platform, captioned copies too", async () => {
     const { olu, runId } = await team();
-    const run = await olu.as.query(api.runs.get, { runId });
+    const run = await olu.as.query(api.automations.runs.get, { runId });
     expect(run?.outputPlatforms).toEqual({
       [clip(0)]: "TikTok",
       [clip(1)]: "TikTok",

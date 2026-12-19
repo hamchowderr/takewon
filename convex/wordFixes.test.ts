@@ -51,7 +51,7 @@ async function waitingOn(input: Record<string, unknown>) {
     if (!started.ok) throw new Error(started.message);
     return started.runId;
   });
-  const step = async () => (await olu.as.query(api.runs.get, { runId }))!.steps[0];
+  const step = async () => (await olu.as.query(api.automations.runs.get, { runId }))!.steps[0];
   const kept = () =>
     t.run(async (ctx) =>
       (
@@ -79,7 +79,7 @@ describe("an Approval set to let the reviewer fix the words", () => {
   test("keeps the fixed words, at the same times, when approved with fixes", async () => {
     const { olu, step, kept, t, team } = await waitingOn({ fixWords: true });
     const waiting = await step();
-    await olu.as.mutation(api.runs.decide, {
+    await olu.as.mutation(api.automations.runs.decide, {
       runStepId: waiting._id,
       approved: true,
       wordFixes: [{ file: 0, word: 7, text: "are made in" }],
@@ -104,7 +104,7 @@ describe("an Approval set to let the reviewer fix the words", () => {
 
   test("a word fixed to nothing is taken out", async () => {
     const { olu, step, kept } = await waitingOn({ fixWords: true });
-    await olu.as.mutation(api.runs.decide, {
+    await olu.as.mutation(api.automations.runs.decide, {
       runStepId: (await step())._id,
       approved: true,
       wordFixes: [{ file: 0, word: 2, text: "  " }],
@@ -115,7 +115,7 @@ describe("an Approval set to let the reviewer fix the words", () => {
   test("refuses a fix for a word that is not there, and keeps the words as they were", async () => {
     const { olu, step, kept } = await waitingOn({ fixWords: true });
     await expect(
-      olu.as.mutation(api.runs.decide, {
+      olu.as.mutation(api.automations.runs.decide, {
         runStepId: (await step())._id,
         approved: true,
         wordFixes: [{ file: 0, word: 99, text: "image" }],
@@ -128,7 +128,7 @@ describe("an Approval set to let the reviewer fix the words", () => {
   test("someone from another team cannot change the words", async () => {
     const { outsider, step, kept } = await waitingOn({ fixWords: true });
     await expect(
-      outsider.as.mutation(api.runs.decide, {
+      outsider.as.mutation(api.automations.runs.decide, {
         runStepId: (await step())._id,
         approved: true,
         wordFixes: [{ file: 0, word: 7, text: "are made in" }],
@@ -139,7 +139,7 @@ describe("an Approval set to let the reviewer fix the words", () => {
 
   test("a rejection leaves the words as they were", async () => {
     const { olu, step, kept } = await waitingOn({ fixWords: true });
-    await olu.as.mutation(api.runs.decide, {
+    await olu.as.mutation(api.automations.runs.decide, {
       runStepId: (await step())._id,
       approved: false,
       wordFixes: [{ file: 0, word: 7, text: "are made in" }],
@@ -276,11 +276,11 @@ test("words fixed on a song's cover art video are kept for the song, so its next
     });
     return started.runId;
   });
-  const step = (await olu.as.query(api.runs.get, { runId }))!.steps.find(
+  const step = (await olu.as.query(api.automations.runs.get, { runId }))!.steps.find(
     (each) => each.nodeId === "approval",
   )!;
   expect(step.wordsToFix![0].url).toBe(COVER);
-  await olu.as.mutation(api.runs.decide, {
+  await olu.as.mutation(api.automations.runs.decide, {
     runStepId: step._id,
     approved: true,
     wordFixes: [{ file: 0, word: 7, text: "are made in" }],

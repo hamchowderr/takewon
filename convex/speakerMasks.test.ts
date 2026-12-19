@@ -43,7 +43,7 @@ describe("the speaker's cut-out", () => {
     const { t, organizationId, enqueue, job } = await team();
     const jobId = await enqueue("video-background", { video_url: `${VIDEO}?sig=1` });
     expect((await job(jobId)).input).not.toHaveProperty("mask_url");
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId,
       ok: true,
       result: { file_url: "https://files.example/out/job_background.mp4", mask_url: MASK },
@@ -58,7 +58,7 @@ describe("the speaker's cut-out", () => {
   test("is sent with the next job on the same video, and only that video", async () => {
     const { t, enqueue, job } = await team();
     const first = await enqueue("video-background", { video_url: VIDEO, background: "color" });
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: first,
       ok: true,
       result: { file_url: "https://files.example/out/a.mp4", mask_url: MASK },
@@ -79,7 +79,7 @@ describe("the speaker's cut-out", () => {
     const { t, organizationId, enqueue } = await team();
     for (const mask of [MASK, "https://files.example/out/newer_mask.mp4"]) {
       const jobId = await enqueue("video-background", { video_url: VIDEO });
-      await t.mutation(internal.jobs.finish, {
+      await t.mutation(internal.automations.jobs.finish, {
         jobId,
         ok: true,
         result: { file_url: "https://files.example/out/x.mp4", mask_url: mask },

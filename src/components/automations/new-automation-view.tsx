@@ -23,7 +23,7 @@ import { TemplateGallery } from "./template-gallery";
 export function NewAutomationView() {
   const team = useActiveTeam();
   const router = useRouter();
-  const create = useMutation(api.automations.create);
+  const create = useMutation(api.automations.automations.create);
   const [pending, setPending] = useState(false);
 
   async function onPick(starter: Starter | null) {

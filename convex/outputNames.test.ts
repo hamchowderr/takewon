@@ -93,7 +93,7 @@ describe("readable names for a run's files", () => {
 
   test("the run page gets the same names", async () => {
     const { olu, runId } = await team();
-    const run = await olu.as.query(api.runs.get, { runId });
+    const run = await olu.as.query(api.automations.runs.get, { runId });
     expect(run?.outputNames[captioned(1)]).toBe("Space interviews part 2 captioned");
   });
 

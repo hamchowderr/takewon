@@ -35,13 +35,14 @@ export function StepTest({
   runId: Id<"runs"> | undefined;
   onStarted: (runId: Id<"runs">) => void;
 }) {
-  const testStep = useMutation(api.automationTries.testStep);
-  const testFromRun = useMutation(api.automationTries.testStepFromRun);
+  const testStep = useMutation(api.automations.automationTries.testStep);
+  const testFromRun = useMutation(api.automations.automationTries.testStepFromRun);
   const [choosing, setChoosing] = useState(false);
   const [pickingRun, setPickingRun] = useState(false);
-  const run = useQuery(api.runs.get, runId ? { runId } : "skip");
+  const run = useQuery(api.automations.runs.get, runId ? { runId } : "skip");
   // Past runs that got as far as this step, to test it with what they made before it.
-  const pastRuns = useQuery(api.runs.reachedStep, { automationId, nodeId: node.id }) ?? [];
+  const pastRuns =
+    useQuery(api.automations.runs.reachedStep, { automationId, nodeId: node.id }) ?? [];
   const step = run?.steps.find((one) => one.nodeId === run.testNode) ?? run?.steps[0];
   const going = step !== undefined && (step.status === "running" || step.status === "pending");
   const agent = node.kind === "agent";

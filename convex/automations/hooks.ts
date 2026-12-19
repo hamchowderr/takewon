@@ -1,19 +1,19 @@
 // The Webhook trigger's other half: telling the caller how the run it started went.
 // A caller can read a run's state at its status address, or send a callback_url to have
 // the run's end posted to it. Reading the call itself is in lib/hooks.ts.
-import { outboundProblem } from "./lib/outbound";
+import { outboundProblem } from "../lib/outbound";
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import { internal } from "../_generated/api";
+import type { Doc } from "../_generated/dataModel";
 import {
   internalAction,
   internalMutation,
   internalQuery,
   type QueryCtx,
-} from "./_generated/server";
-import { finishedFilesOf } from "./lib/chain";
-import { sameSecret } from "./lib/hmac";
-import { HOOK_KEY_MS, signCallback } from "./lib/hooks";
+} from "../_generated/server";
+import { finishedFilesOf } from "../lib/chain";
+import { sameSecret } from "../lib/hmac";
+import { HOOK_KEY_MS, signCallback } from "../lib/hooks";
 
 /** What a caller is told about a run: its state, and its finished files once done. */
 export interface RunReport {
@@ -79,7 +79,9 @@ export const loadCallback = internalQuery({
 export const sendCallback = internalAction({
   args: { runId: v.id("runs") },
   handler: async (ctx, args) => {
-    const loaded = await ctx.runQuery(internal.hooks.loadCallback, { runId: args.runId });
+    const loaded = await ctx.runQuery(internal.automations.hooks.loadCallback, {
+      runId: args.runId,
+    });
     if (!loaded) return;
     // A copy strangers sign up to never posts inside its own network (lib/outbound.ts).
     if (outboundProblem(loaded.url)) return;
@@ -111,6 +113,7 @@ export const forgetOldCalls = internalMutation({
       .withIndex("by_at", (q) => q.lt("at", Date.now() - HOOK_KEY_MS))
       .take(500);
     for (const call of old) await ctx.db.delete(call._id);
-    if (old.length === 500) await ctx.scheduler.runAfter(0, internal.hooks.forgetOldCalls, {});
+    if (old.length === 500)
+      await ctx.scheduler.runAfter(0, internal.automations.hooks.forgetOldCalls, {});
   },
 });

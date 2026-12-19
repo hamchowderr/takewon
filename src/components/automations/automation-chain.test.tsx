@@ -19,7 +19,7 @@ const TEAM_AUTOMATIONS = [
 ];
 
 function stepPanel(input: Record<string, unknown>, onChange = vi.fn()) {
-  answerQuery(api.automations.list, TEAM_AUTOMATIONS);
+  answerQuery(api.automations.automations.list, TEAM_AUTOMATIONS);
   renderInApp(
     <NodePanel
       automationId="auto_clips"
@@ -69,7 +69,7 @@ describe("the Run an automation step's settings", () => {
   });
 
   test("points to making another automation when there is none", () => {
-    answerQuery(api.automations.list, [{ _id: "auto_clips", name: "Clips" }]);
+    answerQuery(api.automations.automations.list, [{ _id: "auto_clips", name: "Clips" }]);
     renderInApp(
       <NodePanel
         automationId="auto_clips"
@@ -93,7 +93,7 @@ describe("the Run an automation step's settings", () => {
 
 describe("the When another automation finishes trigger", () => {
   function trigger(onChange = vi.fn()) {
-    answerQuery(api.automations.list, TEAM_AUTOMATIONS);
+    answerQuery(api.automations.automations.list, TEAM_AUTOMATIONS);
     renderInApp(
       <TriggerPanel
         trigger={{ kind: "finished", automationId: "auto_captions", when: "done" }}
@@ -107,7 +107,7 @@ describe("the When another automation finishes trigger", () => {
 
   test("is picked from what starts it, and starts blank", async () => {
     const onChange = vi.fn();
-    answerQuery(api.automations.list, TEAM_AUTOMATIONS);
+    answerQuery(api.automations.automations.list, TEAM_AUTOMATIONS);
     renderInApp(
       <TriggerPanel
         trigger={{ kind: "manual" }}
@@ -231,7 +231,7 @@ describe("a run that started another run", () => {
 
   test("the run page links to the run that started it and to the ones that followed", () => {
     answerQuery(
-      api.runs.get,
+      api.automations.runs.get,
       clipsRun({
         status: "done",
         triggerKind: "finished",

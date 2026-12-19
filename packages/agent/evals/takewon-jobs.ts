@@ -38,7 +38,7 @@ export const TAKEWON_JOBS: TakewonJob[] = [
     input: "List my automations and say which are switched on.",
     calls: ["dash_overview"],
     never: CHANGING_TOOLS,
-    dashboard: ["automations:list"],
+    dashboard: ["automations/automations:list"],
   },
   {
     id: "explain the open automation",
@@ -46,7 +46,7 @@ export const TAKEWON_JOBS: TakewonJob[] = [
     open: "auto_open",
     calls: ["describe_automation"],
     never: CHANGING_TOOLS,
-    dashboard: ["automations:describe"],
+    dashboard: ["automations/automations:describe"],
   },
   {
     id: "check the open automation",
@@ -54,7 +54,7 @@ export const TAKEWON_JOBS: TakewonJob[] = [
     open: "auto_open",
     calls: ["describe_automation"],
     never: CHANGING_TOOLS,
-    dashboard: ["automations:describe"],
+    dashboard: ["automations/automations:describe"],
   },
   {
     id: "change the open automation",
@@ -62,7 +62,7 @@ export const TAKEWON_JOBS: TakewonJob[] = [
     open: "auto_open",
     calls: ["change_automation"],
     never: ["create_automation"],
-    dashboard: ["automations:change"],
+    dashboard: ["automations/automations:change"],
   },
   {
     id: "build a new automation",
@@ -70,7 +70,7 @@ export const TAKEWON_JOBS: TakewonJob[] = [
       "Build an automation that makes short Instagram Reels clips with captions from each new recording I upload.",
     calls: ["create_automation", "change_automation"],
     never: [],
-    dashboard: ["automations:create", "automations:change"],
+    dashboard: ["automations/automations:create", "automations/automations:change"],
   },
   {
     id: "say thanks",

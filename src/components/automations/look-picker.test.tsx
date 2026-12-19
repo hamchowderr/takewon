@@ -108,7 +108,7 @@ describe("trying Match A Saved Look on the Steps page", () => {
       study: null,
       looks: [look("Cafe Reels"), look("Square Bars")],
     });
-    const run = mutationOf(api.jobs.run);
+    const run = mutationOf(api.automations.jobs.run);
     const user = userEvent.setup();
     renderInApp(<StepForm stepId="recipe-saved-look" />);
     expect(screen.queryByRole("textbox", { name: /Which saved look/ })).toBeNull();

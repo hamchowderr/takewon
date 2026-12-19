@@ -406,7 +406,7 @@ export const readDetails = internalAction({
     // A logo or music track is kept for steps to use, a page recording is material for an
     // edit, and a chat file is for the agent: none starts an automation.
     if (!upload.purpose) {
-      await ctx.runAction(internal.automations.uploadFinished, args);
+      await ctx.runAction(internal.automations.automations.uploadFinished, args);
     }
   },
 });

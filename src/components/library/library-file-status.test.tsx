@@ -14,7 +14,7 @@ beforeEach(setUpLibrary);
 
 describe("what is being done with a file, in colour", () => {
   beforeEach(() => {
-    answerQuery(api.automations.list, []);
+    answerQuery(api.automations.automations.list, []);
     answerQuery(api.storyboards.forUpload, null);
   });
 

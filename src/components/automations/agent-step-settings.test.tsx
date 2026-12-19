@@ -137,7 +137,7 @@ describe("the Agent step's panel", () => {
   });
 
   test("Insert Data puts a placeholder where the cursor is, with the last run's values", async () => {
-    answerQuery(api.insertData.lastRun, {
+    answerQuery(api.automations.insertData.lastRun, {
       trigger: { file_url: "https://x/talk.mp4", "body.title": "Episode 4" },
       run: { "client.name": "Northwind Talks", "run.automation": "Weekly clips" },
       steps: { trim: { urls: "1 file" } },
@@ -157,7 +157,7 @@ describe("the Agent step's panel", () => {
   });
 
   test("reads a prompt with placeholders back in plain words", () => {
-    answerQuery(api.insertData.lastRun, null);
+    answerQuery(api.automations.insertData.lastRun, null);
     panel({ prompt: "Write for {{client.name}}." });
     expect(screen.getByText("Write for [Who It Is For].")).toBeVisible();
   });

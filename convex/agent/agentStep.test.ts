@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import { fileNames, nowIn } from "./agentStep";
-import { isStuck, STUCK_AFTER_MS } from "../stuck";
+import { isStuck, STUCK_AFTER_MS } from "../automations/stuck";
 import { addPerson } from "../test.setup";
 import { AGENT_URL, CLIP, setUp, agentAnswers, agentReplies, PAUSED } from "./agentStep.testkit";
 
@@ -166,10 +166,10 @@ describe("Agent step", () => {
     agentAnswers({ picked: ["interview cut.mp4"], why: "It opens on the joke." });
     const { t, start, maya, automationId } = await setUp({ prompt: "Pick.", answer: "pick-files" });
     const outsider = await addPerson(t, "Outsider");
-    expect(await maya.as.query(api.insertData.lastRun, { automationId })).toBeNull();
+    expect(await maya.as.query(api.automations.insertData.lastRun, { automationId })).toBeNull();
     await start();
     await t.finishAllScheduledFunctions(vi.runAllTimers);
-    const last = await maya.as.query(api.insertData.lastRun, { automationId });
+    const last = await maya.as.query(api.automations.insertData.lastRun, { automationId });
     expect(last?.trigger).toMatchObject({ file_url: CLIP, "body.title": "Episode 4" });
     expect(last?.run).toMatchObject({
       "run.automation": "Weekly clips",
@@ -182,7 +182,9 @@ describe("Agent step", () => {
       "answer.picked": "1 item",
       "answer.why": "It opens on the joke.",
     });
-    expect(await outsider.as.query(api.insertData.lastRun, { automationId })).toBeNull();
+    expect(
+      await outsider.as.query(api.automations.insertData.lastRun, { automationId }),
+    ).toBeNull();
   });
 
   test("a picked name that matches no file hands nothing on", async () => {

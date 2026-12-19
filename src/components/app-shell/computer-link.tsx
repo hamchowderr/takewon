@@ -72,7 +72,7 @@ export function ComputerLink() {
       }
     },
     folderTrigger: async (automationId) => {
-      const automation = await convex.query(api.automations.get, {
+      const automation = await convex.query(api.automations.automations.get, {
         automationId: automationId as Id<"automations">,
       });
       const trigger = automation?.trigger as { kind?: string; prefix?: string } | undefined;
@@ -80,7 +80,8 @@ export function ComputerLink() {
         ? { name: automation.name, prefix: trigger.prefix ?? "" }
         : null;
     },
-    editorFiles: (runId) => convex.query(api.runs.editorFiles, { runId: runId as Id<"runs"> }),
+    editorFiles: (runId) =>
+      convex.query(api.automations.runs.editorFiles, { runId: runId as Id<"runs"> }),
     saveToDesktop,
     clipName,
     open: openOnDesktop,

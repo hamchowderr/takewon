@@ -15,7 +15,7 @@ async function setUp() {
 describe("what the agent is told is on screen", () => {
   test("an automation for a client says who it is for and what starts it", async () => {
     const { team, maya } = await setUp();
-    const automationId = await maya.as.mutation(api.automations.create, {
+    const automationId = await maya.as.mutation(api.automations.automations.create, {
       organizationId: team,
       name: "Clips for Northwind",
     });
@@ -108,7 +108,7 @@ describe("what the agent is told is on screen", () => {
 
   test("tells nothing about another team's things, or to someone not on the team", async () => {
     const { team, other, maya, stranger } = await setUp();
-    const theirs = await stranger.as.mutation(api.automations.create, {
+    const theirs = await stranger.as.mutation(api.automations.automations.create, {
       organizationId: other,
       name: "Their automation",
     });
@@ -142,11 +142,11 @@ describe("what the agent is told is on screen", () => {
 describe("which client the thing on screen is for", () => {
   test("an automation for a client, the client page, and nothing for the team's own", async () => {
     const { team, maya } = await setUp();
-    const automationId = await maya.as.mutation(api.automations.create, {
+    const automationId = await maya.as.mutation(api.automations.automations.create, {
       organizationId: team,
       name: "Clips for Northwind",
     });
-    const own = await maya.as.mutation(api.automations.create, {
+    const own = await maya.as.mutation(api.automations.automations.create, {
       organizationId: team,
       name: "Our own clips",
     });

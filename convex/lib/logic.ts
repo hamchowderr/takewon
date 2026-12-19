@@ -189,5 +189,5 @@ export async function startWait(
     startedAt: now,
     resumeAt: now + length,
   });
-  await ctx.scheduler.runAfter(length, internal.runs.wake, { runStepId: step._id });
+  await ctx.scheduler.runAfter(length, internal.automations.runs.wake, { runStepId: step._id });
 }

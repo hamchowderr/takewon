@@ -116,7 +116,7 @@ describe("the dashboard's tools through the stand-in model", () => {
     expectOwnFixtures(journal, ["toolu_takewon_overview"]);
     expect(asked).toEqual([]);
     expect(calls).toEqual([
-      { kind: "query", name: "automations:list", args: { organizationId: "team_1" } },
+      { kind: "query", name: "automations/automations:list", args: { organizationId: "team_1" } },
     ]);
     expect(JSON.stringify(events)).toContain("Clips for social");
   });
@@ -125,7 +125,10 @@ describe("the dashboard's tools through the stand-in model", () => {
     const { journal, asked } = await runFlow(BUILD);
     expectOwnFixtures(journal, ["toolu_takewon_create", "toolu_takewon_build"]);
     expect(asked).toEqual(["create_automation", "change_automation"]);
-    expect(calls.map((call) => call.name)).toEqual(["automations:create", "automations:change"]);
+    expect(calls.map((call) => call.name)).toEqual([
+      "automations/automations:create",
+      "automations/automations:change",
+    ]);
     expect(calls[0]?.args).toEqual({ organizationId: "team_1", name: "Clips from new recordings" });
     // No automation was on screen, so the change lands on the one just made.
     expect(calls[1]?.args.automationId).toBe("auto_new");

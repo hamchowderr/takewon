@@ -84,7 +84,7 @@ async function setUp(duration: number | undefined, runningFor: number) {
 }
 
 async function check(t: ReturnType<typeof backend>) {
-  await t.mutation(internal.jobs.checkLate, {});
+  await t.mutation(internal.automations.jobs.checkLate, {});
   await t.finishAllScheduledFunctions(vi.runAllTimers);
 }
 

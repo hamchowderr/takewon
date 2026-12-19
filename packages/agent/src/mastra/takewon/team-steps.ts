@@ -91,7 +91,7 @@ export const tryTeamStep = createTool({
       filled[name] = /^https?:\/\//.test(uploadId) ? uploadId : `upload:${uploadId}`;
     }
     try {
-      return (await client.mutation(dash.teamSteps.tryOut, {
+      return (await client.mutation(dash.automations.teamSteps.tryOut, {
         organizationId: session.organizationId,
         template: step,
         values: filled,
@@ -138,7 +138,7 @@ export const checkJob = createTool({
     const until = Date.now() + (waitSeconds ?? 60) * 1000;
     try {
       for (;;) {
-        const job = (await client.query(dash.jobs.get, { jobId })) as Job | null;
+        const job = (await client.query(dash.automations.jobs.get, { jobId })) as Job | null;
         if (!job) throw new Error("There is no such job for this team.");
         const finished = job.status === "done" || job.status === "failed";
         if (finished || Date.now() >= until) {
@@ -173,7 +173,7 @@ export const saveTeamStep = createTool({
     const { client, session } = dashFor(userOf(ctx));
     if (!session.organizationId) throw new Error("Open the dashboard on a team first.");
     try {
-      const saved = (await client.mutation(dash.teamSteps.save, {
+      const saved = (await client.mutation(dash.automations.teamSteps.save, {
         organizationId: session.organizationId,
         template: step,
         ...(stepId ? { stepId } : {}),

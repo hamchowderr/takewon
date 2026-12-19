@@ -168,7 +168,9 @@ describe("Zoom's events", () => {
     // The download token is never kept where the job is.
     expect(JSON.stringify(jobs[0])).not.toContain("zoom-download-token");
     // Step jobs on the Steps page leave it out.
-    expect(await setup.owner.as.query(api.jobs.list, { organizationId: setup.team })).toEqual([]);
+    expect(
+      await setup.owner.as.query(api.automations.jobs.list, { organizationId: setup.team }),
+    ).toEqual([]);
 
     const view = await setup.owner.as.query(api.integrations.zoom.forTeam, {
       organizationId: setup.team,
@@ -238,12 +240,12 @@ describe("the toolkit bringing a recording in", () => {
     const { t, job } = await started();
     expect(job.queueItemId).toBeUndefined();
     const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
-    expect(scheduled.map((one) => one.name)).toContain("jobs:pumpTeam");
+    expect(scheduled.map((one) => one.name)).toContain("automations/jobs:pumpTeam");
   });
 
   test("the toolkit is sent Zoom's download token as a sign-in header", async () => {
     const { t, job } = await started();
-    await t.action(internal.jobs.dispatch, { jobId: job._id });
+    await t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     expect(toolkitCalls).toHaveLength(1);
     expect(toolkitCalls[0].url).toBe("https://toolkit.example/v1/s3/upload");
     expect(toolkitCalls[0].body).toMatchObject({
@@ -261,14 +263,14 @@ describe("the toolkit bringing a recording in", () => {
       const [connection] = await ctx.db.query("zoomConnections").collect();
       await ctx.db.patch(connection._id, { expiresAt: Date.now() - 1000 });
     });
-    await t.action(internal.jobs.dispatch, { jobId: job._id });
+    await t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     expect(refreshes).toBe(1);
     expect(toolkitCalls[0].body.download_headers).toEqual({ Authorization: "Bearer access-2" });
   });
 
   test("once the file is in, it is a ready upload in the library", async () => {
     const { t, team, owner, job } = await started();
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: job._id,
       ok: true,
       result: { file_url: "https://r2.example/x.mp4" },
@@ -280,12 +282,18 @@ describe("the toolkit bringing a recording in", () => {
     const view = await owner.as.query(api.integrations.zoom.forTeam, { organizationId: team });
     expect(view?.imports).toMatchObject([{ status: "done" }]);
     // The copy is not shown as a step's output.
-    expect(await owner.as.query(api.jobs.outputs, { organizationId: team })).toEqual([]);
+    expect(await owner.as.query(api.automations.jobs.outputs, { organizationId: team })).toEqual(
+      [],
+    );
   });
 
   test("a failed copy says why, takes the upload away, and can be brought in again", async () => {
     const { t, team, owner, job } = await started();
-    await t.mutation(internal.jobs.finish, { jobId: job._id, ok: false, error: "403 Forbidden" });
+    await t.mutation(internal.automations.jobs.finish, {
+      jobId: job._id,
+      ok: false,
+      error: "403 Forbidden",
+    });
     expect(await t.run((ctx) => ctx.db.query("uploads").collect())).toEqual([]);
     const view = await owner.as.query(api.integrations.zoom.forTeam, { organizationId: team });
     expect(view?.imports).toMatchObject([{ status: "failed", error: "403 Forbidden" }]);

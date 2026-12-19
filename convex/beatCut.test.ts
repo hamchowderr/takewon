@@ -130,7 +130,7 @@ describe("Cut To The Beat in a run", () => {
     const runId = await ready.start({ file_url: VIDEO, file_name: "Skate park.mp4" });
     const [job] = await ready.jobsOf(runId, "beat_1");
     expect(job.input).toMatchObject({ music_url: SONG, video_urls: [{ video_url: VIDEO }] });
-    await ready.t.action(internal.jobs.dispatch, { jobId: job._id });
+    await ready.t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     expect(calls.map((call) => call.path)).toEqual([
       "/v1/media/metadata",
       "/v1/audio/beats",
@@ -152,12 +152,12 @@ describe("Cut To The Beat in a run", () => {
     const calls = toolkit({ noBeats: true });
     const runId = await ready.start({ file_url: VIDEO });
     const [job] = await ready.jobsOf(runId, "beat_1");
-    await ready.t.action(internal.jobs.dispatch, { jobId: job._id });
+    await ready.t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     expect(calls.map((call) => call.path)).not.toContain("/v1/ffmpeg/compose");
     const after = await ready.t.run((ctx) => ctx.db.get(job._id));
     expect(after?.status).toBe("failed");
     expect(after?.error).toMatch(/beat could not be read\. Update your toolkit/);
-    const run = await ready.maya.as.query(api.runs.get, { runId });
+    const run = await ready.maya.as.query(api.automations.runs.get, { runId });
     expect(run?.status).toBe("failed");
   });
 });
@@ -176,7 +176,7 @@ describe("the Cut To The Beat ready-made, from an upload", () => {
     const runId = await ready.start({ file_url: VIDEO, file_name: "Skate park.mp4" });
     const [split] = await ready.jobsOf(runId, "split_shots_1");
     expect(split.input).toMatchObject({ video_url: VIDEO });
-    await ready.t.action(internal.jobs.dispatch, { jobId: split._id });
+    await ready.t.action(internal.automations.jobs.dispatch, { jobId: split._id });
     expect(calls.map((call) => call.path)).toEqual([
       "/v1/media/metadata",
       "/v1/media/look",
@@ -187,7 +187,11 @@ describe("the Cut To The Beat ready-made, from an upload", () => {
     expect((calls[2].body.outputs as unknown[]).length).toBe(4);
 
     const shots = [0, 1, 2, 3].map(SHOT);
-    await ready.t.mutation(internal.jobs.finish, { jobId: split._id, ok: true, result: shots });
+    await ready.t.mutation(internal.automations.jobs.finish, {
+      jobId: split._id,
+      ok: true,
+      result: shots,
+    });
     const beat = await ready.jobsOf(runId, "beat_cut_1");
     expect(beat).toHaveLength(1);
     expect(beat[0].input).toMatchObject({
@@ -195,7 +199,7 @@ describe("the Cut To The Beat ready-made, from an upload", () => {
       order: "mixed up",
       video_urls: shots.map((video_url) => ({ video_url })),
     });
-    const run = await ready.maya.as.query(api.runs.get, { runId });
+    const run = await ready.maya.as.query(api.automations.runs.get, { runId });
     expect(run?.outputNames[shots[0]]).toBe("Skate park shot01");
   });
 });
@@ -205,7 +209,7 @@ describe("Cut To The Beat on the Steps page", () => {
     const ready = await setUp(NODES);
     await withMusic(ready);
     toolkit();
-    const jobId = await ready.maya.as.mutation(api.jobs.run, {
+    const jobId = await ready.maya.as.mutation(api.automations.jobs.run, {
       organizationId: ready.team,
       stepId: "recipe-beat-cut",
       input: { video_urls: [{ video_url: VIDEO }] },
@@ -219,7 +223,7 @@ describe("Cut To The Beat on the Steps page", () => {
     await withMusic(ready);
     toolkit();
     const other = "https://files.example/uploads/other.mp3";
-    const jobId = await ready.maya.as.mutation(api.jobs.run, {
+    const jobId = await ready.maya.as.mutation(api.automations.jobs.run, {
       organizationId: ready.team,
       stepId: "recipe-beat-cut",
       input: { video_urls: [{ video_url: VIDEO }], music_url: other },

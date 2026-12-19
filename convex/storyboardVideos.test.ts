@@ -236,7 +236,7 @@ describe("making a storyboard into a video", () => {
     );
 
     for (const [index, job] of jobs.entries()) {
-      await t.mutation(internal.jobs.finish, {
+      await t.mutation(internal.automations.jobs.finish, {
         jobId: job._id,
         ok: true,
         result: [{ file_url: `https://cdn.example/take-${index + 1}.mp4` }],
@@ -251,7 +251,7 @@ describe("making a storyboard into a video", () => {
     expect(join.input).toMatchObject({
       video_urls: [1, 2, 3, 4, 5].map((n) => ({ video_url: `https://cdn.example/take-${n}.mp4` })),
     });
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: joined,
       ok: true,
       result: "https://cdn.example/joined.mp4",
@@ -289,7 +289,7 @@ describe("making a storyboard into a video", () => {
     await setFile(5, "you", "https://files.example/all.mp4#t=9,11");
     const started = await maya.as.mutation(api.storyboardVideos.start, { storyboardId });
     const { jobs } = await jobsOf(started.videoId);
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: jobs[1]._id,
       ok: false,
       error: "The file could not be downloaded.",
@@ -303,7 +303,7 @@ describe("making a storyboard into a video", () => {
     const again = await maya.as.mutation(api.storyboardVideos.start, { storyboardId });
     expect(again).toMatchObject({ takes: 2 });
     // A file with no sound is named in plain words.
-    await t.mutation(internal.jobs.finish, {
+    await t.mutation(internal.automations.jobs.finish, {
       jobId: (await jobsOf(again.videoId)).jobs[0]._id,
       ok: false,
       error:

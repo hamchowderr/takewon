@@ -12,7 +12,7 @@ const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle
 
 /** Runs paused on an approval step, each with a way to review it. */
 export function WaitingApprovals({ organizationId }: { organizationId: string }) {
-  const approvals = useQuery(api.runs.waitingApprovals, { organizationId });
+  const approvals = useQuery(api.automations.runs.waitingApprovals, { organizationId });
   if (!approvals || approvals.length === 0) return null;
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-surface p-4">

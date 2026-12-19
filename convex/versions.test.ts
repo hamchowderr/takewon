@@ -23,7 +23,7 @@ async function studio() {
   const maya = await addPerson(t, "Maya Ortiz", [team]);
   const dev = await addPerson(t, "Dev Patel", [team]);
   const outsider = await addPerson(t, "Someone Else", [await addTeam(t, "Other Team")]);
-  const automationId = await maya.as.mutation(api.automations.create, {
+  const automationId = await maya.as.mutation(api.automations.automations.create, {
     organizationId: team,
     name: "Weekly clips",
   });
@@ -41,7 +41,7 @@ async function save(
 ) {
   const edges =
     nodes.length === 2 ? [{ id: "wait_1>approval_1", source: "wait_1", target: "approval_1" }] : [];
-  return await who.as.mutation(api.automations.save, {
+  return await who.as.mutation(api.automations.automations.save, {
     automationId,
     name,
     trigger: { kind: "manual" },
@@ -83,8 +83,8 @@ describe("keeping versions", () => {
   test("an imported automation starts at version 1, marked as imported", async () => {
     const { maya, team, automationId } = await studio();
     await save(maya, automationId, [WAIT]);
-    const { file } = await maya.as.query(api.automations.exportFile, { automationId });
-    const imported = await maya.as.mutation(api.automations.importFile, {
+    const { file } = await maya.as.query(api.automations.automations.exportFile, { automationId });
+    const imported = await maya.as.mutation(api.automations.automations.importFile, {
       organizationId: team,
       file,
     });
@@ -120,7 +120,7 @@ describe("bringing a version back", () => {
     expect(await maya.as.mutation(api.versions.restore, { versionId: second._id })).toEqual({
       draft: true,
     });
-    const automation = await maya.as.query(api.automations.get, { automationId });
+    const automation = await maya.as.query(api.automations.automations.get, { automationId });
     expect(automation?.nodes.map((node) => node.id)).toEqual(["wait_1"]);
     expect(automation?.live?.nodes.map((node) => node.id)).toEqual(["wait_1", "approval_1"]);
     expect(automation?.restoredFrom).toBe(2);
@@ -128,7 +128,7 @@ describe("bringing a version back", () => {
     expect(listed.hasDraft).toBe(true);
     expect(listed.versions[0]).toMatchObject({ number: 3, live: true });
 
-    await maya.as.mutation(api.automations.publish, { automationId });
+    await maya.as.mutation(api.automations.automations.publish, { automationId });
     const after = (await maya.as.query(api.versions.list, { automationId }))!.versions;
     expect(after[0]).toMatchObject({
       number: 4,
@@ -146,7 +146,7 @@ describe("bringing a version back", () => {
     const first = (await maya.as.query(api.versions.list, { automationId }))!.versions.at(-1)!;
     await maya.as.mutation(api.versions.restore, { versionId: first._id });
     await save(maya, automationId, [WAIT], "Weekly clips, rebuilt");
-    await maya.as.mutation(api.automations.publish, { automationId });
+    await maya.as.mutation(api.automations.automations.publish, { automationId });
     const newest = (await maya.as.query(api.versions.list, { automationId }))!.versions[0];
     expect(newest).toMatchObject({ number: 4, restoredFrom: 1 });
   });
@@ -162,7 +162,7 @@ describe("bringing a version back", () => {
     expect(await maya.as.mutation(api.versions.restore, { versionId: live._id })).toEqual({
       draft: false,
     });
-    const automation = await maya.as.query(api.automations.get, { automationId });
+    const automation = await maya.as.query(api.automations.automations.get, { automationId });
     expect(automation?.live).toBeNull();
     expect(automation?.nodes.map((node) => node.id)).toEqual(["wait_1"]);
   });
@@ -182,7 +182,7 @@ describe("who can see and use versions", () => {
   test("goes with the automation when it is deleted", async () => {
     const { t, maya, automationId } = await studio();
     await save(maya, automationId, [WAIT]);
-    await maya.as.mutation(api.automations.remove, { automationId });
+    await maya.as.mutation(api.automations.automations.remove, { automationId });
     const left = await t.run((ctx) => ctx.db.query("automationVersions").collect());
     expect(left).toEqual([]);
   });

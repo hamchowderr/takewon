@@ -27,7 +27,7 @@ describe("building automations through MCP", () => {
 
   test("suggests follow-ons when describing one, and builds one wired after it", async () => {
     const { t, team, owner, key } = await setUp();
-    const lyric = await owner.as.mutation(api.automations.create, {
+    const lyric = await owner.as.mutation(api.automations.automations.create, {
       organizationId: team,
       name: "",
       starterId: "lyric-video",
@@ -217,13 +217,13 @@ describe("the MCP server once nothing new can start", () => {
   test("a blocked team, or one whose trial is over, is told why and nothing runs", async () => {
     const { t, team, key } = await setUp();
     expect((await rpc(t, key, "tools/list")).status).toBe(200);
-    await t.mutation(internal.blocks.blockTeam, { organizationId: team });
+    await t.mutation(internal.automations.blocks.blockTeam, { organizationId: team });
     const blocked = await rpc(t, key, "tools/list");
     expect(blocked.status).toBe(403);
     expect(blocked.body.error.message).toMatch(/paused/);
     expect(typeof blocked.body.id).toBe("number");
 
-    await t.mutation(internal.blocks.unblockTeam, { organizationId: team });
+    await t.mutation(internal.automations.blocks.unblockTeam, { organizationId: team });
     turnTrialsOn();
     await t.run((ctx) =>
       ctx.db.insert("teamTrials", { organizationId: team, startedAt: 0, endsAt: 1 }),

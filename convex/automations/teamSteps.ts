@@ -8,11 +8,11 @@ import {
   userInputSchema,
 } from "@takewon/step-catalog";
 import { ConvexError, v } from "convex/values";
-import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, query, type QueryCtx } from "./_generated/server";
-import { requireMember } from "./lib/teamAuthz";
-import { enqueueJob, pump } from "./lib/queue";
-import { MAX_TEAM_STEPS, teamStepsOf } from "./lib/teamSteps";
+import type { Doc, Id } from "../_generated/dataModel";
+import { mutation, query, type QueryCtx } from "../_generated/server";
+import { requireMember } from "../lib/teamAuthz";
+import { enqueueJob, pump } from "../lib/queue";
+import { MAX_TEAM_STEPS, teamStepsOf } from "../lib/teamSteps";
 
 /**
  * A team's own FFmpeg steps. The agent writes one when no ready-made step fits, tries it

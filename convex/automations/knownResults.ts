@@ -1,13 +1,13 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
-import { internalMutation } from "./_generated/server";
-import { reuseKeyOf } from "./lib/knownResults";
+import { internal } from "../_generated/api";
+import { internalMutation } from "../_generated/server";
+import { reuseKeyOf } from "../lib/knownResults";
 
 /**
  * Gives finished jobs from before lib/knownResults.ts their reuse key, a page at a time,
  * so a file transcribed then is not transcribed again either. Run once per backend:
- *   npx convex run knownResults:addKeys '{"paginationOpts":{"numItems":200,"cursor":null}}'
+ *   npx convex run automations/knownResults:addKeys '{"paginationOpts":{"numItems":200,"cursor":null}}'
  * Each page starts the next until all are done. Returns how many jobs got a key.
  */
 export const addKeys = internalMutation({
@@ -27,7 +27,7 @@ export const addKeys = internalMutation({
       keyed += 1;
     }
     if (!page.isDone) {
-      await ctx.scheduler.runAfter(0, internal.knownResults.addKeys, {
+      await ctx.scheduler.runAfter(0, internal.automations.knownResults.addKeys, {
         paginationOpts: { numItems: args.paginationOpts.numItems, cursor: page.continueCursor },
       });
     }

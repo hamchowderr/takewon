@@ -29,7 +29,7 @@ export function AutomationPicker({
   onChange: (automationId: string) => void;
 }) {
   const team = useActiveTeam();
-  const automations = useQuery(api.automations.list, { organizationId: team.id });
+  const automations = useQuery(api.automations.automations.list, { organizationId: team.id });
   const others = (automations ?? [])
     .filter((automation) => automation._id !== exclude)
     .sort((a, b) => a.name.localeCompare(b.name));
