@@ -34,7 +34,7 @@ type FeatureLock = {
  * a control never shows a lock it would not enforce.
  */
 export function useFeatureLock(feature: Feature): FeatureLock | null {
-  const plan = useQuery(api.licence.get);
+  const plan = useQuery(api.licence.licence.get);
   if (!plan || plan.features.includes(feature)) return null;
   const ended = plan.updatesEnded !== null && plan.lockedByUpdates.includes(feature);
   return { feature, canChange: plan.canChange, updatesEnded: ended ? plan.updatesEnded : null };

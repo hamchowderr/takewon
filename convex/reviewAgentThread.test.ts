@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "./_generated/dataModel";
-import { otherNotesOf, questionOf, threadOf } from "./reviewAgent";
+import { otherNotesOf, questionOf, threadOf } from "./agent/reviewAgent";
 
 type Comment = Doc<"reviewComments">;
 const id = (name: string) => name as Id<"reviewComments">;

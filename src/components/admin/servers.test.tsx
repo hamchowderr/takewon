@@ -21,7 +21,7 @@ const ours = {
 };
 
 beforeEach(() => {
-  answerQuery(api.agentHealth.read, null);
+  answerQuery(api.agent.agentHealth.read, null);
   answerQuery(api.integrations.toolkitConnections.list, [ours]);
   answerQuery(api.integrations.toolkitConnections.offersOurs, true);
   answerQuery(api.teamSettings.get, {

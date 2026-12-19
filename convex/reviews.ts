@@ -441,7 +441,7 @@ export const askAgentAgain = mutation({
     }
     if (found.agent.state !== "failed") return;
     await ctx.db.patch(found._id, { body: "", agent: { askedBy: userId, state: "thinking" } });
-    await ctx.scheduler.runAfter(0, internal.reviewAgent.answer, { answerId: found._id });
+    await ctx.scheduler.runAfter(0, internal.agent.reviewAgent.answer, { answerId: found._id });
   },
 });
 

@@ -36,7 +36,7 @@ import { MANAGER_ROLES, requireMember } from "./lib/teamAuthz";
 import { captionSetupOf } from "./lib/captions";
 import { forgetLutFile, teamLooksOf } from "./lib/looks";
 import { DEFAULT_PARALLEL_JOBS, enqueueJob, pump } from "./lib/queue";
-import { signAgentToken } from "./reviewAgent";
+import { signAgentToken } from "./agent/reviewAgent";
 import { insertDraft } from "./styleLibrary";
 
 /**

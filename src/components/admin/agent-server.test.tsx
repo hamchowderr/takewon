@@ -20,7 +20,7 @@ const answering = {
 
 describe("Platform Admin, Servers: Agent Server", () => {
   test("shows the agent answering at its address", () => {
-    answerQuery(api.agentHealth.read, answering);
+    answerQuery(api.agent.agentHealth.read, answering);
     renderInApp(<AgentServer />);
     expect(screen.getByRole("heading", { name: "Agent Server" })).toBeInTheDocument();
     expect(screen.getByText("Answering")).toBeInTheDocument();
@@ -28,7 +28,7 @@ describe("Platform Admin, Servers: Agent Server", () => {
   });
 
   test("shows a dead address as Can't Be Reached, without the raw error", () => {
-    answerQuery(api.agentHealth.read, {
+    answerQuery(api.agent.agentHealth.read, {
       ...answering,
       address: "https://old-agent.example",
       status: "unreachable",

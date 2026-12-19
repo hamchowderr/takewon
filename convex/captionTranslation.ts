@@ -23,12 +23,12 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
-import { holdSpend, settleSpend } from "./aiSpend";
+import { holdSpend, settleSpend } from "./agent/aiSpend";
 import { BucketError, bucketOf, presign, putText } from "./lib/bucket";
 import { joinWords, splitWords, wordsFor } from "./lib/moments";
 import { advance } from "./lib/runner";
 import { usageOf } from "./lib/moments/ask";
-import { signAgentToken } from "./reviewAgent";
+import { signAgentToken } from "./agent/reviewAgent";
 import { enqueueAll } from "./lib/stepJobs";
 import { failStep } from "./lib/stepFail";
 import { stepAt, stepsByNode } from "./lib/runSteps";

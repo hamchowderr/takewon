@@ -85,7 +85,7 @@ export function tasksFor(ctx: ActionCtx, caller: Caller): McpTasks {
   const { organizationId, userId } = caller;
   const runOf = async (taskId: string) => {
     try {
-      return (await ctx.runQuery(internal.mcp.run, {
+      return (await ctx.runQuery(internal.mcp.mcp.run, {
         organizationId,
         runId: taskId,
         userId,
@@ -110,7 +110,7 @@ export function tasksFor(ctx: ActionCtx, caller: Caller): McpTasks {
         if (decision !== "approve" && decision !== "send_back") continue;
         const reason = answerText(answer.content.reason);
         try {
-          await ctx.runMutation(internal.mcp.decide, {
+          await ctx.runMutation(internal.mcp.mcp.decide, {
             organizationId,
             userId,
             approvalId,
@@ -130,7 +130,7 @@ export function tasksFor(ctx: ActionCtx, caller: Caller): McpTasks {
     },
     cancel: async (taskId) => {
       try {
-        await ctx.runMutation(internal.mcp.cancel, { organizationId, runId: taskId });
+        await ctx.runMutation(internal.mcp.mcp.cancel, { organizationId, runId: taskId });
       } catch (caught) {
         if (caught instanceof ConvexError)
           throw new ToolSaid(`There is no task ${taskId || "(none)"}.`);
@@ -155,7 +155,9 @@ export function dataFor(ctx: ActionCtx, caller: Caller): McpData {
   });
   return {
     list: async () => {
-      const automations = await ctx.runQuery(internal.mcp.automationEntries, { organizationId });
+      const automations = await ctx.runQuery(internal.mcp.mcp.automationEntries, {
+        organizationId,
+      });
       return automations.map((automation) => ({
         uri: `${AUTOMATION_URI}${automation.automation_id}`,
         name: automation.name,
@@ -186,7 +188,7 @@ export function dataFor(ctx: ActionCtx, caller: Caller): McpData {
       try {
         if (uri.startsWith(AUTOMATION_URI)) {
           const automationId = decodeURIComponent(uri.slice(AUTOMATION_URI.length));
-          const described = await ctx.runQuery(internal.automationsForAgent.describeAs, {
+          const described = await ctx.runQuery(internal.agent.automationsForAgent.describeAs, {
             organizationId,
             automationId,
           });
@@ -194,7 +196,10 @@ export function dataFor(ctx: ActionCtx, caller: Caller): McpData {
         }
         if (uri.startsWith(RUN_URI)) {
           const runId = decodeURIComponent(uri.slice(RUN_URI.length));
-          return json(uri, await ctx.runQuery(internal.mcp.run, { organizationId, runId, userId }));
+          return json(
+            uri,
+            await ctx.runQuery(internal.mcp.mcp.run, { organizationId, runId, userId }),
+          );
         }
       } catch (caught) {
         // Not on this team, or no such thing: the protocol answers "not found".
@@ -222,7 +227,7 @@ export function matching(values: string[], typed: string): string[] {
 export function completeFor(ctx: ActionCtx, caller: Caller): McpComplete {
   const { organizationId } = caller;
   const automationNames = async () =>
-    (await ctx.runQuery(internal.mcp.automationEntries, { organizationId })).map(
+    (await ctx.runQuery(internal.mcp.mcp.automationEntries, { organizationId })).map(
       (each) => each.name,
     );
   return async (ref, argument) => {
@@ -235,14 +240,16 @@ export function completeFor(ctx: ActionCtx, caller: Caller): McpComplete {
       }
       if (argument.name === "file" && ref.name === "run_automation") {
         return matching(
-          await ctx.runQuery(internal.mcp.suggestions, { organizationId, of: "uploads" }),
+          await ctx.runQuery(internal.mcp.mcp.suggestions, { organizationId, of: "uploads" }),
           argument.value,
         );
       }
       return [];
     }
     if (ref.uri === `${AUTOMATION_URI}{automation_id}` && argument.name === "automation_id") {
-      const automations = await ctx.runQuery(internal.mcp.automationEntries, { organizationId });
+      const automations = await ctx.runQuery(internal.mcp.mcp.automationEntries, {
+        organizationId,
+      });
       const typed = argument.value.trim().toLowerCase();
       return automations
         .filter(
@@ -255,7 +262,7 @@ export function completeFor(ctx: ActionCtx, caller: Caller): McpComplete {
     }
     if (ref.uri === `${RUN_URI}{run_id}` && argument.name === "run_id") {
       return matching(
-        await ctx.runQuery(internal.mcp.suggestions, { organizationId, of: "runs" }),
+        await ctx.runQuery(internal.mcp.mcp.suggestions, { organizationId, of: "runs" }),
         argument.value,
       );
     }
@@ -338,7 +345,7 @@ export function eventsFor(ctx: ActionCtx, caller: Caller): McpEvents {
       if (name === "run.finished") {
         const automationId =
           typeof args.automation_id === "string" ? args.automation_id : undefined;
-        const ended = await ctx.runQuery(internal.mcp.finishedRuns, {
+        const ended = await ctx.runQuery(internal.mcp.mcp.finishedRuns, {
           organizationId,
           after: floor,
           automationId,
@@ -354,7 +361,7 @@ export function eventsFor(ctx: ActionCtx, caller: Caller): McpEvents {
           },
         }));
       } else {
-        const { approvals } = await ctx.runQuery(internal.mcp.approvals, {
+        const { approvals } = await ctx.runQuery(internal.mcp.mcp.approvals, {
           organizationId,
           userId,
         });

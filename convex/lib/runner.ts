@@ -295,7 +295,7 @@ export async function retryAgentStepNow(
   if (ask === "pick") {
     await startStageWork(ctx, internal.moments.pick, { runStepId, live: true }, false);
   } else if (ask === "agent") {
-    await startStageWork(ctx, internal.agentStep.run, { runStepId }, false);
+    await startStageWork(ctx, internal.agent.agentStep.run, { runStepId }, false);
   } else if (ask === "match") {
     await startStageWork(ctx, internal.broll.match, { runStepId }, false);
   } else {

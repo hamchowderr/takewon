@@ -22,7 +22,7 @@ export async function GET(request: Request) {
 
   let access: { canOpen: boolean; address: string | null };
   try {
-    access = await fetchAuthQuery(api.agentStudio.access, { organizationId: team });
+    access = await fetchAuthQuery(api.agent.agentStudio.access, { organizationId: team });
   } catch {
     return back("not-allowed");
   }

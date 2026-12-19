@@ -2,7 +2,7 @@
  * Sign-in for AI agents (MCP clients such as claude.ai, ChatGPT or Cursor), done by Better
  * Auth's MCP plugin (@better-auth/mcp, with @better-auth/cimd for clients named by a Client
  * ID Metadata Document). Its settings are in convex/auth.ts; the addresses and names they
- * share with the MCP server (convex/mcp.ts) and Settings (convex/oauth.ts) are here, kept
+ * share with the MCP server (convex/mcp/mcp.ts) and Settings (convex/mcp/oauth.ts) are here, kept
  * free of Better Auth so ordinary modules can import them.
  *
  * - The authorization server is Better Auth itself, at SITE_URL/api/auth (the dashboard

@@ -19,7 +19,7 @@ import { count, day, type LoadedAgent } from "./types";
 /** Every version the team published; any earlier one can be put back into the draft. */
 export function HistoryTab({ agent }: { agent: LoadedAgent }) {
   const team = useActiveTeam();
-  const restore = useMutation(api.teamAgent.restore);
+  const restore = useMutation(api.agent.teamAgent.restore);
   const [open, setOpen] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -96,9 +96,9 @@ export function HistoryTab({ agent }: { agent: LoadedAgent }) {
 /** How an earlier version differs from the one in use. */
 function Changes({ number, published }: { number: number; published: number | null }) {
   const team = useActiveTeam();
-  const older = useQuery(api.teamAgent.version, { organizationId: team.id, number });
+  const older = useQuery(api.agent.teamAgent.version, { organizationId: team.id, number });
   const current = useQuery(
-    api.teamAgent.version,
+    api.agent.teamAgent.version,
     published ? { organizationId: team.id, number: published } : "skip",
   );
   if (older === undefined || (published && current === undefined)) {

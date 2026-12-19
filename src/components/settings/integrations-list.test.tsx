@@ -29,7 +29,7 @@ function nothingConnected() {
   answerQuery(api.integrations.googleDrive.forTeam, { ready: true, me: null });
   answerQuery(api.integrations.oneDrive.forTeam, { ready: true, me: null });
   answerQuery(api.email.get, { configured: false, canEdit: true });
-  answerQuery(api.oauth.connections, []);
+  answerQuery(api.mcp.oauth.connections, []);
 }
 
 const row = (name: string) => screen.getByRole("link", { name: new RegExp(`^${name}`) });
@@ -102,7 +102,7 @@ describe("the Integrations page", () => {
       wholeAccount: { zoomName: "Salt" },
       me: null,
     });
-    answerQuery(api.oauth.connections, [{ grantId: "g1" }]);
+    answerQuery(api.mcp.oauth.connections, [{ grantId: "g1" }]);
     renderInApp(<IntegrationsList />);
     const tab = (label: string) => screen.getByRole("tab", { name: new RegExp(`^${label}`) });
     for (const label of ["Chat", "Meeting Recordings", "AI Apps"]) {

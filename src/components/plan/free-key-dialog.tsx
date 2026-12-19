@@ -49,7 +49,7 @@ function FreeKeyDialog({
   email: string;
   onSkip?: () => void;
 }) {
-  const send = useAction(api.freeKey.send);
+  const send = useAction(api.licence.freeKey.send);
   const [email, setEmail] = useState(suggested);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -150,8 +150,8 @@ function FreeKeyDialog({
  * setting up is done: never on top of the welcome tour, and never again after Skip or Send.
  */
 export function FreeKeyOffer() {
-  const offer = useQuery(api.freeKey.offer);
-  const skip = useMutation(api.freeKey.skip);
+  const offer = useQuery(api.licence.freeKey.offer);
+  const skip = useMutation(api.licence.freeKey.skip);
   const activeTourId = useTour()?.activeTourId ?? null;
   const tourAsked = useSearchParams().has("tour");
   const touring = activeTourId !== null || tourAsked;
@@ -172,7 +172,7 @@ export function FreeKeyOffer() {
  * with no key, it opens the free-key window whenever they want it.
  */
 export function FreeKeyUnlock() {
-  const offer = useQuery(api.freeKey.offer);
+  const offer = useQuery(api.licence.freeKey.offer);
   const [open, setOpen] = useState(false);
   if (!offer) return null;
   return (

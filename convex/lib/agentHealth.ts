@@ -1,4 +1,4 @@
-// Whether the agent server answers, checked every 5 minutes (convex/agentHealth.ts), so a
+// Whether the agent server answers, checked every 5 minutes (convex/agent/agentHealth.ts), so a
 // wrong or dead AGENT_URL shows in Platform Admin before a customer's run fails on it.
 // Like an uptime monitor's confirmation period, one missed answer is not enough to alert:
 // the agent is called unreachable after FAILURES_BEFORE_ALERT checks in a row fail.

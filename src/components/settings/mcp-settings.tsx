@@ -316,8 +316,8 @@ export function McpSettings() {
 /** Apps signed in to this team. Everyone sees their own; owners and admins see everyone's. */
 function Connected() {
   const team = useActiveTeam();
-  const connections = useQuery(api.oauth.connections, { organizationId: team.id });
-  const disconnect = useMutation(api.oauth.disconnect);
+  const connections = useQuery(api.mcp.oauth.connections, { organizationId: team.id });
+  const disconnect = useMutation(api.mcp.oauth.disconnect);
   const [busy, setBusy] = useState<string | null>(null);
 
   async function act(id: string, run: () => Promise<unknown>, done: string, failed: string) {

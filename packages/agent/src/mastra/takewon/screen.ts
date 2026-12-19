@@ -33,7 +33,7 @@ type Describe = (resourceId: string, session: DashSession) => Promise<string | n
 const describeFromDashboard: Describe = async (resourceId, session) => {
   if (!session.screen || !session.organizationId) return null;
   const { client } = dashFor(resourceId);
-  return (await client.query(dash.agentScreen.describe, {
+  return (await client.query(dash.agent.agentScreen.describe, {
     organizationId: session.organizationId,
     kind: session.screen.kind,
     id: session.screen.id,

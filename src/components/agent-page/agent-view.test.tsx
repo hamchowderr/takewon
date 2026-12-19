@@ -68,7 +68,7 @@ describe("the Agent page", () => {
     await user.type(screen.getByLabelText("What changed"), "Hooks skill");
     await user.click(screen.getByRole("button", { name: "Publish Version 3" }));
     await waitFor(() =>
-      expect(mutationOf(api.teamAgent.publish)).toHaveBeenCalledWith({
+      expect(mutationOf(api.agent.teamAgent.publish)).toHaveBeenCalledWith({
         organizationId: TEAM.id,
         note: "Hooks skill",
       }),
@@ -82,10 +82,10 @@ describe("the Agent page", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Throw Away" }));
     expect(screen.getByText(/Every change since version 2 goes/)).toBeInTheDocument();
-    expect(mutationOf(api.teamAgent.discardDraft)).not.toHaveBeenCalled();
+    expect(mutationOf(api.agent.teamAgent.discardDraft)).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Throw Away Changes" }));
     await waitFor(() =>
-      expect(mutationOf(api.teamAgent.discardDraft)).toHaveBeenCalledWith({
+      expect(mutationOf(api.agent.teamAgent.discardDraft)).toHaveBeenCalledWith({
         organizationId: TEAM.id,
       }),
     );
@@ -108,7 +108,7 @@ describe("the Agent page", () => {
   test("a draft whose skill check is not done can't be published yet", () => {
     hosted();
     serve();
-    answerQuery(api.teamAgent.get, {
+    answerQuery(api.agent.teamAgent.get, {
       ...AGENT,
       skills: [{ name: "hook-ideas", change: "new", checking: true }, AGENT.skills[1]],
     });
@@ -129,18 +129,21 @@ describe("the Agent page", () => {
     await user.type(box, "Never use all capitals.");
     await user.click(screen.getByRole("button", { name: "Save To Draft" }));
     await waitFor(() =>
-      expect(mutationOf(api.teamAgent.saveInstructions)).toHaveBeenCalledWith({
+      expect(mutationOf(api.agent.teamAgent.saveInstructions)).toHaveBeenCalledWith({
         organizationId: TEAM.id,
         instructions: "Never use all capitals.",
       }),
     );
-    expect(mutationOf(api.teamAgent.publish)).not.toHaveBeenCalled();
+    expect(mutationOf(api.agent.teamAgent.publish)).not.toHaveBeenCalled();
   });
 
   test("with no instructions yet, an owner starts from an example", async () => {
     hosted();
     serve();
-    answerQuery(api.teamAgent.get, { ...AGENT, content: { ...AGENT.content, instructions: "" } });
+    answerQuery(api.agent.teamAgent.get, {
+      ...AGENT,
+      content: { ...AGENT.content, instructions: "" },
+    });
     renderInApp(<AgentView />);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: /Clips no longer than 30 seconds/ }));
@@ -154,7 +157,7 @@ describe("the Agent page", () => {
   test("a member reads it all but changes nothing", async () => {
     hosted();
     serve();
-    answerQuery(api.teamAgent.get, { ...AGENT, canEdit: false });
+    answerQuery(api.agent.teamAgent.get, { ...AGENT, canEdit: false });
     renderInApp(<AgentView />);
     expect(screen.getByRole("textbox", { name: "Instructions" })).toHaveAttribute("readonly");
     expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
@@ -168,7 +171,7 @@ describe("the Agent page", () => {
 
   describe("Studio", () => {
     test("with Studio off on the server, the page says nothing about it", async () => {
-      answerQuery(api.agentStudio.access, {
+      answerQuery(api.agent.agentStudio.access, {
         edition: "self-hosted",
         canOpen: true,
         address: "https://agent.example.test/studio",
@@ -183,7 +186,7 @@ describe("the Agent page", () => {
 
     test("says why Studio did not open when sent back", () => {
       window.history.replaceState(null, "", "/agent?studio=not-allowed");
-      answerQuery(api.agentStudio.access, {
+      answerQuery(api.agent.agentStudio.access, {
         edition: "self-hosted",
         canOpen: false,
         address: null,
@@ -201,7 +204,7 @@ describe("the Agent page", () => {
     test("an earlier version is put back into the draft, not published", async () => {
       hosted();
       serve();
-      answerQuery(api.teamAgent.version, ({ number }: Record<string, unknown>) => ({
+      answerQuery(api.agent.teamAgent.version, ({ number }: Record<string, unknown>) => ({
         number,
         note: null,
         byName: "Jordan Lee",
@@ -226,12 +229,12 @@ describe("the Agent page", () => {
 
       await user.click(within(first).getByRole("button", { name: "Put Back" }));
       await waitFor(() =>
-        expect(mutationOf(api.teamAgent.restore)).toHaveBeenCalledWith({
+        expect(mutationOf(api.agent.teamAgent.restore)).toHaveBeenCalledWith({
           organizationId: TEAM.id,
           number: 1,
         }),
       );
-      expect(mutationOf(api.teamAgent.publish)).not.toHaveBeenCalled();
+      expect(mutationOf(api.agent.teamAgent.publish)).not.toHaveBeenCalled();
     });
   });
 });

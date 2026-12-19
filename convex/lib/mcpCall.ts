@@ -101,10 +101,10 @@ function workflowReview(review: Record<string, unknown>) {
 /** The tools for automations, runs, approvals and workflows. */
 const TOOLS: Record<string, McpTool> = {
   list_automations: async ({ ctx, organizationId }) => {
-    return await ctx.runQuery(internal.mcp.automations, { organizationId });
+    return await ctx.runQuery(internal.mcp.mcp.automations, { organizationId });
   },
   describe_automation: async ({ ctx, organizationId, automation, caller }) => {
-    const described = await ctx.runQuery(internal.automationsForAgent.describeAs, {
+    const described = await ctx.runQuery(internal.agent.automationsForAgent.describeAs, {
       organizationId,
       automationId: automation(),
     });
@@ -121,7 +121,7 @@ const TOOLS: Record<string, McpTool> = {
     };
   },
   list_step_types: async ({ ctx, organizationId, caller }) => {
-    const listed = await ctx.runQuery(internal.automationsForAgent.nodeTypesAs, {
+    const listed = await ctx.runQuery(internal.agent.automationsForAgent.nodeTypesAs, {
       organizationId,
       type: "",
     });
@@ -135,7 +135,7 @@ const TOOLS: Record<string, McpTool> = {
     if (caller.chatgpt && !allowedInChatgpt(type)) {
       throw new ToolSaid(`${NOT_IN_CHATGPT} ${type} is not one of them.`);
     }
-    return await ctx.runQuery(internal.automationsForAgent.nodeTypesAs, {
+    return await ctx.runQuery(internal.agent.automationsForAgent.nodeTypesAs, {
       organizationId,
       type,
     });
@@ -143,7 +143,7 @@ const TOOLS: Record<string, McpTool> = {
   create_automation: async ({ ctx, organizationId, userId, args }) => {
     const named = text(args.name);
     if (!named) throw new ToolSaid("Give the automation a name.");
-    const id = await ctx.runMutation(internal.automationsForAgent.createAs, {
+    const id = await ctx.runMutation(internal.agent.automationsForAgent.createAs, {
       organizationId,
       userId,
       name: named,
@@ -182,7 +182,7 @@ const TOOLS: Record<string, McpTool> = {
         );
       }
     }
-    const changed = await ctx.runMutation(internal.automationsForAgent.changeAs, {
+    const changed = await ctx.runMutation(internal.agent.automationsForAgent.changeAs, {
       organizationId,
       userId,
       automationId: id,
@@ -192,7 +192,7 @@ const TOOLS: Record<string, McpTool> = {
     return { automation_id: id, address: automationLink(id), ...changed };
   },
   publish_automation: async ({ ctx, organizationId, userId, automation, caller }) => {
-    return await ctx.runMutation(internal.mcp.publish, {
+    return await ctx.runMutation(internal.mcp.mcp.publish, {
       organizationId,
       userId,
       automationId: automation(),
@@ -206,7 +206,7 @@ const TOOLS: Record<string, McpTool> = {
       // From then on it runs by itself, so the person says so in the chat first.
       const answer = context.answers.switch_on;
       if (!answer) {
-        const brief = await ctx.runQuery(internal.mcp.brief, {
+        const brief = await ctx.runQuery(internal.mcp.mcp.brief, {
           organizationId,
           automationId: id,
         });
@@ -222,7 +222,7 @@ const TOOLS: Record<string, McpTool> = {
         throw new ToolSaid("The person chose not to switch it on, so it stays off.");
       }
     }
-    return await ctx.runMutation(internal.mcp.setOn, {
+    return await ctx.runMutation(internal.mcp.mcp.setOn, {
       organizationId,
       automationId: id,
       on: args.on,
@@ -230,7 +230,7 @@ const TOOLS: Record<string, McpTool> = {
     });
   },
   list_approvals: async ({ ctx, organizationId, userId }) => {
-    return await ctx.runQuery(internal.mcp.approvals, { organizationId, userId });
+    return await ctx.runQuery(internal.mcp.mcp.approvals, { organizationId, userId });
   },
   decide_approval: async ({ ctx, organizationId, userId, args, context }) => {
     const approvalId = text(args.approval_id);
@@ -242,7 +242,7 @@ const TOOLS: Record<string, McpTool> = {
     if (args.decision === "send_back" && reason === undefined && context.forms) {
       const answer = context.answers.send_back;
       if (!answer) {
-        const brief = await ctx.runQuery(internal.mcp.approvalBrief, {
+        const brief = await ctx.runQuery(internal.mcp.mcp.approvalBrief, {
           organizationId,
           approvalId,
         });
@@ -260,7 +260,7 @@ const TOOLS: Record<string, McpTool> = {
       }
       reason = answerText(answer.content.reason);
     }
-    return await ctx.runMutation(internal.mcp.decide, {
+    return await ctx.runMutation(internal.mcp.mcp.decide, {
       organizationId,
       userId,
       approvalId,
@@ -269,7 +269,7 @@ const TOOLS: Record<string, McpTool> = {
     });
   },
   list_uploads: async ({ ctx, organizationId, args }) => {
-    return await ctx.runQuery(internal.mcp.uploads, {
+    return await ctx.runQuery(internal.mcp.mcp.uploads, {
       organizationId,
       limit: count(args.limit, 20, 50),
     });
@@ -281,7 +281,7 @@ const TOOLS: Record<string, McpTool> = {
     if (!uploadId && !fileUrl && context.forms) {
       const answer = context.answers.file;
       if (!answer) {
-        const brief = await ctx.runQuery(internal.mcp.brief, {
+        const brief = await ctx.runQuery(internal.mcp.mcp.brief, {
           organizationId,
           automationId: id,
         });
@@ -293,7 +293,7 @@ const TOOLS: Record<string, McpTool> = {
       uploadId = text(answer.content.upload_id);
       fileUrl = uploadId ? undefined : text(answer.content.file_url);
     }
-    const started = await ctx.runMutation(internal.mcp.start, {
+    const started = await ctx.runMutation(internal.mcp.mcp.start, {
       organizationId,
       startedBy: userId,
       automationId: id,
@@ -318,10 +318,10 @@ const TOOLS: Record<string, McpTool> = {
   check_run: async ({ ctx, organizationId, userId, args }) => {
     const runId = text(args.run_id);
     if (!runId) throw new ToolSaid("run_id is needed.");
-    return await ctx.runQuery(internal.mcp.run, { organizationId, runId, userId });
+    return await ctx.runQuery(internal.mcp.mcp.run, { organizationId, runId, userId });
   },
   list_runs: async ({ ctx, organizationId, args }) => {
-    return await ctx.runQuery(internal.mcp.runs, {
+    return await ctx.runQuery(internal.mcp.mcp.runs, {
       organizationId,
       automationId: text(args.automation_id),
       limit: count(args.limit, 10, 50),
@@ -376,7 +376,7 @@ const runStepTool =
   (type: string): McpTool =>
   async ({ ctx, organizationId, userId, args }) => {
     const { upload_id, file_url, ...settings } = args;
-    return await ctx.runMutation(internal.mcp.startStep, {
+    return await ctx.runMutation(internal.mcp.mcp.startStep, {
       organizationId,
       startedBy: userId,
       type,

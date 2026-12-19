@@ -81,7 +81,7 @@ type ClientLookup = (resourceId: string, session: DashSession) => Promise<string
 const clientFromDashboard: ClientLookup = async (resourceId, session) => {
   if (!session.screen || !session.organizationId) return null;
   const { client } = dashFor(resourceId);
-  const found = (await client.query(dash.agentScreen.clientOf, {
+  const found = (await client.query(dash.agent.agentScreen.clientOf, {
     organizationId: session.organizationId,
     kind: session.screen.kind,
     id: session.screen.id,

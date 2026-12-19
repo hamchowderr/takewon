@@ -2,7 +2,7 @@ import type { Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { requireMember } from "../authz";
 import { briefOf } from "../library";
-import { signAgentToken } from "../../reviewAgent";
+import { signAgentToken } from "../../agent/reviewAgent";
 import { chaptersOf, fail, takesOf } from "./board";
 
 const SCENES_TIMEOUT_MS = 120_000;

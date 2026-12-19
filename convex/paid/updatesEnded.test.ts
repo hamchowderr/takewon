@@ -108,7 +108,7 @@ describe("a paid key whose updates ended", () => {
     build.date = UPDATES_UNTIL + DAY;
     copyWithKey(vectors.keys.paid.key);
     const { rosa } = await copy();
-    const view = await rosa.as.query(api.licence.get, {});
+    const view = await rosa.as.query(api.licence.licence.get, {});
     expect(view?.updatesEnded).toBe(UPDATES_UNTIL);
     expect(view?.lockedByUpdates).toContain("sharing");
     expect(view?.key.edition).toBe("paid");

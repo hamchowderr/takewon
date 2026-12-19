@@ -107,14 +107,14 @@ export function serve({
 }
 
 export function hosted() {
-  answerQuery(api.agentStudio.access, { edition: "hosted", canOpen: false, address: null });
+  answerQuery(api.agent.agentStudio.access, { edition: "hosted", canOpen: false, address: null });
 }
 
 /** What every Agent page test starts from: the team's agent, members and clients. */
 export function setUpAgentPage() {
   resetConvex();
   window.history.replaceState(null, "", "/agent");
-  answerQuery(api.teamAgent.get, AGENT);
+  answerQuery(api.agent.teamAgent.get, AGENT);
   answerQuery(api.teams.members, [{ userId: "user_1", name: "Jordan Lee" }]);
   answerQuery(api.clients.list, [{ _id: "client_1", name: "Harbour Bakery" }]);
 }

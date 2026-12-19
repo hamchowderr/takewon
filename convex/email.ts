@@ -266,7 +266,7 @@ export const sendLicenceKey = internalAction({
       console.warn("Email is not set up, so a licence key was issued but not emailed.");
       return;
     }
-    const licence = await ctx.runQuery(internal.licenceIssuing.forEmail, args);
+    const licence = await ctx.runQuery(internal.licence.licenceIssuing.forEmail, args);
     if (!licence || licence.emailedAt) return;
     await deliver(ctx, sending, {
       to: licence.email,
@@ -281,7 +281,7 @@ export const sendLicenceKey = internalAction({
         emailBranding(sending.fromName),
       ),
     });
-    await ctx.runMutation(internal.licenceIssuing.markEmailed, args);
+    await ctx.runMutation(internal.licence.licenceIssuing.markEmailed, args);
   },
 });
 

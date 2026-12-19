@@ -1,7 +1,7 @@
 import { type AiUsage, costOfUsage, type Word, wordsFromSegments } from "@takewon/automation-core";
 import { type ActionCtx } from "../../_generated/server";
 import { joinWords, keepWords, MAX_WORDS } from "../moments";
-import { signAgentToken } from "../../reviewAgent";
+import { signAgentToken } from "../../agent/reviewAgent";
 
 // The model reads a long transcript; give it time.
 const AGENT_TIMEOUT_MS = 240_000;

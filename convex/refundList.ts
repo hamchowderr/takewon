@@ -3,7 +3,7 @@ import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
-import { DEFAULT_LICENCE_SERVICE_URL } from "./freeKey";
+import { DEFAULT_LICENCE_SERVICE_URL } from "./licence/freeKey";
 import { gatesOn } from "./lib/plan";
 
 /**

@@ -120,8 +120,8 @@ function Studio({ studioHref }: { studioHref: { href: string; newTab: boolean } 
 /** The draft's two ways out: publish it with a note, or throw it away. */
 function Draft({ agent }: { agent: LoadedAgent }) {
   const team = useActiveTeam();
-  const publish = useMutation(api.teamAgent.publish);
-  const discard = useMutation(api.teamAgent.discardDraft);
+  const publish = useMutation(api.agent.teamAgent.publish);
+  const discard = useMutation(api.agent.teamAgent.discardDraft);
   const [open, setOpen] = useState(false);
   const [throwing, setThrowing] = useState(false);
   const [note, setNote] = useState("");
