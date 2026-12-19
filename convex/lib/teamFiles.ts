@@ -45,8 +45,8 @@ export const fail = (code: string, message: string) => new ConvexError({ code, m
 export async function bucketOf(ctx: ActionCtx, organizationId: string): Promise<Bucket> {
   // Side by side: each is a round trip to the backend, and the folder waits on both.
   const [, storage] = await Promise.all([
-    ctx.runQuery(internal.storage.authorize, { organizationId, managersOnly: false }),
-    ctx.runQuery(internal.storage.load, { organizationId }),
+    ctx.runQuery(internal.library.storage.authorize, { organizationId, managersOnly: false }),
+    ctx.runQuery(internal.library.storage.load, { organizationId }),
   ]);
   if (!storage) throw fail("no_storage", "Connect your toolkit first.");
   return await bucketFor(storage);
@@ -188,9 +188,12 @@ export async function relocate(
 
   const moves = copies.map((copy) => ({ ...copy, etag: etags.get(copy.to) ?? "" }));
   for (const part of chunks(moves)) {
-    await ctx.runMutation(internal.fileRecords.followRecords, { organizationId, moves: part });
+    await ctx.runMutation(internal.library.fileRecords.followRecords, {
+      organizationId,
+      moves: part,
+    });
   }
-  await ctx.runMutation(internal.fileRecords.followLinks, {
+  await ctx.runMutation(internal.library.fileRecords.followLinks, {
     organizationId,
     moves: moves.map(({ from, to }) => ({ from, to })),
     folders: pairs.filter(({ from }) => isFolderKey(from)),

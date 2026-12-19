@@ -43,8 +43,8 @@ const pause = (ms: number, stop: AbortSignal) =>
 export function ComputerLink() {
   const team = useActiveTeam();
   const convex = useConvex();
-  const startUpload = useAction(api.files.startUpload);
-  const finishUpload = useMutation(api.storage.finishUpload);
+  const startUpload = useAction(api.library.files.startUpload);
+  const finishUpload = useMutation(api.library.storage.finishUpload);
   const fromDisk = useSendFromDisk();
 
   // The loop reads the newest of these, so a team switch or re-render never restarts it.

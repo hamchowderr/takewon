@@ -4,7 +4,7 @@ import { type QueryCtx } from "../../_generated/server";
 import { handOutputNames, outputNamesOf } from "../outputs";
 import { waitReason } from "../queue";
 
-import { COULD_NOT_BRING_IN, shownFailure, siteOf } from "../../links";
+import { COULD_NOT_BRING_IN, shownFailure, siteOf } from "../../library/links";
 
 /** What the browser may see: everything except the webhook token. */
 type Wait = Awaited<ReturnType<typeof waitReason>>;

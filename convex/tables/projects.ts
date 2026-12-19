@@ -128,7 +128,7 @@ export const projectsTables = {
     .index("by_chapter", ["chapterId"])
     .index("by_organization", ["organizationId"]),
 
-  // A take's page recording (convex/pageRecordings.ts): the page it starts on, what to
+  // A take's page recording (convex/library/pageRecordings.ts): the page it starts on, what to
   // show, the saved sign-in to open it with, and the click path the agent worked out, kept
   // so the take can be recorded again the same way. One row per take, the latest.
   takeRecordings: defineTable({

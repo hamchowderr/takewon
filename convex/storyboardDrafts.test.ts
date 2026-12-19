@@ -64,7 +64,7 @@ async function studio() {
     });
 
   const draft = (libraryItemId: Id<"libraryItems">) =>
-    maya.as.query(api.storyboards.forUpload, { libraryItemId });
+    maya.as.query(api.storyboards.storyboards.forUpload, { libraryItemId });
   return { t, team, maya, olu, transcribed, draft };
 }
 
@@ -73,11 +73,11 @@ describe("every upload gets a storyboard drafted from what was said", () => {
     const { t, maya, transcribed, draft } = await studio();
     const { itemId, uploadId } = await transcribed("lesson.mp4");
     // The file's page says the storyboard is still being drafted, then that it is in.
-    expect(await maya.as.query(api.library.get, { itemId })).toMatchObject({
+    expect(await maya.as.query(api.library.library.get, { itemId })).toMatchObject({
       storyboardDrafted: false,
     });
-    await t.mutation(internal.storyboards.draftForUpload, { itemId });
-    expect(await maya.as.query(api.library.get, { itemId })).toMatchObject({
+    await t.mutation(internal.storyboards.storyboards.draftForUpload, { itemId });
+    expect(await maya.as.query(api.library.library.get, { itemId })).toMatchObject({
       storyboardDrafted: true,
     });
 
@@ -139,7 +139,7 @@ describe("every upload gets a storyboard drafted from what was said", () => {
         return jobId;
       });
       expect(await draft(itemId)).toBeNull();
-      await t.mutation(internal.libraryTranscripts.saveTranscript, {
+      await t.mutation(internal.library.libraryTranscripts.saveTranscript, {
         itemId,
         jobId,
         ok: true,
@@ -152,11 +152,11 @@ describe("every upload gets a storyboard drafted from what was said", () => {
       expect(board.chapters[0]!.takes.map((take) => take.line)).toEqual(["Hello and welcome."]);
 
       // Drafting again on its own leaves the team's changes alone.
-      await maya.as.mutation(api.storyboards.renameChapter, {
+      await maya.as.mutation(api.storyboards.storyboards.renameChapter, {
         chapterId: board.chapters[0]!._id,
         title: "Opening",
       });
-      await t.mutation(internal.storyboards.draftForUpload, { itemId });
+      await t.mutation(internal.storyboards.storyboards.draftForUpload, { itemId });
       expect((await draft(itemId))!.chapters[0]!.title).toBe("Opening");
     } finally {
       vi.useRealTimers();
@@ -166,13 +166,13 @@ describe("every upload gets a storyboard drafted from what was said", () => {
   test("can be drafted again from the transcript, in place of the one there", async () => {
     const { t, maya, transcribed, draft } = await studio();
     const { itemId } = await transcribed("lesson.mp4");
-    await t.mutation(internal.storyboards.draftForUpload, { itemId });
+    await t.mutation(internal.storyboards.storyboards.draftForUpload, { itemId });
     const before = (await draft(itemId))!;
-    await maya.as.mutation(api.storyboards.renameChapter, {
+    await maya.as.mutation(api.storyboards.storyboards.renameChapter, {
       chapterId: before.chapters[0]!._id,
       title: "Opening",
     });
-    await maya.as.mutation(api.storyboards.draftAgain, { libraryItemId: itemId });
+    await maya.as.mutation(api.storyboards.storyboards.draftAgain, { libraryItemId: itemId });
     expect((await draft(itemId))!.chapters[0]!.title).toBe("Welcome to the course");
   });
 
@@ -183,16 +183,16 @@ describe("every upload gets a storyboard drafted from what was said", () => {
       const one = await transcribed("one.mp4");
       const two = await transcribed("two.mp4");
       const waiting = await transcribed("three.mp4", { transcript: { status: "working", at: 1 } });
-      expect(await maya.as.mutation(api.storyboards.catchUpDrafts, { organizationId: team })).toBe(
-        2,
-      );
+      expect(
+        await maya.as.mutation(api.storyboards.storyboards.catchUpDrafts, { organizationId: team }),
+      ).toBe(2);
       await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1_000));
       expect(await draft(one.itemId)).not.toBeNull();
       expect(await draft(two.itemId)).not.toBeNull();
       expect(await draft(waiting.itemId)).toBeNull();
-      expect(await maya.as.mutation(api.storyboards.catchUpDrafts, { organizationId: team })).toBe(
-        0,
-      );
+      expect(
+        await maya.as.mutation(api.storyboards.storyboards.catchUpDrafts, { organizationId: team }),
+      ).toBe(0);
     } finally {
       vi.useRealTimers();
     }
@@ -201,8 +201,8 @@ describe("every upload gets a storyboard drafted from what was said", () => {
   test("goes with the upload when the upload is removed", async () => {
     const { t, maya, transcribed } = await studio();
     const { itemId } = await transcribed("lesson.mp4");
-    await t.mutation(internal.storyboards.draftForUpload, { itemId });
-    await maya.as.mutation(api.library.remove, { itemId });
+    await t.mutation(internal.storyboards.storyboards.draftForUpload, { itemId });
+    await maya.as.mutation(api.library.library.remove, { itemId });
     const left = await t.run(async (ctx) => ({
       boards: await ctx.db.query("storyboards").collect(),
       takes: await ctx.db.query("storyboardTakes").collect(),
@@ -213,14 +213,18 @@ describe("every upload gets a storyboard drafted from what was said", () => {
   test("another team cannot read it or catch it up", async () => {
     const { t, team, olu, transcribed } = await studio();
     const { itemId } = await transcribed("lesson.mp4");
-    await t.mutation(internal.storyboards.draftForUpload, { itemId });
-    expect(await olu.as.query(api.storyboards.forUpload, { libraryItemId: itemId })).toBeNull();
-    expect(await olu.as.query(api.storyboards.uploadDrafts, { organizationId: team })).toEqual([]);
+    await t.mutation(internal.storyboards.storyboards.draftForUpload, { itemId });
+    expect(
+      await olu.as.query(api.storyboards.storyboards.forUpload, { libraryItemId: itemId }),
+    ).toBeNull();
+    expect(
+      await olu.as.query(api.storyboards.storyboards.uploadDrafts, { organizationId: team }),
+    ).toEqual([]);
     await expect(
-      olu.as.mutation(api.storyboards.catchUpDrafts, { organizationId: team }),
+      olu.as.mutation(api.storyboards.storyboards.catchUpDrafts, { organizationId: team }),
     ).rejects.toThrow();
     await expect(
-      olu.as.mutation(api.storyboards.draftAgain, { libraryItemId: itemId }),
+      olu.as.mutation(api.storyboards.storyboards.draftAgain, { libraryItemId: itemId }),
     ).rejects.toThrow();
   });
 });
@@ -231,30 +235,30 @@ describe("a project gathers the drafts of several uploads", () => {
     const first = await transcribed("part one.mp4");
     const second = await transcribed("part two.mp4");
     for (const one of [first, second]) {
-      await t.mutation(internal.storyboards.draftForUpload, { itemId: one.itemId });
+      await t.mutation(internal.storyboards.storyboards.draftForUpload, { itemId: one.itemId });
     }
-    const projectId = await maya.as.mutation(api.projects.create, {
+    const projectId = await maya.as.mutation(api.storyboards.projects.create, {
       organizationId: team,
       name: "The course",
       package: "blank",
     });
     expect(
-      (await maya.as.query(api.storyboards.uploadDrafts, { organizationId: team })).map(
+      (await maya.as.query(api.storyboards.storyboards.uploadDrafts, { organizationId: team })).map(
         (draft) => draft.title,
       ),
     ).toEqual(["part two.mp4", "part one.mp4"]);
 
     expect(
-      await maya.as.mutation(api.storyboards.gatherUploadDraft, {
+      await maya.as.mutation(api.storyboards.storyboards.gatherUploadDraft, {
         projectId,
         libraryItemId: first.itemId,
       }),
     ).toEqual({ chapters: 2, takes: 4 });
-    await maya.as.mutation(api.storyboards.gatherUploadDraft, {
+    await maya.as.mutation(api.storyboards.storyboards.gatherUploadDraft, {
       projectId,
       libraryItemId: second.itemId,
     });
-    const board = (await maya.as.query(api.storyboards.get, { projectId }))!;
+    const board = (await maya.as.query(api.storyboards.storyboards.get, { projectId }))!;
     expect(board.aspect).toBe("9:16");
     expect(board.source).toBe("Gathered from part one.mp4");
     expect(board.chapters).toHaveLength(4);
@@ -265,7 +269,7 @@ describe("a project gathers the drafts of several uploads", () => {
     ]);
 
     await expect(
-      olu.as.mutation(api.storyboards.gatherUploadDraft, {
+      olu.as.mutation(api.storyboards.storyboards.gatherUploadDraft, {
         projectId,
         libraryItemId: first.itemId,
       }),
@@ -275,15 +279,18 @@ describe("a project gathers the drafts of several uploads", () => {
   test("an empty storyboard just started gives its blank chapter up to the draft", async () => {
     const { t, team, maya, transcribed } = await studio();
     const { itemId } = await transcribed("lesson.mp4");
-    await t.mutation(internal.storyboards.draftForUpload, { itemId });
-    const projectId = await maya.as.mutation(api.projects.create, {
+    await t.mutation(internal.storyboards.storyboards.draftForUpload, { itemId });
+    const projectId = await maya.as.mutation(api.storyboards.projects.create, {
       organizationId: team,
       name: "The course",
       package: "blank",
     });
-    await maya.as.mutation(api.storyboards.create, { projectId });
-    await maya.as.mutation(api.storyboards.gatherUploadDraft, { projectId, libraryItemId: itemId });
-    const board = (await maya.as.query(api.storyboards.get, { projectId }))!;
+    await maya.as.mutation(api.storyboards.storyboards.create, { projectId });
+    await maya.as.mutation(api.storyboards.storyboards.gatherUploadDraft, {
+      projectId,
+      libraryItemId: itemId,
+    });
+    const board = (await maya.as.query(api.storyboards.storyboards.get, { projectId }))!;
     expect(board.chapters.map((chapter) => chapter.title)).toEqual([
       "Welcome to the course",
       "Step two is the upload",
@@ -317,9 +324,12 @@ describe("suggesting scenes", () => {
   async function drafted() {
     const studied = await studio();
     const { itemId } = await studied.transcribed("lesson.mp4");
-    const storyboardId = (await studied.t.mutation(internal.storyboards.draftForUpload, {
-      itemId,
-    }))!;
+    const storyboardId = (await studied.t.mutation(
+      internal.storyboards.storyboards.draftForUpload,
+      {
+        itemId,
+      },
+    ))!;
     return { ...studied, itemId, storyboardId };
   }
 
@@ -341,7 +351,9 @@ describe("suggesting scenes", () => {
         }) +
         "\n```",
     });
-    expect(await maya.as.action(api.storyboards.suggestScenes, { storyboardId })).toEqual({
+    expect(
+      await maya.as.action(api.storyboards.storyboards.suggestScenes, { storyboardId }),
+    ).toEqual({
       scenes: 2,
       titles: 2,
     });
@@ -378,24 +390,27 @@ describe("suggesting scenes", () => {
     process.env.MASTRA_JWT_SECRET = "a-shared-secret-for-the-agent-server";
     const { maya, itemId, storyboardId } = await drafted();
     const sent = agentAnswers({ answer: JSON.stringify({ chapters: [], scenes: [] }) });
-    await maya.as.action(api.storyboards.suggestScenes, { storyboardId });
+    await maya.as.action(api.storyboards.storyboards.suggestScenes, { storyboardId });
     expect(sent[0]).not.toHaveProperty("brief");
-    await maya.as.mutation(api.library.setBrief, { itemId, brief: "Mostly screen, little face." });
-    await maya.as.action(api.storyboards.suggestScenes, { storyboardId });
+    await maya.as.mutation(api.library.library.setBrief, {
+      itemId,
+      brief: "Mostly screen, little face.",
+    });
+    await maya.as.action(api.storyboards.storyboards.suggestScenes, { storyboardId });
     expect(sent[1]?.brief).toBe("Mostly screen, little face.");
   });
 
   test("says plainly when the agent is not set up or does not answer", async () => {
     const { maya, storyboardId } = await drafted();
-    await expect(maya.as.action(api.storyboards.suggestScenes, { storyboardId })).rejects.toThrow(
-      /AGENT_URL/,
-    );
+    await expect(
+      maya.as.action(api.storyboards.storyboards.suggestScenes, { storyboardId }),
+    ).rejects.toThrow(/AGENT_URL/);
     process.env.AGENT_URL = AGENT_URL;
     process.env.MASTRA_JWT_SECRET = "a-shared-secret-for-the-agent-server";
     agentAnswers({ error: "The model did not answer." }, 502);
-    await expect(maya.as.action(api.storyboards.suggestScenes, { storyboardId })).rejects.toThrow(
-      /did not answer/,
-    );
+    await expect(
+      maya.as.action(api.storyboards.storyboards.suggestScenes, { storyboardId }),
+    ).rejects.toThrow(/did not answer/);
   });
 
   test("another team cannot ask", async () => {
@@ -403,7 +418,9 @@ describe("suggesting scenes", () => {
     process.env.MASTRA_JWT_SECRET = "a-shared-secret-for-the-agent-server";
     const { olu, storyboardId } = await drafted();
     const sent = agentAnswers({ answer: "{}" });
-    await expect(olu.as.action(api.storyboards.suggestScenes, { storyboardId })).rejects.toThrow();
+    await expect(
+      olu.as.action(api.storyboards.storyboards.suggestScenes, { storyboardId }),
+    ).rejects.toThrow();
     expect(sent).toHaveLength(0);
   });
 });

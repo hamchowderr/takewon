@@ -11,23 +11,23 @@ import { FilesPage } from "./files-page";
 beforeEach(() => {
   place.pathname = "/files";
   place.search = "";
-  answerQuery(api.storage.get, {
+  answerQuery(api.library.storage.get, {
     bucket: "takewon",
     publicUrl: null,
     baseUrl: "https://t.example",
   });
-  answerQuery(api.storage.listUploads, []);
-  answerQuery(api.files.detailsIn, []);
-  answerQuery(api.files.savedListing, null);
-  actionOf(api.files.list).mockResolvedValue({
+  answerQuery(api.library.storage.listUploads, []);
+  answerQuery(api.library.files.detailsIn, []);
+  answerQuery(api.library.files.savedListing, null);
+  actionOf(api.library.files.list).mockResolvedValue({
     bucket: "takewon",
     folders: [{ key: "Finished/", name: "Finished" }],
     files: [],
     next: null,
   });
   answerQuery(api.automations.automations.list, [{ _id: "auto_1", name: "Shorts" }]);
-  answerQuery(api.outputs.byRun, []);
-  answerQuery(api.outputs.byHand, []);
+  answerQuery(api.library.outputs.byRun, []);
+  answerQuery(api.library.outputs.byHand, []);
 });
 
 describe("Files", () => {
@@ -47,21 +47,21 @@ describe("Files", () => {
   });
 
   test("shows the folder as it was last read at once, while the bucket is read again", async () => {
-    answerQuery(api.files.savedListing, {
+    answerQuery(api.library.files.savedListing, {
       folders: [{ key: "Uploads/", name: "Uploads" }],
       files: [],
       next: null,
       readAt: 1,
     });
     // The bucket has not answered yet.
-    actionOf(api.files.list).mockReturnValue(new Promise(() => {}));
+    actionOf(api.library.files.list).mockReturnValue(new Promise(() => {}));
     renderInApp(<FilesPage />);
     expect(await screen.findByText("Uploads")).toBeInTheDocument();
     expect(screen.queryByText("Finished")).not.toBeInTheDocument();
   });
 
   test("swaps in the fresh listing once the bucket answers", async () => {
-    answerQuery(api.files.savedListing, {
+    answerQuery(api.library.files.savedListing, {
       folders: [{ key: "Uploads/", name: "Uploads" }],
       files: [],
       next: null,

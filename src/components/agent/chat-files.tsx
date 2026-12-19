@@ -54,10 +54,10 @@ export function chatFileProblem(file: { size: number; type: string; name: string
  */
 export function useStoreChatFiles() {
   const team = useActiveTeam();
-  const startUpload = useAction(api.storage.startUpload);
+  const startUpload = useAction(api.library.storage.startUpload);
   const sendFile = useSendFile();
-  const finishUpload = useMutation(api.storage.finishUpload);
-  const removeUpload = useMutation(api.storage.removeUpload);
+  const finishUpload = useMutation(api.library.storage.finishUpload);
+  const removeUpload = useMutation(api.library.storage.removeUpload);
 
   return useCallback(
     async (files: FileUIPart[]): Promise<FileUIPart[] | null> => {
@@ -112,7 +112,7 @@ export function ChatFile({
   filename?: string;
 }) {
   const uploadId = chatUploadOf(link);
-  const linkFor = useAction(api.storage.linkFor);
+  const linkFor = useAction(api.library.storage.linkFor);
   const [url, setUrl] = useState<string | undefined>(undefined);
   useEffect(() => {
     if (!uploadId) return;

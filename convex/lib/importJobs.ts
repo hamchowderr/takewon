@@ -71,5 +71,5 @@ export async function onImportJobFinished(
   if (upload.status === "ready") return;
   await ctx.db.patch(upload._id, { status: "ready" });
   await addUploadToLibrary(ctx, { ...upload, status: "ready" });
-  await ctx.scheduler.runAfter(0, internal.storage.readDetails, { uploadId: upload._id });
+  await ctx.scheduler.runAfter(0, internal.library.storage.readDetails, { uploadId: upload._id });
 }

@@ -25,7 +25,7 @@ import { failStep } from "./stepFail";
 
 /**
  * The Carousel From A Video step in a run, after the AI has written its slides ("pick",
- * convex/moments.ts). Each video's slides are checked against its words; for the layouts
+ * convex/library/moments.ts). Each video's slides are checked against its words; for the layouts
  * with a picture, a frame is taken from each video at the moment each slide was said
  * ("frames"); then the toolkit draws each carousel in the team's brand ("render"), and the
  * slides and the PDF are the step's files.

@@ -291,7 +291,7 @@ async function saveIfWorking(
     createdBy: args.createdBy,
   });
   // The team's own folder in the bucket, ready for Files (see lib/bucket.ts).
-  await ctx.scheduler.runAfter(0, internal.files.settleTeamFolder, {
+  await ctx.scheduler.runAfter(0, internal.library.files.settleTeamFolder, {
     organizationId: args.organizationId,
   });
   return result;
@@ -412,7 +412,7 @@ export const save = internalMutation({
       old?.storage &&
       (old.storage.bucket !== args.storage.bucket || old.storage.endpoint !== args.storage.endpoint)
     ) {
-      await ctx.scheduler.runAfter(0, internal.leftBehind.mark, {
+      await ctx.scheduler.runAfter(0, internal.library.leftBehind.mark, {
         organizationId: args.organizationId,
         left: {
           hosted: isOurs(old.baseUrl),

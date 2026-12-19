@@ -25,8 +25,8 @@ describe("Settings, B-Roll", () => {
   });
 
   test("says how much of the library is ready, and looks at the rest", async () => {
-    answerQuery(api.broll.status, status);
-    const look = actionOf(api.broll.lookThroughLibrary);
+    answerQuery(api.library.broll.status, status);
+    const look = actionOf(api.library.broll.lookThroughLibrary);
     look.mockResolvedValue(2);
     renderInApp(<BrollCard />);
     expect(screen.getByText("4 videos ready as B-Roll")).toBeInTheDocument();
@@ -37,14 +37,17 @@ describe("Settings, B-Roll", () => {
   });
 
   test("built-in stock needs nothing", () => {
-    answerQuery(api.broll.status, { ...status, keys: { pixabay: "built-in", pexels: "built-in" } });
+    answerQuery(api.library.broll.status, {
+      ...status,
+      keys: { pixabay: "built-in", pexels: "built-in" },
+    });
     renderInApp(<BrollCard />);
     expect(screen.getAllByText("Built in. Nothing to set up.")).toHaveLength(2);
     expect(screen.queryByPlaceholderText("Paste the key")).not.toBeInTheDocument();
   });
 
   test("on hosted, only the built-in stock shows and nobody is asked for a key", () => {
-    answerQuery(api.broll.status, {
+    answerQuery(api.library.broll.status, {
       ...status,
       hosted: true,
       keys: { pixabay: "built-in", pexels: "none" },
@@ -56,15 +59,15 @@ describe("Settings, B-Roll", () => {
   });
 
   test("on hosted with no built-in stock, the stock part is left out", () => {
-    answerQuery(api.broll.status, { ...status, hosted: true, manager: false });
+    answerQuery(api.library.broll.status, { ...status, hosted: true, manager: false });
     renderInApp(<BrollCard />);
     expect(screen.queryByText("Free stock")).toBeNull();
     expect(screen.queryByText("Only an owner or admin can add a key.")).toBeNull();
   });
 
   test("a team key is checked when it is saved, and a refused one says why", async () => {
-    answerQuery(api.broll.status, status);
-    const save = actionOf(api.broll.saveKey);
+    answerQuery(api.library.broll.status, status);
+    const save = actionOf(api.library.broll.saveKey);
     save.mockResolvedValueOnce({
       ok: false,
       detail: "Pixabay did not accept this key. Copy it again from your account.",
@@ -85,7 +88,7 @@ describe("Settings, B-Roll", () => {
   });
 
   test("members see where things stand but cannot add a key", () => {
-    answerQuery(api.broll.status, { ...status, manager: false });
+    answerQuery(api.library.broll.status, { ...status, manager: false });
     renderInApp(<BrollCard />);
     expect(screen.queryByRole("button", { name: /Look at/ })).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText("Paste the key")).not.toBeInTheDocument();

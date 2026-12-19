@@ -25,14 +25,14 @@ async function studio() {
   await connectToolkit(t, team, maya.id);
 
   const upload = async (fileName: string, skipAutomations?: Id<"automations">[]) => {
-    const { uploadId } = await maya.as.action(api.storage.startUpload, {
+    const { uploadId } = await maya.as.action(api.library.storage.startUpload, {
       organizationId: team,
       fileName,
       contentType: "video/mp4",
       size: 5000,
       ...(skipAutomations ? { skipAutomations } : {}),
     });
-    await maya.as.mutation(api.storage.finishUpload, { uploadId });
+    await maya.as.mutation(api.library.storage.finishUpload, { uploadId });
     return uploadId;
   };
   const itemOf = async (uploadId: Id<"uploads">) =>
@@ -93,7 +93,7 @@ describe("what starts on an upload", () => {
 
   test("ready-mades picked while setting up ask first", async () => {
     const { t, team, maya } = await studio();
-    const [made] = await maya.as.mutation(api.contentGoals.turnOn, {
+    const [made] = await maya.as.mutation(api.storyboards.contentGoals.turnOn, {
       organizationId: team,
       starterIds: ["coaching-session-pack"],
     });
@@ -107,13 +107,13 @@ describe("automations on a file", () => {
   test("lists runs on the upload with how they started and what they made, then suggestions", async () => {
     const { t, team, maya, stranger, upload, itemOf } = await studio();
     // A real ready-made, asking first, so it can run.
-    const [made] = await maya.as.mutation(api.contentGoals.turnOn, {
+    const [made] = await maya.as.mutation(api.storyboards.contentGoals.turnOn, {
       organizationId: team,
       starterIds: ["coaching-session-pack", "recording-pack"],
     });
     const uploadId = await upload("session.mp4");
     const item = await itemOf(uploadId);
-    const before = await maya.as.query(api.library.runsOnFile, { itemId: item._id });
+    const before = await maya.as.query(api.library.library.runsOnFile, { itemId: item._id });
     expect(before?.runs).toEqual([]);
     expect(before?.suggested.map((each) => each.name)).toEqual([
       "Coaching Session Pack",
@@ -121,7 +121,7 @@ describe("automations on a file", () => {
     ]);
 
     // Pressing Run starts it on this file, recorded against the upload.
-    const runId = await maya.as.mutation(internal.libraryJobs.startRunOn, {
+    const runId = await maya.as.mutation(internal.library.libraryJobs.startRunOn, {
       itemId: item._id,
       automationId: made.automationId!,
       fileUrl: "https://r2.example/session.mp4",
@@ -141,7 +141,7 @@ describe("automations on a file", () => {
         createdBy: null,
       } as never);
     });
-    const after = await maya.as.query(api.library.runsOnFile, { itemId: item._id });
+    const after = await maya.as.query(api.library.library.runsOnFile, { itemId: item._id });
     expect(after?.runs).toEqual([
       expect.objectContaining({
         _id: runId,
@@ -154,7 +154,9 @@ describe("automations on a file", () => {
     // It ran, so it is no longer suggested.
     expect(after?.suggested.map((each) => each.name)).toEqual(["Sermon, Webinar Or Lecture Pack"]);
     expect(
-      (await maya.as.query(api.library.runsOnUpload, { uploadId }))?.runs.map((run) => run._id),
+      (await maya.as.query(api.library.library.runsOnUpload, { uploadId }))?.runs.map(
+        (run) => run._id,
+      ),
     ).toEqual([runId]);
 
     // A run another one started counts as run on the file too.
@@ -168,14 +170,18 @@ describe("automations on a file", () => {
     });
     expect((await t.run((ctx) => ctx.db.get(child!)))?.uploadId).toBe(uploadId);
 
-    await expect(stranger.as.query(api.library.runsOnFile, { itemId: item._id })).rejects.toThrow();
+    await expect(
+      stranger.as.query(api.library.library.runsOnFile, { itemId: item._id }),
+    ).rejects.toThrow();
   });
 
   test("shows nothing for a file an automation made", async () => {
     const { t, team, maya, upload, itemOf, automation } = await studio();
     const uploadId = await upload("episode.mp4");
     const item = await itemOf(uploadId);
-    expect(await maya.as.query(api.library.runsOnFile, { itemId: item._id })).not.toBe(null);
+    expect(await maya.as.query(api.library.library.runsOnFile, { itemId: item._id })).not.toBe(
+      null,
+    );
     const automationId = await automation("Podcast clips", false);
     const runId = await t.run((ctx) =>
       ctx.db.insert("runs", {
@@ -193,6 +199,6 @@ describe("automations on a file", () => {
       }),
     );
     await t.run((ctx) => ctx.db.patch(item._id, { runId }));
-    expect(await maya.as.query(api.library.runsOnFile, { itemId: item._id })).toBe(null);
+    expect(await maya.as.query(api.library.library.runsOnFile, { itemId: item._id })).toBe(null);
   });
 });

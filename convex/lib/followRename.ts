@@ -65,7 +65,7 @@ export async function followStartRename(
     }
   }
   if (moves.length > 0) {
-    await ctx.scheduler.runAfter(0, internal.files.followRenamedFiles, {
+    await ctx.scheduler.runAfter(0, internal.library.files.followRenamedFiles, {
       organizationId: item.organizationId,
       moves,
     });

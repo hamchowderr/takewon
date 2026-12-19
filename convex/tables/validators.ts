@@ -488,7 +488,7 @@ export const chatAppValidator = v.union(
 
 /**
  * Set on an uploaded or library file left on a storage the team used before it switched
- * servers (convex/leftBehind.ts): which storage, so a file on the hosted storage can still
+ * servers (convex/library/leftBehind.ts): which storage, so a file on the hosted storage can still
  * be read from there, and one on another earlier storage is shown as out of reach.
  */
 export const storedOnValidator = v.object({

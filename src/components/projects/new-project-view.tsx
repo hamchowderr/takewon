@@ -32,7 +32,7 @@ const posthogConfigured = Boolean(
 export function NewProjectView({ clientId }: { clientId?: string }) {
   const team = useActiveTeam();
   const router = useRouter();
-  const create = useMutation(api.projects.create);
+  const create = useMutation(api.storyboards.projects.create);
   const clients = useQuery(api.clients.list, { organizationId: team.id });
   const [name, setName] = useState("");
   const [packageId, setPackageId] = useState(PACKAGES[0].id);

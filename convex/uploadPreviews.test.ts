@@ -48,7 +48,7 @@ describe("preview links for the Library", () => {
     const song = await add(team, "song.mp3", "audio/mpeg");
     const logo = await add(team, "logo.png", "image/png");
 
-    const links = await owner.as.action(api.storage.previewLinks, {
+    const links = await owner.as.action(api.library.storage.previewLinks, {
       organizationId: team,
       uploadIds: [talk, song, logo],
     });
@@ -81,7 +81,7 @@ describe("preview links for the Library", () => {
       details: { hasVideo: true },
     });
     const unread = await add(team, "notes", "application/octet-stream");
-    const links = await owner.as.action(api.storage.previewLinks, {
+    const links = await owner.as.action(api.library.storage.previewLinks, {
       organizationId: team,
       uploadIds: [read, unread],
     });
@@ -92,7 +92,7 @@ describe("preview links for the Library", () => {
     const { team, owner, add, toolkit } = await studio();
     const sending = await add(team, "big.mp4", "video/mp4", { status: "uploading" });
     const sheet = await add(team, "plan.pdf", "application/pdf");
-    const links = await owner.as.action(api.storage.previewLinks, {
+    const links = await owner.as.action(api.library.storage.previewLinks, {
       organizationId: team,
       uploadIds: [sending, sheet],
     });
@@ -104,7 +104,7 @@ describe("preview links for the Library", () => {
     const { team, owner, otherTeam, add } = await studio();
     const theirs = await add(otherTeam, "secret.mp4", "video/mp4");
     const ours = await add(team, "ours.mp4", "video/mp4");
-    const links = await owner.as.action(api.storage.previewLinks, {
+    const links = await owner.as.action(api.library.storage.previewLinks, {
       organizationId: team,
       uploadIds: [theirs, ours],
     });
@@ -115,14 +115,17 @@ describe("preview links for the Library", () => {
     const { team, outsider, add } = await studio();
     const ours = await add(team, "ours.mp4", "video/mp4");
     await expect(
-      outsider.as.action(api.storage.previewLinks, { organizationId: team, uploadIds: [ours] }),
+      outsider.as.action(api.library.storage.previewLinks, {
+        organizationId: team,
+        uploadIds: [ours],
+      }),
     ).rejects.toThrow();
   });
 
   test("the same file asked for twice is signed once", async () => {
     const { team, owner, add, toolkit } = await studio();
     const talk = await add(team, "talk.mp4", "video/mp4");
-    const links = await owner.as.action(api.storage.previewLinks, {
+    const links = await owner.as.action(api.library.storage.previewLinks, {
       organizationId: team,
       uploadIds: [talk, talk],
     });
@@ -138,7 +141,7 @@ describe("preview links for the Library", () => {
     const talk = await add(team, "talk.mp4", "video/mp4");
     const many = Array.from({ length: 26 }, () => talk) as Id<"uploads">[];
     await expect(
-      owner.as.action(api.storage.previewLinks, { organizationId: team, uploadIds: many }),
+      owner.as.action(api.library.storage.previewLinks, { organizationId: team, uploadIds: many }),
     ).rejects.toThrow(/up to 25/);
   });
 
@@ -148,7 +151,7 @@ describe("preview links for the Library", () => {
     const member = await addPerson(t, "Ana Lopez", [fresh], "owner");
     const talk = await add(fresh, "talk.mp4", "video/mp4");
     expect(
-      await member.as.action(api.storage.previewLinks, {
+      await member.as.action(api.library.storage.previewLinks, {
         organizationId: fresh,
         uploadIds: [talk],
       }),

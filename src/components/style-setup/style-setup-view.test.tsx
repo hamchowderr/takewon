@@ -20,8 +20,8 @@ const SITE = readSite({
 
 function page({ canEdit = true, uploads = [] as unknown[] } = {}) {
   answerQuery(api.teamSettings.get, { canEdit, brand: {}, music: [] });
-  answerQuery(api.storage.listUploads, uploads);
-  actionOf(api.storage.previewLinks).mockResolvedValue([]);
+  answerQuery(api.library.storage.listUploads, uploads);
+  actionOf(api.library.storage.previewLinks).mockResolvedValue([]);
   renderInApp(<StyleSetupView />);
   return userEvent.setup();
 }
@@ -29,7 +29,7 @@ function page({ canEdit = true, uploads = [] as unknown[] } = {}) {
 describe("the style setup", () => {
   test("reads a website and shows its style on the board", async () => {
     const user = page();
-    actionOf(api.styleSetup.readWebsite).mockResolvedValue({
+    actionOf(api.style.styleSetup.readWebsite).mockResolvedValue({
       proposal: proposalFromFindings(SITE, "website"),
       logoCandidates: SITE.logoCandidates,
       url: "https://example.com",
@@ -38,7 +38,7 @@ describe("the style setup", () => {
       target: { value: "example.com" },
     });
     await user.click(screen.getByRole("button", { name: "Read my website" }));
-    expect(actionOf(api.styleSetup.readWebsite)).toHaveBeenCalledWith({
+    expect(actionOf(api.style.styleSetup.readWebsite)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       url: "example.com",
     });
@@ -57,7 +57,7 @@ describe("the style setup", () => {
 
   test("shows the example clip until the team has a video of its own", async () => {
     const user = page();
-    actionOf(api.styleSetup.readWebsite).mockResolvedValue({
+    actionOf(api.style.styleSetup.readWebsite).mockResolvedValue({
       proposal: proposalFromFindings(SITE, "website"),
       logoCandidates: [],
       url: "https://example.com",
@@ -73,7 +73,7 @@ describe("the style setup", () => {
 
   test("saves the board as the team's brand, captions and motion style", async () => {
     const user = page();
-    actionOf(api.styleSetup.readWebsite).mockResolvedValue({
+    actionOf(api.style.styleSetup.readWebsite).mockResolvedValue({
       proposal: proposalFromFindings(SITE, "website"),
       logoCandidates: SITE.logoCandidates,
       url: "https://example.com",
@@ -87,7 +87,7 @@ describe("the style setup", () => {
     });
     await user.click(screen.getByRole("radio", { name: "One word" }));
     await user.click(screen.getByRole("button", { name: "Use this style" }));
-    const saved = mutationOf(api.styleSetup.apply).mock.calls[0]?.[0];
+    const saved = mutationOf(api.style.styleSetup.apply).mock.calls[0]?.[0];
     expect(saved).toMatchObject({
       organizationId: TEAM.id,
       brand: { logo: "https://example.com/icon.svg", color: "#5B3DF5", font: "Lato" },
@@ -116,7 +116,7 @@ describe("the style setup", () => {
       "value",
       "Archivo",
     );
-    expect(actionOf(api.styleSetup.readWebsite)).not.toHaveBeenCalled();
+    expect(actionOf(api.style.styleSetup.readWebsite)).not.toHaveBeenCalled();
   });
 
   test("moves on to the four questions when a site has no colours or fonts", async () => {
@@ -126,7 +126,7 @@ describe("the style setup", () => {
       css: [],
       url: "https://example.com",
     });
-    actionOf(api.styleSetup.readWebsite).mockResolvedValue({
+    actionOf(api.style.styleSetup.readWebsite).mockResolvedValue({
       proposal: proposalFromFindings(empty, "website"),
       logoCandidates: [],
       url: "https://example.com",

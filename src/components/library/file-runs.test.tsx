@@ -33,7 +33,7 @@ describe("automations on a file", () => {
   });
 
   test("lists each run with its status, linking to it, then suggestions one press away", async () => {
-    answerQuery(api.library.runsOnFile, {
+    answerQuery(api.library.library.runsOnFile, {
       itemId: ITEM,
       runs: [
         run({}),
@@ -56,7 +56,7 @@ describe("automations on a file", () => {
     ).toBe("failed");
     fireEvent.click(screen.getByRole("button", { name: "Run Sermon pack on this file" }));
     await waitFor(() =>
-      expect(actionOf(api.library.runAutomation)).toHaveBeenCalledWith({
+      expect(actionOf(api.library.library.runAutomation)).toHaveBeenCalledWith({
         itemId: ITEM,
         automationId: "auto9",
       }),
@@ -64,11 +64,11 @@ describe("automations on a file", () => {
   });
 
   test("says so when nothing ran yet, and shows nothing for a file an automation made", () => {
-    answerQuery(api.library.runsOnFile, { itemId: ITEM, runs: [], suggested: [] });
+    answerQuery(api.library.library.runsOnFile, { itemId: ITEM, runs: [], suggested: [] });
     const { unmount } = renderInApp(<FileRuns itemId={ITEM} />);
     expect(screen.getByText(/None yet/)).toBeTruthy();
     unmount();
-    answerQuery(api.library.runsOnFile, null);
+    answerQuery(api.library.library.runsOnFile, null);
     renderInApp(<FileRuns itemId={ITEM} />);
     expect(screen.queryByRole("region", { name: "Automations on this file" })).toBeNull();
   });

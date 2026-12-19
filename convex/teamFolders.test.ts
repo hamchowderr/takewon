@@ -34,7 +34,7 @@ describe("two teams on one toolkit", () => {
   test("each team's uploads go into its own folder", async () => {
     const { t, salt, maya, pine, olu, toolkit } = await twoTeamsOneToolkit();
     const upload = async (as: typeof maya, team: string) => {
-      const { uploadId } = await as.as.action(api.storage.startUpload, {
+      const { uploadId } = await as.as.action(api.library.storage.startUpload, {
         organizationId: team,
         fileName: "talk.mp4",
         contentType: "video/mp4",
@@ -59,7 +59,7 @@ describe("two teams on one toolkit", () => {
     toolkit.put(`teams/${pine}/private/`);
     toolkit.put(`${JOB}_output_0.mp4`);
 
-    const top = await maya.as.action(api.files.list, { organizationId: salt, prefix: "" });
+    const top = await maya.as.action(api.library.files.list, { organizationId: salt, prefix: "" });
     expect(top.folders.map((folder) => folder.key)).toEqual(["shows/"]);
     expect(top.files.map((file) => file.key)).toEqual(["top.mp4"]);
     // Every request names a key inside the team's folder.
@@ -72,14 +72,14 @@ describe("two teams on one toolkit", () => {
   test("a key from another team only ever names a file inside this team's folder", async () => {
     const { salt, maya, pine, toolkit } = await twoTeamsOneToolkit();
     toolkit.put(`teams/${pine}/secret.mp4`);
-    const link = await maya.as.action(api.files.linkFor, {
+    const link = await maya.as.action(api.library.files.linkFor, {
       organizationId: salt,
       key: `teams/${pine}/secret.mp4`,
       use: "view",
     });
     expect(new URL(link).pathname).toBe(`/test-bucket/teams/${salt}/teams/${pine}/secret.mp4`);
 
-    await maya.as.action(api.files.remove, {
+    await maya.as.action(api.library.files.remove, {
       organizationId: salt,
       keys: [`teams/${pine}/secret.mp4`],
     });
@@ -88,12 +88,12 @@ describe("two teams on one toolkit", () => {
 
   test("a team makes folders and folders inside them, all inside its own folder", async () => {
     const { salt, maya, toolkit } = await twoTeamsOneToolkit();
-    const shows = await maya.as.action(api.files.createFolder, {
+    const shows = await maya.as.action(api.library.files.createFolder, {
       organizationId: salt,
       prefix: "",
       name: "Shows",
     });
-    const raw = await maya.as.action(api.files.createFolder, {
+    const raw = await maya.as.action(api.library.files.createFolder, {
       organizationId: salt,
       prefix: shows,
       name: "Raw",
@@ -101,20 +101,23 @@ describe("two teams on one toolkit", () => {
     expect([shows, raw]).toEqual(["Shows/", "Shows/Raw/"]);
     expect(toolkit.files.has(`teams/${salt}/Shows/Raw/`)).toBe(true);
     toolkit.put(`teams/${salt}/talk.mp4`);
-    await maya.as.action(api.files.move, {
+    await maya.as.action(api.library.files.move, {
       organizationId: salt,
       keys: ["talk.mp4"],
       toFolder: raw,
     });
     expect(toolkit.files.has(`teams/${salt}/Shows/Raw/talk.mp4`)).toBe(true);
-    const inside = await maya.as.action(api.files.folders, { organizationId: salt, prefix: shows });
+    const inside = await maya.as.action(api.library.files.folders, {
+      organizationId: salt,
+      prefix: shows,
+    });
     expect(inside.map((folder) => folder.key)).toEqual(["Shows/Raw/"]);
   });
 
   test("a team cannot use another team's toolkit connection", async () => {
     const { salt, olu } = await twoTeamsOneToolkit();
     await expect(
-      olu.as.action(api.files.list, { organizationId: salt, prefix: "" }),
+      olu.as.action(api.library.files.list, { organizationId: salt, prefix: "" }),
     ).rejects.toThrow();
   });
 });
@@ -162,7 +165,9 @@ describe("the team's folder", () => {
     expect(uploads.map((upload) => upload.key)).toEqual(["Uploads/talk.mp4"]);
 
     // Running it again changes nothing.
-    expect(await t.action(internal.files.settleTeamFolder, { organizationId: salt })).toEqual({
+    expect(
+      await t.action(internal.library.files.settleTeamFolder, { organizationId: salt }),
+    ).toEqual({
       moved: 0,
       leftBehind: 0,
     });
@@ -226,7 +231,7 @@ describe("a finished run's files", () => {
 
   test("are copied into the team's folder with readable names", async () => {
     const { t, salt, runId, toolkit } = await finishedRun();
-    const kept = await t.action(internal.files.keepFinished, { runId });
+    const kept = await t.action(internal.library.files.keepFinished, { runId });
     expect(kept).toEqual(["Finished/Shorts/Space captioned.mp4"]);
     expect(toolkit.files.has(`teams/${salt}/Finished/Shorts/Space captioned.mp4`)).toBe(true);
     // Only the run's finished files, not the ones made on the way.
@@ -243,8 +248,8 @@ describe("a finished run's files", () => {
 
   test("a second run of the same automation does not overwrite the first's files", async () => {
     const { t, salt, runId, toolkit } = await finishedRun();
-    await t.action(internal.files.keepFinished, { runId });
-    const again = await t.action(internal.files.keepFinished, { runId });
+    await t.action(internal.library.files.keepFinished, { runId });
+    const again = await t.action(internal.library.files.keepFinished, { runId });
     expect(again).toEqual(["Finished/Shorts/Space captioned (2).mp4"]);
     expect(toolkit.files.has(`teams/${salt}/Finished/Shorts/Space captioned.mp4`)).toBe(true);
   });
@@ -252,14 +257,14 @@ describe("a finished run's files", () => {
   test("a run that did not finish keeps nothing", async () => {
     const { t, runId } = await finishedRun();
     await t.run((ctx) => ctx.db.patch(runId, { status: "failed" }));
-    expect(await t.action(internal.files.keepFinished, { runId })).toEqual([]);
+    expect(await t.action(internal.library.files.keepFinished, { runId })).toEqual([]);
   });
 
   test("links to another team's folder are not followed when a file is renamed", async () => {
     const { t, salt, pine, runId } = await finishedRun();
     const theirs = `${LINK}/teams/${pine}/talk.mp4`;
     await t.run((ctx) => ctx.db.patch(runId, { trigger: { file_url: theirs } }));
-    await t.mutation(internal.fileRecords.followLinks, {
+    await t.mutation(internal.library.fileRecords.followLinks, {
       organizationId: salt,
       moves: [{ from: "talk.mp4", to: "renamed.mp4" }],
       folders: [],

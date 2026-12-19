@@ -27,11 +27,14 @@ export async function withUploadLinks(
   find(input);
   if (ids.size === 0) return input;
 
-  const storage = await ctx.runQuery(internal.storage.load, { organizationId });
+  const storage = await ctx.runQuery(internal.library.storage.load, { organizationId });
   if (!storage) throw new UploadLinkError(NO_STORAGE);
   const links = new Map<string, string>();
   for (const uploadId of ids) {
-    const upload = await ctx.runQuery(internal.storage.uploadForTeam, { uploadId, organizationId });
+    const upload = await ctx.runQuery(internal.library.storage.uploadForTeam, {
+      uploadId,
+      organizationId,
+    });
     if (!upload) {
       throw new UploadLinkError("A file this step uses is no longer in your uploads.");
     }
@@ -64,9 +67,9 @@ export async function previewLinksFor(
       message: `Ask for up to ${MAX_PREVIEW_LINKS} previews at a time.`,
     });
   }
-  const targets = await ctx.runQuery(internal.storage.previewTargets, args);
+  const targets = await ctx.runQuery(internal.library.storage.previewTargets, args);
   if (targets.length === 0) return [];
-  const storage = await ctx.runQuery(internal.storage.load, {
+  const storage = await ctx.runQuery(internal.library.storage.load, {
     organizationId: args.organizationId,
   });
   if (!storage) return [];

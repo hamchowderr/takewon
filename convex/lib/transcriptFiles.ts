@@ -17,17 +17,17 @@ export const CATCH_UP_AT_ONCE = 100;
  * the job finishes, whichever way.
  */
 export async function readTranscriptOf(ctx: ActionCtx, args: { jobId: Id<"jobs"> }) {
-  const found = await ctx.runQuery(internal.libraryTranscripts.transcriptJob, args);
+  const found = await ctx.runQuery(internal.library.libraryTranscripts.transcriptJob, args);
   if (!found) return;
   const { job, connection } = found;
   // The picture model's look at a file, for B-Roll, is kept by its own code.
   if (job.stepId === "media-look") {
-    await ctx.runMutation(internal.broll.saveLook, { jobId: job._id });
+    await ctx.runMutation(internal.library.broll.saveLook, { jobId: job._id });
     return;
   }
   const itemId = job.libraryItemId!;
   if (job.status !== "done") {
-    await ctx.runMutation(internal.libraryTranscripts.saveTranscript, {
+    await ctx.runMutation(internal.library.libraryTranscripts.saveTranscript, {
       itemId,
       jobId: job._id,
       ok: false,
@@ -45,7 +45,7 @@ export async function readTranscriptOf(ctx: ActionCtx, args: { jobId: Id<"jobs">
     segments = null;
   }
   if (!Array.isArray(segments)) {
-    await ctx.runMutation(internal.libraryTranscripts.saveTranscript, {
+    await ctx.runMutation(internal.library.libraryTranscripts.saveTranscript, {
       itemId,
       jobId: job._id,
       ok: false,
@@ -53,7 +53,7 @@ export async function readTranscriptOf(ctx: ActionCtx, args: { jobId: Id<"jobs">
     });
     return;
   }
-  await ctx.runMutation(internal.libraryTranscripts.saveTranscript, {
+  await ctx.runMutation(internal.library.libraryTranscripts.saveTranscript, {
     itemId,
     jobId: job._id,
     ok: true,

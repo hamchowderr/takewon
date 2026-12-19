@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runVerdict } from "./inBetweenFiles";
+import { runVerdict } from "./library/inBetweenFiles";
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = 100 * DAY;

@@ -30,9 +30,9 @@ import { brandOf, enqueueJob, pump, releaseEndedJob, startJob, waitReason } from
 import { toolkitPool } from "../lib/pools";
 import { vStartArgs } from "convex-fair-queue";
 
-import { onLinkJobFinished } from "../links";
-import { onLookJobFinished } from "../looks";
-import { onStylePreviewJob } from "../stylePreviews";
+import { onLinkJobFinished } from "../library/links";
+import { onLookJobFinished } from "../style/looks";
+import { onStylePreviewJob } from "../style/stylePreviews";
 import { wordsForJob } from "../lib/disclosure";
 import { keepEnds, toolkitMessageText } from "../lib/toolkitMessage";
 import { onJobFinished } from "../lib/runFinish";
@@ -296,7 +296,7 @@ async function afterJobFinished(ctx: MutationCtx, job: Doc<"jobs">, args: Ending
   await onTipPreviewJob(ctx, (await ctx.db.get(job._id))!);
   // A library file being made searchable: keep what was said in it.
   if (job.libraryItemId) {
-    await ctx.scheduler.runAfter(0, internal.library.readTranscript, { jobId: job._id });
+    await ctx.scheduler.runAfter(0, internal.library.library.readTranscript, { jobId: job._id });
   }
   // The next waiting jobs are sent on separately. Reading the team's whole queue here
   // made this mutation clash with every job being added or finished at the same moment
@@ -397,7 +397,7 @@ export const giveUp = internalMutation({
     await onStylePreviewJob(ctx, (await ctx.db.get(job._id))!);
     await onStoryboardVideoJob(ctx, (await ctx.db.get(job._id))!);
     if (job.libraryItemId) {
-      await ctx.scheduler.runAfter(0, internal.library.readTranscript, { jobId: job._id });
+      await ctx.scheduler.runAfter(0, internal.library.library.readTranscript, { jobId: job._id });
     }
     await ctx.scheduler.runAfter(0, internal.automations.jobs.pumpTeam, {
       organizationId: job.organizationId,

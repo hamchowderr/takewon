@@ -257,7 +257,7 @@ describe("Clean Up Pauses And Retakes", () => {
     expect(run.status).toBe("done");
     const step = run.steps.find((one) => one.nodeId === "cleanup")!;
     expect(step.cleaned![0]).toMatchObject({ creator: "Sam Lee", hooks: 2 });
-    const kept = await t.query(internal.fileRecords.finishedOfRun, { runId });
+    const kept = await t.query(internal.library.fileRecords.finishedOfRun, { runId });
     expect(kept?.creator).toBe("Sam Lee");
   });
 
@@ -501,7 +501,7 @@ describe("keeping a cleaned recording's takes", () => {
       return runId;
     });
     outputs.forEach((_, i) => storage!.put(`${JOB}_output_${i}.mp4`));
-    const kept = await t.action(internal.files.keepFinished, { runId });
+    const kept = await t.action(internal.library.files.keepFinished, { runId });
     const folder = "Finished/Clean Up Takes/Jane Doe/";
     expect(kept.filter((key) => key.startsWith(`${folder}hooks/`))).toHaveLength(2);
     expect(kept.filter((key) => key.startsWith(`${folder}body/`))).toHaveLength(1);

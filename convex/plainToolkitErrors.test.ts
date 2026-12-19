@@ -69,7 +69,7 @@ describe("Caption video given a picture", () => {
 describe("Run now with an uploaded file while the toolkit is down", () => {
   test("says the toolkit can't be reached, not that the run could not start", async () => {
     const { team, owner } = await studio();
-    const started = await owner.as.action(api.storage.startUpload, {
+    const started = await owner.as.action(api.library.storage.startUpload, {
       organizationId: team,
       fileName: "clip.mp4",
       contentType: "video/mp4",
@@ -81,7 +81,7 @@ describe("Run now with an uploaded file while the toolkit is down", () => {
       async () => new Response("<html>502 Bad Gateway</html>", { status: 502 }),
     );
     await expect(
-      owner.as.action(api.storage.linkFor, { uploadId: started.uploadId }),
+      owner.as.action(api.library.storage.linkFor, { uploadId: started.uploadId }),
     ).rejects.toMatchObject({
       data: {
         message:

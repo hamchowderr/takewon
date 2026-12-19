@@ -9,7 +9,7 @@ import { ClientMark } from "@/components/clients/clients-view";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveTeam } from "@/lib/team-context";
 
-type Listed = NonNullable<ReturnType<typeof useQuery<typeof api.brandKits.list>>>;
+type Listed = NonNullable<ReturnType<typeof useQuery<typeof api.style.brandKits.list>>>;
 type Summary = Omit<Listed["team"], "name">;
 
 function Swatches({ colors }: { colors: string[] }) {
@@ -77,7 +77,7 @@ const count = (amount: number, one: string, many: string) =>
  */
 export function BrandKitsView() {
   const team = useActiveTeam();
-  const kits = useQuery(api.brandKits.list, { organizationId: team.id });
+  const kits = useQuery(api.style.brandKits.list, { organizationId: team.id });
   return (
     <>
       <div className="flex flex-col gap-1">

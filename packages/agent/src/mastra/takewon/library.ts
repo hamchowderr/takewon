@@ -96,7 +96,7 @@ export const findInLibrary = createTool({
     const { client, session } = dashFor(userOf(ctx));
     if (!session.organizationId) throw new Error("No team is open on the dashboard.");
     try {
-      const hits = (await client.query(dash.library.search, {
+      const hits = (await client.query(dash.library.library.search, {
         organizationId: session.organizationId,
         text: search,
       })) as Hit[];
@@ -174,12 +174,12 @@ export const libraryFile = createTool({
     const { client, session } = dashFor(userOf(ctx));
     if (!session.organizationId) throw new Error("No team is open on the dashboard.");
     try {
-      const found = (await client.query(dash.library.byShortId, {
+      const found = (await client.query(dash.library.library.byShortId, {
         organizationId: session.organizationId,
         shortId: file,
       })) as { _id: string } | null;
       if (!found) return { found: false, file: null, madeFromIt: [] };
-      const item = (await client.query(dash.library.get, { itemId: found._id })) as
+      const item = (await client.query(dash.library.library.get, { itemId: found._id })) as
         (Summary & { children: Summary[] }) | null;
       if (!item) return { found: false, file: null, madeFromIt: [] };
       return {
@@ -223,14 +223,14 @@ export const runOnLibraryFile = createTool({
     const { client, session } = dashFor(userOf(ctx));
     if (!session.organizationId) throw new Error("No team is open on the dashboard.");
     try {
-      const found = (await client.query(dash.library.byShortId, {
+      const found = (await client.query(dash.library.library.byShortId, {
         organizationId: session.organizationId,
         shortId: file,
       })) as { _id: string } | null;
       if (!found) {
         throw new Error(`There is no file ${file} in the library. Search with find_in_library.`);
       }
-      const runId = (await client.action(dash.library.runAutomation, {
+      const runId = (await client.action(dash.library.library.runAutomation, {
         itemId: found._id,
         automationId,
       })) as string;

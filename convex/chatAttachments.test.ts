@@ -32,7 +32,7 @@ async function studio() {
 describe("chat attachments", () => {
   test("go to Uploads/Chat/ and join the library", async () => {
     const { t, team, owner } = await studio();
-    const started = await owner.as.action(api.storage.startUpload, {
+    const started = await owner.as.action(api.library.storage.startUpload, {
       organizationId: team,
       fileName: "Mood Board.png",
       contentType: "image/png",
@@ -40,7 +40,7 @@ describe("chat attachments", () => {
       purpose: "chat",
     });
     expect(started.uploadUrl).toMatch(/method=PUT/);
-    await owner.as.mutation(api.storage.finishUpload, { uploadId: started.uploadId });
+    await owner.as.mutation(api.library.storage.finishUpload, { uploadId: started.uploadId });
     const upload = await t.run((ctx) => ctx.db.get(started.uploadId));
     expect(upload?.key).toBe("Uploads/Chat/Mood Board.png");
     expect(upload?.purpose).toBe("chat");

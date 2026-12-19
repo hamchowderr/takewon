@@ -11,8 +11,8 @@ import { useEffect } from "react";
  * nothing.
  */
 export function TranscriptCatchUp({ organizationId }: { organizationId: string }) {
-  const catchUp = useMutation(api.library.catchUpTranscripts);
-  const catchUpDrafts = useMutation(api.storyboards.catchUpDrafts);
+  const catchUp = useMutation(api.library.library.catchUpTranscripts);
+  const catchUpDrafts = useMutation(api.storyboards.storyboards.catchUpDrafts);
   useEffect(() => {
     void catchUp({ organizationId }).catch(() => {});
     // Uploads transcribed before every upload got a storyboard draft get theirs too.

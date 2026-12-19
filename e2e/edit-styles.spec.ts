@@ -263,7 +263,7 @@ test("the agent drafts an edit style from a description, approved on its page", 
   });
   const saved = JSON.parse(
     execSync(
-      `npx convex run styleLibrary:draftEditStyleAs '${JSON.stringify({
+      `npx convex run style/styleLibrary:draftEditStyleAs '${JSON.stringify({
         organizationId: session.session.activeOrganizationId,
         userId: session.user.id,
         ...DESCRIBED,

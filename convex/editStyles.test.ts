@@ -156,12 +156,12 @@ describe("a run with an Edit In A Style step", () => {
 describe("the team's default edit style", () => {
   test("is used by a step that picks none, at the team's strength unless the step sets one", async () => {
     const { team, maya, add, start } = await setUp();
-    await maya.as.mutation(api.editStyleDefault.set, {
+    await maya.as.mutation(api.style.editStyleDefault.set, {
       organizationId: team,
       style: "builtin:edit_style/boardroom",
       strength: "strong",
     });
-    expect(await maya.as.query(api.editStyleDefault.get, { organizationId: team })).toEqual({
+    expect(await maya.as.query(api.style.editStyleDefault.get, { organizationId: team })).toEqual({
       style: { id: "builtin:edit_style/boardroom", name: "Boardroom", strength: "strong" },
       canEdit: true,
     });
@@ -184,21 +184,24 @@ describe("the team's default edit style", () => {
     const { t, team, maya, add, start } = await setUp();
     const sam = await addPerson(t, "Sam Reid", [team], "member");
     await expect(
-      sam.as.mutation(api.editStyleDefault.set, {
+      sam.as.mutation(api.style.editStyleDefault.set, {
         organizationId: team,
         style: "builtin:edit_style/keynote",
       }),
     ).rejects.toThrow();
     await expect(
-      maya.as.mutation(api.editStyleDefault.set, { organizationId: team, style: "saved:nope" }),
+      maya.as.mutation(api.style.editStyleDefault.set, {
+        organizationId: team,
+        style: "saved:nope",
+      }),
     ).rejects.toThrow(/not in your library/);
 
-    await maya.as.mutation(api.editStyleDefault.set, {
+    await maya.as.mutation(api.style.editStyleDefault.set, {
       organizationId: team,
       style: "builtin:edit_style/keynote",
     });
-    await maya.as.mutation(api.editStyleDefault.set, { organizationId: team, style: null });
-    expect(await sam.as.query(api.editStyleDefault.get, { organizationId: team })).toEqual({
+    await maya.as.mutation(api.style.editStyleDefault.set, { organizationId: team, style: null });
+    expect(await sam.as.query(api.style.editStyleDefault.get, { organizationId: team })).toEqual({
       style: null,
       canEdit: false,
     });
@@ -214,7 +217,7 @@ describe("the edit style picked for an upload", () => {
     createdBy: string,
     editStyle?: { id: string; strength: "light" | "normal" | "strong" },
   ) =>
-    t.mutation(internal.storage.recordUpload, {
+    t.mutation(internal.library.storage.recordUpload, {
       organizationId,
       key: `Uploads/talk-${Math.random()}.mp4`,
       fileName: "talk.mp4",
@@ -226,7 +229,7 @@ describe("the edit style picked for an upload", () => {
 
   test("comes before the team's default, and after a style the step picks", async () => {
     const { t, team, maya, add, start } = await setUp();
-    await maya.as.mutation(api.editStyleDefault.set, {
+    await maya.as.mutation(api.style.editStyleDefault.set, {
       organizationId: team,
       style: "builtin:edit_style/boardroom",
     });
@@ -292,14 +295,14 @@ describe("an edit style described in words", () => {
         },
       }),
     );
-    const { id } = await maya.as.mutation(api.styleLibrary.draftEditStyle, described(team));
-    const entry = await maya.as.query(api.styleLibrary.get, { organizationId: team, id });
+    const { id } = await maya.as.mutation(api.style.styleLibrary.draftEditStyle, described(team));
+    const entry = await maya.as.query(api.style.styleLibrary.get, { organizationId: team, id });
     expect(entry).toMatchObject({ kind: "edit_style", status: "draft", owner: { level: "team" } });
 
     const automation = await add(team, styledNodes(id));
     expect((await start(automation)).editStyles).toBeUndefined();
 
-    await maya.as.mutation(api.styleLibrary.approve, { organizationId: team, id });
+    await maya.as.mutation(api.style.styleLibrary.approve, { organizationId: team, id });
     const run = await start(automation);
     expect(nodeOf(run, "cleanup").input).toMatchObject({ cutPausesOver: 1, leavePause: 0.4 });
     expect(nodeOf(run, "captions").input.caption_style).toBe("Big Yellow");
@@ -310,16 +313,19 @@ describe("an edit style described in words", () => {
   test("is refused when it names a caption style or motion style the team doesn't have", async () => {
     const { team, other, maya } = await setUp();
     await expect(
-      maya.as.mutation(api.styleLibrary.draftEditStyle, described(team)),
+      maya.as.mutation(api.style.styleLibrary.draftEditStyle, described(team)),
     ).rejects.toThrow("is not a caption style");
     await expect(
       maya.as.mutation(
-        api.styleLibrary.draftEditStyle,
+        api.style.styleLibrary.draftEditStyle,
         described(team, { captions: "Karaoke", graphics: "spinning-cube" }),
       ),
     ).rejects.toThrow("not a motion style");
     await expect(
-      maya.as.mutation(api.styleLibrary.draftEditStyle, described(other, { captions: "team" })),
+      maya.as.mutation(
+        api.style.styleLibrary.draftEditStyle,
+        described(other, { captions: "team" }),
+      ),
     ).rejects.toThrow("You are not on this team.");
   });
 });

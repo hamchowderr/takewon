@@ -206,7 +206,7 @@ async function finishedRun(setup: SetUp, size: number) {
 }
 
 async function keep(setup: SetUp, runId: Id<"runs">, size: number) {
-  const kept = await setup.t.action(internal.files.keepFinished, { runId });
+  const kept = await setup.t.action(internal.library.files.keepFinished, { runId });
   for (const key of kept) bucketSizes[`teams/${setup.team}/${key}`] = size;
   await setup.t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1000), 10_000);
   return kept;

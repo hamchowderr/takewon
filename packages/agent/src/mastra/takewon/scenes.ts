@@ -5,7 +5,7 @@ import { onTeamKey, TEAM_KEY } from "./team-key";
 
 /**
  * Suggesting scenes for a storyboard, once, when someone presses "Suggest scenes" on it in
- * the dashboard (convex/storyboards.ts there). A storyboard drafted from an upload starts
+ * the dashboard (convex/storyboards/storyboards.ts there). A storyboard drafted from an upload starts
  * with every line Full Screen and chapters named from their first line; the model reads the
  * lines and says which ones are better shown another way, and gives each chapter a short
  * name. The dashboard checks the answer and changes only the scenes and names it can read.

@@ -52,7 +52,7 @@ describe("the Match A Saved Look step", () => {
   beforeEach(() => resetConvex());
 
   test("picks a saved look by name, never a typed one", async () => {
-    answerQuery(api.looks.list, {
+    answerQuery(api.style.looks.list, {
       canEdit: true,
       study: null,
       looks: [look("Cafe Reels", "Cafe Reels"), look("Square Bars")],
@@ -71,7 +71,7 @@ describe("the Match A Saved Look step", () => {
   });
 
   test("offers takewon's looks kits beside the team's own, even with none saved", async () => {
-    answerQuery(api.looks.list, { canEdit: true, study: null, looks: [] });
+    answerQuery(api.style.looks.list, { canEdit: true, study: null, looks: [] });
     const onChange = panel();
     expect(screen.getByText(/Pick one of takewon's, or copy one/)).toBeInTheDocument();
     const user = userEvent.setup();
@@ -82,14 +82,14 @@ describe("the Match A Saved Look step", () => {
   });
 
   test("a picked takewon look says what it does", () => {
-    answerQuery(api.looks.list, { canEdit: true, study: null, looks: [look("Square Bars")] });
+    answerQuery(api.style.looks.list, { canEdit: true, study: null, looks: [look("Square Bars")] });
     panel({ look: "moody film" });
     expect(screen.getByText(/Dark, cool colour, cut to fill the frame\./)).toBeInTheDocument();
     expect(screen.queryByText(/any more/)).toBeNull();
   });
 
   test("says plainly when the picked look was removed", () => {
-    answerQuery(api.looks.list, { canEdit: true, study: null, looks: [look("Square Bars")] });
+    answerQuery(api.style.looks.list, { canEdit: true, study: null, looks: [look("Square Bars")] });
     panel({ look: "Gone" });
     expect(
       screen.getByText(
@@ -103,7 +103,7 @@ describe("trying Match A Saved Look on the Steps page", () => {
   beforeEach(() => resetConvex());
 
   test("picks the look from the team's looks and runs the step with it", async () => {
-    answerQuery(api.looks.list, {
+    answerQuery(api.style.looks.list, {
       canEdit: true,
       study: null,
       looks: [look("Cafe Reels"), look("Square Bars")],
@@ -134,9 +134,9 @@ describe("adding your own LUT as a look", () => {
   });
 
   test("uploads a .cube file, names the look after it, and the step uses it", async () => {
-    answerQuery(api.looks.list, { canEdit: true, study: null, looks: [look("Square Bars")] });
-    mutationOf(api.lookLuts.uploadUrl).mockResolvedValue("https://dash.example/upload");
-    actionOf(api.lookLuts.add).mockResolvedValue({ name: "Teal Orange Film" });
+    answerQuery(api.style.looks.list, { canEdit: true, study: null, looks: [look("Square Bars")] });
+    mutationOf(api.style.lookLuts.uploadUrl).mockResolvedValue("https://dash.example/upload");
+    actionOf(api.style.lookLuts.add).mockResolvedValue({ name: "Teal Orange Film" });
     const upload = vi.fn(async () => Response.json({ storageId: "file_1" }));
     vi.stubGlobal("fetch", upload);
     const onChange = panel();
@@ -151,7 +151,7 @@ describe("adding your own LUT as a look", () => {
       "https://dash.example/upload",
       expect.objectContaining({ method: "POST", body: cube }),
     );
-    expect(actionOf(api.lookLuts.add)).toHaveBeenCalledWith({
+    expect(actionOf(api.style.lookLuts.add)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       file: "file_1",
       name: "Teal Orange Film",
@@ -161,9 +161,9 @@ describe("adding your own LUT as a look", () => {
   });
 
   test("says why a file can't be used", async () => {
-    answerQuery(api.looks.list, { canEdit: true, study: null, looks: [] });
-    mutationOf(api.lookLuts.uploadUrl).mockResolvedValue("https://dash.example/upload");
-    actionOf(api.lookLuts.add).mockRejectedValue({
+    answerQuery(api.style.looks.list, { canEdit: true, study: null, looks: [] });
+    mutationOf(api.style.lookLuts.uploadUrl).mockResolvedValue("https://dash.example/upload");
+    actionOf(api.style.lookLuts.add).mockRejectedValue({
       data: {
         code: "invalid_input",
         message: "That file can't be used as a LUT. Some of its colours are missing.",
@@ -184,7 +184,7 @@ describe("adding your own LUT as a look", () => {
   });
 
   test("a look made from a LUT says which file", () => {
-    answerQuery(api.looks.list, {
+    answerQuery(api.style.looks.list, {
       canEdit: true,
       study: null,
       looks: [
@@ -211,7 +211,7 @@ describe("adding your own LUT as a look", () => {
       proposal: null,
       summary: null,
     };
-    answerQuery(api.looks.list, {
+    answerQuery(api.style.looks.list, {
       canEdit: true,
       looks: [],
       study: { ...study, status: "failed", error: "The agent could not be reached." },
@@ -219,7 +219,7 @@ describe("adding your own LUT as a look", () => {
     panel();
     expect(screen.getByRole("button", { name: "Add your own LUT" })).toBeInTheDocument();
     resetConvex();
-    answerQuery(api.looks.list, {
+    answerQuery(api.style.looks.list, {
       canEdit: true,
       looks: [],
       study: { ...study, status: "working", error: null },
@@ -229,7 +229,11 @@ describe("adding your own LUT as a look", () => {
   });
 
   test("only owners and admins see it", () => {
-    answerQuery(api.looks.list, { canEdit: false, study: null, looks: [look("Square Bars")] });
+    answerQuery(api.style.looks.list, {
+      canEdit: false,
+      study: null,
+      looks: [look("Square Bars")],
+    });
     panel();
     expect(screen.queryByRole("button", { name: "Add your own LUT" })).toBeNull();
   });

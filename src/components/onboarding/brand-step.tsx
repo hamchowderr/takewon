@@ -29,8 +29,8 @@ export function BrandStep({
   organizationId: string;
   onDone: () => void;
 }) {
-  const loaded = useQuery(api.brandKits.get, { organizationId });
-  const save = useMutation(api.brandKits.save);
+  const loaded = useQuery(api.style.brandKits.get, { organizationId });
+  const save = useMutation(api.style.brandKits.save);
   const [typed, setTyped] = useState<{ logo?: string; color?: string }>({});
   const [pending, setPending] = useState(false);
   const own = loaded?.own ?? {};

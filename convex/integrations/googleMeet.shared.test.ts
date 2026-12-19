@@ -169,7 +169,7 @@ describe("shared recordings in Uploads", () => {
       organizationId: setup.team,
       driveFileIds: ["sharedRecordingFile9"],
     });
-    const listed = await setup.owner.as.query(api.storage.listUploads, {
+    const listed = await setup.owner.as.query(api.library.storage.listUploads, {
       organizationId: setup.team,
     });
     expect(listed.map((one) => one.sharedBy)).toEqual(["Pat Rivera"]);

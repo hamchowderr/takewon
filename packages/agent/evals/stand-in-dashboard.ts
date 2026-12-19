@@ -94,7 +94,7 @@ export function standInDashboard() {
         drafts.set(id, next);
         return describe(id);
       }
-      case "storage:listUploads":
+      case "library/storage:listUploads":
         return [
           {
             _id: "up_1",

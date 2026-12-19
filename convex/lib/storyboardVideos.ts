@@ -115,7 +115,9 @@ export async function onStoryboardVideoJob(ctx: MutationCtx, job: Doc<"jobs">): 
       return;
     }
     await ctx.db.patch(video._id, { url });
-    await ctx.scheduler.runAfter(0, internal.storyboardVideos.keep, { videoId: video._id });
+    await ctx.scheduler.runAfter(0, internal.storyboards.storyboardVideos.keep, {
+      videoId: video._id,
+    });
     return;
   }
 
@@ -144,7 +146,9 @@ export async function onStoryboardVideoJob(ctx: MutationCtx, job: Doc<"jobs">): 
   }
   if (urls.length === 1) {
     await ctx.db.patch(video._id, { url: urls[0]! });
-    await ctx.scheduler.runAfter(0, internal.storyboardVideos.keep, { videoId: video._id });
+    await ctx.scheduler.runAfter(0, internal.storyboards.storyboardVideos.keep, {
+      videoId: video._id,
+    });
     return;
   }
   // Every take is made the same way, so they are joined end to end as they are.

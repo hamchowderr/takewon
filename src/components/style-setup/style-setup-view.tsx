@@ -35,7 +35,7 @@ function foundAnything(proposal: StyleProposal): boolean {
 
 function FromWebsite({ onRead }: { onRead: (proposal: StyleProposal, logos: string[]) => void }) {
   const team = useActiveTeam();
-  const readWebsite = useAction(api.styleSetup.readWebsite);
+  const readWebsite = useAction(api.style.styleSetup.readWebsite);
   const [url, setUrl] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -123,7 +123,7 @@ function FromGuide({ onRead }: { onRead: (proposal: StyleProposal, logos: string
 export function StyleSetupView() {
   const team = useActiveTeam();
   const settings = useTeamSettings();
-  const apply = useMutation(api.styleSetup.apply);
+  const apply = useMutation(api.style.styleSetup.apply);
   const [start, setStart] = useState<Start>("website");
   const [proposal, setProposal] = useState<StyleProposal | null>(null);
   const [logos, setLogos] = useState<string[]>([]);

@@ -66,7 +66,7 @@ function fileName(url: string, names: Record<string, string>) {
 function AddFile({ slot }: { slot: Slot }) {
   const team = useActiveTeam();
   const outputs = useQuery(api.automations.jobs.outputs, { organizationId: team.id });
-  const addVersion = useMutation(api.projects.addVersion);
+  const addVersion = useMutation(api.storyboards.projects.addVersion);
   const [link, setLink] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -151,7 +151,7 @@ function AddFile({ slot }: { slot: Slot }) {
 function RunAutomation({ slot }: { slot: Slot }) {
   const team = useActiveTeam();
   const automations = useQuery(api.automations.automations.list, { organizationId: team.id });
-  const runOnSlot = useMutation(api.projects.runOnSlot);
+  const runOnSlot = useMutation(api.storyboards.projects.runOnSlot);
   const [picked, setPicked] = useState("");
   const [pending, setPending] = useState(false);
   if (!automations || automations.length === 0) return null;
@@ -216,9 +216,9 @@ export function SlotPanel({
   reviewId: Id<"reviews"> | null;
   onClose: () => void;
 }) {
-  const rename = useMutation(api.projects.renameSlot);
-  const setStatus = useMutation(api.projects.setStatus);
-  const remove = useMutation(api.projects.removeSlot);
+  const rename = useMutation(api.storyboards.projects.renameSlot);
+  const setStatus = useMutation(api.storyboards.projects.setStatus);
+  const remove = useMutation(api.storyboards.projects.removeSlot);
   const [label, setLabel] = useState(slot.label);
   const [confirming, setConfirming] = useState(false);
 

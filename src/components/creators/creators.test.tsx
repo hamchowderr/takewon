@@ -85,14 +85,14 @@ describe("how a deal's end reads", () => {
 
 describe("the Creators list", () => {
   test("lists creators with the deal that ends first, and adds one", async () => {
-    answerQuery(api.creators.list, {
+    answerQuery(api.style.creators.list, {
       creators: [
         { _id: "cr1", name: "Ana Ruiz", deals: 2, next: { endsOn: "2026-11-27", client: "Acme" } },
         { _id: "cr2", name: "Ben Cole", deals: 0, next: null },
       ],
       seen: ["Dee Moss"],
     });
-    const create = mutationOf(api.creators.create).mockResolvedValue("cr3");
+    const create = mutationOf(api.style.creators.create).mockResolvedValue("cr3");
     renderInApp(<CreatorsView today={TODAY} />);
     const rows = within(screen.getByRole("list", { name: "Creators" })).getAllByRole("listitem");
     expect(within(rows[0]).getByRole("link")).toHaveAttribute("href", "/creators/cr1");
@@ -112,7 +112,7 @@ describe("the Creators list", () => {
   });
 
   test("explains creators when there are none, naming folders already seen", () => {
-    answerQuery(api.creators.list, { creators: [], seen: ["Dee Moss"] });
+    answerQuery(api.style.creators.list, { creators: [], seen: ["Dee Moss"] });
     renderInApp(<CreatorsView today={TODAY} />);
     expect(screen.getByText(/No creators yet/)).toHaveTextContent("Folders seen so far: Dee Moss.");
   });
@@ -120,7 +120,7 @@ describe("the Creators list", () => {
 
 describe("a creator's page", () => {
   test("shows each deal with its client, last day and what it allows, and their runs", () => {
-    answerQuery(api.creators.get, creator());
+    answerQuery(api.style.creators.get, creator());
     renderInApp(<CreatorView creatorId={"cr1" as Id<"creators">} today={TODAY} />);
     expect(screen.getByLabelText("Creator name")).toHaveValue("Ana Ruiz");
     const deals = within(screen.getByRole("list", { name: "Deals" })).getAllByRole("listitem");
@@ -142,8 +142,8 @@ describe("a creator's page", () => {
   });
 
   test("adds a deal for a client, paid only", async () => {
-    answerQuery(api.creators.get, creator({ deals: [], runs: [] }));
-    const save = mutationOf(api.creators.saveDeal).mockResolvedValue("d9");
+    answerQuery(api.style.creators.get, creator({ deals: [], runs: [] }));
+    const save = mutationOf(api.style.creators.saveDeal).mockResolvedValue("d9");
     renderInApp(<CreatorView creatorId={"cr1" as Id<"creators">} today={TODAY} />);
     expect(screen.getByText(/No deals kept yet/)).toBeInTheDocument();
     const user = userEvent.setup();
@@ -174,10 +174,10 @@ describe("a creator's page", () => {
   });
 
   test("changes a deal's last day, removes one, and removes the creator", async () => {
-    answerQuery(api.creators.get, creator());
-    const save = mutationOf(api.creators.saveDeal);
-    const removeDeal = mutationOf(api.creators.removeDeal);
-    const remove = mutationOf(api.creators.remove);
+    answerQuery(api.style.creators.get, creator());
+    const save = mutationOf(api.style.creators.saveDeal);
+    const removeDeal = mutationOf(api.style.creators.removeDeal);
+    const remove = mutationOf(api.style.creators.remove);
     renderInApp(<CreatorView creatorId={"cr1" as Id<"creators">} today={TODAY} />);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Change Acme" }));
@@ -211,7 +211,7 @@ describe("a creator's page", () => {
   });
 
   test("says so when the creator is gone", () => {
-    answerQuery(api.creators.get, null);
+    answerQuery(api.style.creators.get, null);
     renderInApp(<CreatorView creatorId={"cr1" as Id<"creators">} today={TODAY} />);
     expect(screen.getByText("This creator is no longer here.")).toBeInTheDocument();
   });

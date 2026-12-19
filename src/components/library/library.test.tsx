@@ -25,7 +25,7 @@ describe("the Library page", () => {
     expect(within(tiles[2]).getByText("Uploaded · 2 made from it · 6:52")).toBeTruthy();
     expect(within(tiles[0]).getByLabelText("4 of 5 stars")).toBeTruthy();
     await waitFor(() =>
-      expect(actionOf(api.library.previewLinks)).toHaveBeenCalledWith({
+      expect(actionOf(api.library.library.previewLinks)).toHaveBeenCalledWith({
         organizationId: "team_1",
         itemIds: ["i2", "i3", "i1"],
       }),
@@ -33,7 +33,7 @@ describe("the Library page", () => {
   });
 
   test("a clip made for a platform says which one", () => {
-    answerQuery(api.library.list, {
+    answerQuery(api.library.library.list, {
       ...LIBRARY,
       items: [{ ...CLIP, platform: "YouTube Shorts" }, THEME, EPISODE],
     });
@@ -53,7 +53,7 @@ describe("the Library page", () => {
   });
 
   test("shows who each file is for, and filters to one client or the team's own", () => {
-    answerQuery(api.library.list, {
+    answerQuery(api.library.library.list, {
       ...LIBRARY,
       items: [{ ...CLIP, client: ACME }, THEME, { ...EPISODE, client: ACME }],
       clients: [ACME],
@@ -85,7 +85,7 @@ describe("the Library page", () => {
   });
 
   test("a team with no clients sees no client filter or column", () => {
-    answerQuery(api.library.list, { ...LIBRARY, clients: [] });
+    answerQuery(api.library.library.list, { ...LIBRARY, clients: [] });
     renderInApp(<LibraryView />);
     expect(screen.queryByRole("button", { name: "Client" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "List" }));
@@ -102,7 +102,7 @@ describe("the Library page", () => {
     fireEvent.keyDown(box, { key: "Enter" });
     fireEvent.blur(box);
     await waitFor(() =>
-      expect(mutationOf(api.library.rename)).toHaveBeenCalledWith({
+      expect(mutationOf(api.library.library.rename)).toHaveBeenCalledWith({
         itemId: "i3",
         title: "Show theme",
       }),
@@ -110,11 +110,14 @@ describe("the Library page", () => {
     fireEvent.click(
       within(screen.getByRole("radiogroup", { name: "Stars for V1" })).getByLabelText("5 stars"),
     );
-    expect(mutationOf(api.library.setRating)).toHaveBeenCalledWith({ itemId: "i1", rating: 5 });
+    expect(mutationOf(api.library.library.setRating)).toHaveBeenCalledWith({
+      itemId: "i1",
+      rating: 5,
+    });
   });
 
   test("renaming an upload says what was renamed with it", async () => {
-    mutationOf(api.library.rename).mockResolvedValue({ followed: 2 });
+    mutationOf(api.library.library.rename).mockResolvedValue({ followed: 2 });
     renderInApp(<LibraryView />);
     fireEvent.click(screen.getByRole("button", { name: "List" }));
     fireEvent.click(screen.getByRole("button", { name: "Rename V1 Episode 4" }));
@@ -137,7 +140,7 @@ describe("the Library page", () => {
 
   test("filters by where uploads came from and by what is in review, with a badge", () => {
     const zoom = item("i4", "V2", "Coaching call", { from: "zoom", inReview: true });
-    answerQuery(api.library.list, { ...LIBRARY, items: [CLIP, THEME, EPISODE, zoom] });
+    answerQuery(api.library.library.list, { ...LIBRARY, items: [CLIP, THEME, EPISODE, zoom] });
     renderInApp(<LibraryView />);
     fireEvent.click(screen.getByRole("button", { name: "Tiles" }));
     const tiles = () => screen.getAllByTestId("library-tile");
@@ -158,7 +161,7 @@ describe("the Library page", () => {
     const short = item("i5", "V3", "Launch teaser", { from: "link", fromSite: "youtube.com" });
     const reel = item("i6", "V4", "Studio reel", { from: "link", fromSite: "example.org" });
     const older = item("i7", "V5", "Old link", { from: "link", fromSite: null });
-    answerQuery(api.library.list, { ...LIBRARY, items: [EPISODE, short, reel, older] });
+    answerQuery(api.library.library.list, { ...LIBRARY, items: [EPISODE, short, reel, older] });
     renderInApp(<LibraryView />);
     fireEvent.click(screen.getByRole("button", { name: "Tiles" }));
     const tile = (title: string) =>
@@ -177,16 +180,18 @@ describe("the Library page", () => {
   });
 
   test("brings in the files the team already had, the first time", async () => {
-    answerQuery(api.library.list, { ...LIBRARY, items: [], filled: false });
+    answerQuery(api.library.library.list, { ...LIBRARY, items: [], filled: false });
     renderInApp(<LibraryView />);
     await waitFor(() =>
-      expect(mutationOf(api.library.fill)).toHaveBeenCalledWith({ organizationId: "team_1" }),
+      expect(mutationOf(api.library.library.fill)).toHaveBeenCalledWith({
+        organizationId: "team_1",
+      }),
     );
     expect(screen.getByText("Nothing in the library yet")).toBeTruthy();
   });
 
   test("search lists the moments something was said, each a link to that moment", async () => {
-    answerQuery(api.library.search, ({ text }: { text?: string }) =>
+    answerQuery(api.library.library.search, ({ text }: { text?: string }) =>
       text === "pricing"
         ? [{ ...EPISODE, moments: [{ start: 751, text: "Let's talk about pricing." }] }]
         : [],
@@ -206,8 +211,8 @@ describe("the Library's Recently Made tab", () => {
     place.pathname = "/library";
     place.search = "";
     answerQuery(api.automations.automations.list, [{ _id: "auto_1", name: "Shorts" }]);
-    answerQuery(api.outputs.byRun, []);
-    answerQuery(api.outputs.byHand, []);
+    answerQuery(api.library.outputs.byRun, []);
+    answerQuery(api.library.outputs.byHand, []);
   });
 
   test("opens on All Content", () => {

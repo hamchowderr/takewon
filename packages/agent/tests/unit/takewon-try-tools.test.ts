@@ -63,7 +63,7 @@ afterEach(() => {
 
 describe("list_uploads", () => {
   it("lists the files a run can start from, newest first, without brand files", async () => {
-    answers["storage:listUploads"] = () => [
+    answers["library/storage:listUploads"] = () => [
       {
         _id: "up_2",
         fileName: "talk.mp4",

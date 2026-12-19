@@ -151,16 +151,16 @@ export async function addLibraryItem(ctx: MutationCtx, item: NewItem): Promise<I
   // Every video and sound, brought in or made by an automation, is transcribed once, so it
   // can be searched by what was said and has its SRT and VTT.
   if (item.kind === "video" || item.kind === "audio") {
-    await ctx.scheduler.runAfter(0, internal.library.transcribe, { itemId });
+    await ctx.scheduler.runAfter(0, internal.library.library.transcribe, { itemId });
   }
   // A new video is also looked at by the picture model, so it can be found as B-Roll.
   if (item.kind === "video") {
-    await ctx.scheduler.runAfter(0, internal.broll.lookAt, { itemId });
+    await ctx.scheduler.runAfter(0, internal.library.broll.lookAt, { itemId });
   }
   // A caption file is read straight away: its lines are already timed, nothing to transcribe.
   if (captionFileFormat(item.key ?? item.url ?? "")) {
     await ctx.db.patch(itemId, { transcript: { status: "working", at: Date.now() } });
-    await ctx.scheduler.runAfter(0, internal.library.readCaptions, { itemId });
+    await ctx.scheduler.runAfter(0, internal.library.library.readCaptions, { itemId });
   }
   return itemId;
 }

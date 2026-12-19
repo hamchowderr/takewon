@@ -84,7 +84,7 @@ export const momentsTables = {
   }).index("by_organization", ["organizationId"]),
 
   // Usage rights, one per deal: how long footage a creator filmed may be used, for which
-  // client and how. A week before the last day the team hears about it (convex/creators.ts).
+  // client and how. A week before the last day the team hears about it (convex/style/creators.ts).
   creatorRights: defineTable({
     organizationId: v.string(),
     creatorId: v.id("creators"),

@@ -23,7 +23,7 @@ export function useLibraryLinks(
   organizationId: string,
   items: { _id: Id<"libraryItems">; kind: LibraryKind }[] | undefined,
 ): Map<Id<"libraryItems">, string> {
-  const previewLinks = useAction(api.library.previewLinks);
+  const previewLinks = useAction(api.library.library.previewLinks);
   const [links, setLinks] = useState<Map<Id<"libraryItems">, { url: string; at: number }>>(
     new Map(),
   );

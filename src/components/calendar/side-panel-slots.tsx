@@ -21,9 +21,9 @@ import { attempt, type Client, ClientSelect, Field, PlatformSelect } from "./sid
 /** The team's repeating slots, and a form to add one, like "Mondays at 10:00 for Instagram". */
 export function RepeatingSlots({ clients }: { clients: Client[] }) {
   const team = useActiveTeam();
-  const slots = useQuery(api.calendar.slots, { organizationId: team.id });
-  const add = useMutation(api.calendar.addSlot);
-  const remove = useMutation(api.calendar.removeSlot);
+  const slots = useQuery(api.storyboards.calendar.slots, { organizationId: team.id });
+  const add = useMutation(api.storyboards.calendar.addSlot);
+  const remove = useMutation(api.storyboards.calendar.removeSlot);
   const [weekday, setWeekday] = useState(1);
   const [time, setTime] = useState("10:00");
   const [platform, setPlatform] = useState<string>(CALENDAR_PLATFORMS[0].id);

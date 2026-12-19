@@ -38,8 +38,8 @@ export function AddLutLook({
   onCancel: () => void;
 }) {
   const team = useActiveTeam();
-  const uploadUrl = useMutation(api.lookLuts.uploadUrl);
-  const add = useAction(api.lookLuts.add);
+  const uploadUrl = useMutation(api.style.lookLuts.uploadUrl);
+  const add = useAction(api.style.lookLuts.add);
   const picker = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");

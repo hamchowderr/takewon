@@ -24,7 +24,7 @@ async function upload(
   team: string,
   fileName: string,
 ) {
-  const started = await person.as.action(api.storage.startUpload, {
+  const started = await person.as.action(api.library.storage.startUpload, {
     organizationId: team,
     fileName,
     contentType: "image/png",
@@ -53,7 +53,7 @@ async function agency() {
 }
 
 async function setLogo(owner: Awaited<ReturnType<typeof addPerson>>, team: string, logo: string) {
-  await owner.as.mutation(api.brandKits.save, {
+  await owner.as.mutation(api.style.brandKits.save, {
     organizationId: team,
     kit: { logos: { full: logo } },
   });
@@ -78,7 +78,7 @@ describe("the agency's uploaded logo in a client's portal", () => {
     const logo = await upload(t, owner, team, "Northlight.png");
     await setLogo(owner, team, uploadRef(logo));
     // Signed out, the team's own file links still refuse.
-    await expect(t.action(api.storage.linkFor, { uploadId: logo })).rejects.toThrow();
+    await expect(t.action(api.library.storage.linkFor, { uploadId: logo })).rejects.toThrow();
     // A made-up or wrong secret gets nothing.
     expect(await t.action(api.paid.portal.logoLink, { token: "b".repeat(64) })).toBeNull();
     expect(await t.action(api.paid.portal.logoLink, { token: "not-a-token" })).toBeNull();

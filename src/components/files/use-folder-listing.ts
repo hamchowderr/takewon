@@ -9,7 +9,7 @@ import { errorMessage } from "@/lib/catalog";
 
 import { connectedArgs, type Listing, withDetails } from "./files-entries";
 
-type Storage = ReturnType<typeof useQuery<typeof api.storage.get>>;
+type Storage = ReturnType<typeof useQuery<typeof api.library.storage.get>>;
 
 /**
  * One folder of the team's storage: the last saved listing at once, the bucket's own
@@ -17,12 +17,18 @@ type Storage = ReturnType<typeof useQuery<typeof api.storage.get>>;
  */
 export function useFolderListing(organizationId: string, prefix: string, storage: Storage) {
   // Live, so a file's details appear as soon as they are read, without reading the folder again.
-  const uploads = useQuery(api.storage.listUploads, connectedArgs(storage, organizationId));
+  const uploads = useQuery(api.library.storage.listUploads, connectedArgs(storage, organizationId));
   // Also live: details of files that did not come through this app, as each is read.
-  const readSince = useQuery(api.files.detailsIn, storage ? { organizationId, prefix } : "skip");
+  const readSince = useQuery(
+    api.library.files.detailsIn,
+    storage ? { organizationId, prefix } : "skip",
+  );
   // The folder as it was last read, shown at once while the bucket is read again.
-  const saved = useQuery(api.files.savedListing, storage ? { organizationId, prefix } : "skip");
-  const list = useAction(api.files.list);
+  const saved = useQuery(
+    api.library.files.savedListing,
+    storage ? { organizationId, prefix } : "skip",
+  );
+  const list = useAction(api.library.files.list);
 
   const [version, setVersion] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -85,7 +91,7 @@ function useBucketRead(
   connected: boolean,
   version: number,
 ) {
-  const list = useAction(api.files.list);
+  const list = useAction(api.library.files.list);
   const [loaded, setLoaded] = useState<{ prefix: string; listing: Listing } | null>(null);
   const [failed, setFailed] = useState<{ prefix: string; message: string } | null>(null);
   useEffect(() => {

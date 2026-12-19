@@ -45,10 +45,10 @@ export function LibraryItemView({
   search?: string;
 }) {
   const team = useActiveTeam();
-  const item = useQuery(api.library.get, { itemId });
+  const item = useQuery(api.library.library.get, { itemId });
   const deleteItem = useDeleteItem(team.id);
   const [deleting, setDeleting] = useState(false);
-  const makeSearchable = useAction(api.library.makeSearchable);
+  const makeSearchable = useAction(api.library.library.makeSearchable);
   const [now, setNow] = useState(0);
   const [find, setFind] = useState(search ?? "");
   // Read the transcript line by line, or as the SRT or WebVTT file it makes.
@@ -59,7 +59,7 @@ export function LibraryItemView({
   const [tab, setTab] = useState<Tab | null>(null);
   const translations = useQuery(api.translations.list, { itemId }) ?? [];
   // The automations that ran on it, for the Runs tab and its count.
-  const fileRuns = useQuery(api.library.runsOnFile, { itemId });
+  const fileRuns = useQuery(api.library.library.runsOnFile, { itemId });
   const translation =
     language === ORIGINAL ? null : (translations.find((one) => one.language === language) ?? null);
 
@@ -237,8 +237,8 @@ function usePlayer(url: string | undefined, at: number | undefined) {
 /** Deletes a library file and goes back to the library, or says why it could not. */
 function useDeleteItem(teamId: string) {
   const router = useRouter();
-  const remove = useMutation(api.library.remove);
-  const deleteFiles = useAction(api.files.remove);
+  const remove = useMutation(api.library.library.remove);
+  const deleteFiles = useAction(api.library.files.remove);
   return (item: { _id: Id<"libraryItems">; key: string | null; title: string }) => {
     // A file in the team's storage goes from there, and the library follows it.
     const done = item.key

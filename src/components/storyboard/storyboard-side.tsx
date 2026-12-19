@@ -19,8 +19,8 @@ import type { Board, Chapter } from "./types";
 
 /** The videos cut from this storyboard and where each goes. */
 function Cuts({ board }: { board: Board }) {
-  const addCut = useMutation(api.storyboards.addCut);
-  const removeCut = useMutation(api.storyboards.removeCut);
+  const addCut = useMutation(api.storyboards.storyboards.addCut);
+  const removeCut = useMutation(api.storyboards.storyboards.removeCut);
   const [what, setWhat] = useState("");
   const [where, setWhere] = useState("");
 
@@ -135,7 +135,7 @@ export function SidePanel({ board, chapter }: { board: Board; chapter: Chapter }
  * until pressed, so nothing is spent on AI unless someone asks.
  */
 export function SuggestScenes({ board }: { board: Board }) {
-  const suggest = useAction(api.storyboards.suggestScenes);
+  const suggest = useAction(api.storyboards.storyboards.suggestScenes);
   const [pending, setPending] = useState(false);
   async function go() {
     setPending(true);

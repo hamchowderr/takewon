@@ -43,13 +43,13 @@ export function MusicLibrary({
   canEdit: boolean;
 }) {
   const team = useActiveTeam();
-  const uploads = useQuery(api.storage.listUploads, { organizationId: team.id });
+  const uploads = useQuery(api.library.storage.listUploads, { organizationId: team.id });
   const { send, busy } = useBrandUpload();
   const picker = useRef<HTMLInputElement>(null);
 
   const trackUploads = music.flatMap((track) => readUploadRef(track.file) ?? []);
   const trackNames = useQuery(
-    api.storage.uploadNames,
+    api.library.storage.uploadNames,
     trackUploads.length > 0 ? { organizationId: team.id, ids: trackUploads } : "skip",
   );
   const isGone = (file: string) => {

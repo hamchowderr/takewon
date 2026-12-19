@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 import { TONE_CLASS, localToday, rightsStatus } from "./rights";
 
-type Loaded = NonNullable<ReturnType<typeof useQuery<typeof api.creators.list>>>;
+type Loaded = NonNullable<ReturnType<typeof useQuery<typeof api.style.creators.list>>>;
 type Listed = Loaded["creators"][number];
 
 /** A creator's first letter, as a quiet mark beside their name. */
@@ -71,7 +71,7 @@ function CreatorRow({ creator, today }: { creator: Listed; today: string }) {
 function AddCreator({ seen }: { seen: string[] }) {
   const team = useActiveTeam();
   const router = useRouter();
-  const create = useMutation(api.creators.create);
+  const create = useMutation(api.style.creators.create);
   const [name, setName] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -122,7 +122,7 @@ function AddCreator({ seen }: { seen: string[] }) {
  */
 export function CreatorsView({ today = localToday() }: { today?: string }) {
   const team = useActiveTeam();
-  const data = useQuery(api.creators.list, { organizationId: team.id });
+  const data = useQuery(api.style.creators.list, { organizationId: team.id });
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">

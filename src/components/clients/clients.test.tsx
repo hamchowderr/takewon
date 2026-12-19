@@ -59,8 +59,8 @@ describe("the Clients list", () => {
 describe("a client's page", () => {
   test("shows its projects, automations, and what its brand falls back to", () => {
     answerQuery(api.clients.get, client());
-    answerQuery(api.projects.list, []);
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.storyboards.projects.list, []);
+    answerQuery(api.library.storage.listUploads, []);
     renderInApp(<ClientView clientId={"k1" as never} />);
     expect(screen.getByLabelText("Client name")).toHaveValue("Acme");
     expect(screen.getByRole("link", { name: "New project" })).toHaveAttribute(
@@ -84,8 +84,8 @@ describe("a client's page", () => {
 
   test("a client with nothing of its own says it uses the team's kit", () => {
     answerQuery(api.clients.get, client({ brand: {} }));
-    answerQuery(api.projects.list, []);
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.storyboards.projects.list, []);
+    answerQuery(api.library.storage.listUploads, []);
     renderInApp(<ClientView clientId={"k1" as never} />);
     expect(
       screen.getByText("Nothing of its own yet, so its videos use your team's kit."),
@@ -95,8 +95,8 @@ describe("a client's page", () => {
   test("sets a delivery folder, renames, and deletes", async () => {
     const user = userEvent.setup();
     answerQuery(api.clients.get, client());
-    answerQuery(api.projects.list, []);
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.storyboards.projects.list, []);
+    answerQuery(api.library.storage.listUploads, []);
     const setFolder = mutationOf(api.clients.setDeliveryFolder);
     const rename = mutationOf(api.clients.rename);
     const remove = mutationOf(api.clients.remove);
@@ -125,15 +125,15 @@ describe("a client's page", () => {
 
   test("only owners and admins can delete a client", () => {
     answerQuery(api.clients.get, client({ canDelete: false }));
-    answerQuery(api.projects.list, []);
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.storyboards.projects.list, []);
+    answerQuery(api.library.storage.listUploads, []);
     renderInApp(<ClientView clientId={"k1" as never} />);
     expect(screen.queryByRole("button", { name: "Delete client" })).not.toBeInTheDocument();
   });
 });
 
 const picker = (over: Record<string, unknown> = {}) =>
-  answerQuery(api.brandKits.picker, {
+  answerQuery(api.style.brandKits.picker, {
     canUseMine: true,
     you: "u-dev",
     people: [

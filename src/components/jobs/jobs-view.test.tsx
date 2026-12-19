@@ -165,7 +165,7 @@ describe("the Jobs page", () => {
     });
     answerQuery(api.automations.jobs.list, [failed]);
     answerQuery(api.automations.jobs.get, failed);
-    const bringIn = mutationOf(api.links.bringIn);
+    const bringIn = mutationOf(api.library.links.bringIn);
     renderInApp(<JobsView />);
     const row = document.querySelector("[data-job='j3']") as HTMLElement;
     expect(row).toHaveTextContent("YouTube Import");

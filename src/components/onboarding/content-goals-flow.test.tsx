@@ -21,9 +21,9 @@ function pick(name: RegExp) {
 }
 
 beforeEach(() => {
-  answerQuery(api.contentGoals.get, UNANSWERED);
-  answerQuery(api.library.runsOnUpload, null);
-  answerQuery(api.welcomeVideo.get, { url: "/welcome/placeholder.mp4", placeholder: true });
+  answerQuery(api.storyboards.contentGoals.get, UNANSWERED);
+  answerQuery(api.library.library.runsOnUpload, null);
+  answerQuery(api.library.welcomeVideo.get, { url: "/welcome/placeholder.mp4", placeholder: true });
 });
 
 describe("asking what the team makes", () => {
@@ -70,7 +70,7 @@ describe("asking what the team makes", () => {
     expect(
       await screen.findByRole("heading", { name: "Suggest these on your uploads" }),
     ).toBeTruthy();
-    expect(mutationOf(api.contentGoals.save)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.contentGoals.save)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       kinds: ["coaching"],
       apps: ["tiktok", "instagram"],
@@ -106,7 +106,7 @@ describe("asking what the team makes", () => {
   });
 
   test("switches on only the ticked ones and says why any were left off", async () => {
-    mutationOf(api.contentGoals.turnOn).mockResolvedValue([
+    mutationOf(api.storyboards.contentGoals.turnOn).mockResolvedValue([
       {
         starterId: "branded-clip",
         name: "Captioned Video With Your Logo",
@@ -123,7 +123,7 @@ describe("asking what the team makes", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /Captioned Video With Your Logo/ }));
     fireEvent.click(screen.getByRole("button", { name: "Add 1 automation" }));
     expect(await screen.findByRole("heading", { name: "Start with a video" })).toBeTruthy();
-    expect(mutationOf(api.contentGoals.turnOn)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.contentGoals.turnOn)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       starterIds: ["branded-clip"],
     });
@@ -132,7 +132,7 @@ describe("asking what the team makes", () => {
   });
 
   test("keeps a member's answers to suggestions, since only owners and admins save them", async () => {
-    answerQuery(api.contentGoals.get, { ...UNANSWERED, canEdit: false });
+    answerQuery(api.storyboards.contentGoals.get, { ...UNANSWERED, canEdit: false });
     renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={() => {}} />);
     pick(/Podcast/);
     pick(/Continue/);
@@ -140,11 +140,11 @@ describe("asking what the team makes", () => {
     expect(
       await screen.findByRole("heading", { name: "Suggest these on your uploads" }),
     ).toBeTruthy();
-    expect(mutationOf(api.contentGoals.save)).not.toHaveBeenCalled();
+    expect(mutationOf(api.storyboards.contentGoals.save)).not.toHaveBeenCalled();
   });
 
   test("starts from what was answered before", async () => {
-    answerQuery(api.contentGoals.get, {
+    answerQuery(api.storyboards.contentGoals.get, {
       kinds: ["music"],
       apps: ["youtube"],
       answered: true,
@@ -161,7 +161,7 @@ describe("asking what the team makes", () => {
   });
 
   test("tells the person when the answers could not be saved", async () => {
-    mutationOf(api.contentGoals.save).mockRejectedValue(new Error("boom"));
+    mutationOf(api.storyboards.contentGoals.save).mockRejectedValue(new Error("boom"));
     renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={() => {}} />);
     pick(/Music/);
     pick(/Continue/);
@@ -173,7 +173,7 @@ describe("asking what the team makes", () => {
 
 describe("the first upload", () => {
   async function toUpload() {
-    mutationOf(api.contentGoals.turnOn).mockResolvedValue([
+    mutationOf(api.storyboards.contentGoals.turnOn).mockResolvedValue([
       {
         starterId: "coaching-session-pack",
         name: "Coaching Session Pack",
@@ -192,11 +192,11 @@ describe("the first upload", () => {
   }
 
   test("sends the recording and shows what ran on it, and what is one press away", async () => {
-    actionOf(api.storage.startUpload).mockResolvedValue({
+    actionOf(api.library.storage.startUpload).mockResolvedValue({
       uploadId: "up1",
       uploadUrl: "https://bucket.example/put",
     });
-    answerQuery(api.library.runsOnUpload, (args: Record<string, unknown>) =>
+    answerQuery(api.library.library.runsOnUpload, (args: Record<string, unknown>) =>
       args.uploadId === "up1"
         ? {
             itemId: "item1",
@@ -230,7 +230,7 @@ describe("the first upload", () => {
       target: { files: [file] },
     });
     const started = await screen.findByRole("region", { name: "What your upload started" });
-    expect(mutationOf(api.storage.finishUpload)).toHaveBeenCalledWith({ uploadId: "up1" });
+    expect(mutationOf(api.library.storage.finishUpload)).toHaveBeenCalledWith({ uploadId: "up1" });
     expect(within(started).getByText("Session with Dana.mp4")).toBeTruthy();
     expect(
       within(started)
@@ -239,7 +239,7 @@ describe("the first upload", () => {
     ).toBe("/automations/auto1/runs/run1");
     fireEvent.click(within(started).getByRole("button", { name: "Run Sermon pack on this file" }));
     await waitFor(() =>
-      expect(actionOf(api.library.runAutomation)).toHaveBeenCalledWith({
+      expect(actionOf(api.library.library.runAutomation)).toHaveBeenCalledWith({
         itemId: "item1",
         automationId: "auto2",
       }),
@@ -264,7 +264,7 @@ describe("the first upload", () => {
   });
 
   test("leaves meeting apps out for music", async () => {
-    mutationOf(api.contentGoals.turnOn).mockResolvedValue([]);
+    mutationOf(api.storyboards.contentGoals.turnOn).mockResolvedValue([]);
     renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={() => {}} />);
     pick(/^Music/);
     pick(/Continue/);
@@ -276,9 +276,9 @@ describe("the first upload", () => {
   });
 
   test("plays the welcome video and brings a copy into the library to edit", async () => {
-    mutationOf(api.welcomeVideo.startWith).mockResolvedValue("up9");
+    mutationOf(api.library.welcomeVideo.startWith).mockResolvedValue("up9");
     let progress: unknown = { status: "importing", error: null, itemId: null };
-    answerQuery(api.welcomeVideo.progress, () => progress);
+    answerQuery(api.library.welcomeVideo.progress, () => progress);
     const onFinish = vi.fn();
     const { rerender } = renderInApp(
       <ContentGoalsFlow organizationId={TEAM.id} onFinish={onFinish} />,
@@ -295,7 +295,7 @@ describe("the first upload", () => {
     expect(screen.getByRole("heading", { name: "Or upload your own" })).toBeTruthy();
     fireEvent.click(welcome.getByRole("button", { name: "Edit This Video" }));
     await waitFor(() =>
-      expect(mutationOf(api.welcomeVideo.startWith)).toHaveBeenCalledWith({
+      expect(mutationOf(api.library.welcomeVideo.startWith)).toHaveBeenCalledWith({
         organizationId: TEAM.id,
       }),
     );
@@ -318,8 +318,8 @@ describe("the first upload", () => {
   });
 
   test("says why the welcome video could not come in", async () => {
-    mutationOf(api.welcomeVideo.startWith).mockResolvedValue("up9");
-    answerQuery(api.welcomeVideo.progress, {
+    mutationOf(api.library.welcomeVideo.startWith).mockResolvedValue("up9");
+    answerQuery(api.library.welcomeVideo.progress, {
       status: "failed",
       error: "This video is no longer there.",
       itemId: null,
@@ -342,7 +342,7 @@ describe("the first upload", () => {
 
 describe("setting up without a toolkit", () => {
   test("ends by saying what is on and that recordings go in once a toolkit is connected", async () => {
-    mutationOf(api.contentGoals.turnOn).mockResolvedValue([
+    mutationOf(api.storyboards.contentGoals.turnOn).mockResolvedValue([
       {
         starterId: "coaching-session-pack",
         name: "Coaching Session Pack",

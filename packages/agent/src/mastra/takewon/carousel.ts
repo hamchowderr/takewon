@@ -92,14 +92,14 @@ export const makeCarousel = createTool({
     try {
       let fromItemId: string | undefined;
       if (input.from) {
-        const found = (await client.query(dash.library.byShortId, {
+        const found = (await client.query(dash.library.library.byShortId, {
           organizationId,
           shortId: input.from,
         })) as { _id: string } | null;
         if (!found) throw new Error(`There is no file ${input.from} in the library.`);
         fromItemId = found._id;
       }
-      const { jobId } = (await client.mutation(dash.carousels.makeFromText, {
+      const { jobId } = (await client.mutation(dash.style.carousels.makeFromText, {
         organizationId,
         slides: input.slides,
         ...(input.layout ? { layout: input.layout } : {}),
@@ -125,7 +125,7 @@ export const checkCarousel = createTool({
   execute: async (input, ctx) => {
     const { client } = teamOf(ctx);
     try {
-      const progress = (await client.query(dash.carousels.progress, {
+      const progress = (await client.query(dash.style.carousels.progress, {
         jobId: input.jobId,
       })) as Progress | null;
       return reportOf(input.jobId, progress);

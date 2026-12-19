@@ -67,13 +67,13 @@ const client = {
   query: async (ref: never, args: Record<string, unknown>) => {
     const name = getFunctionName(ref);
     calls.push({ name, args });
-    if (name === "library:search") return [HIT];
-    if (name === "library:byShortId") {
+    if (name === "library/library:search") return [HIT];
+    if (name === "library/library:byShortId") {
       if (args.shortId === "C99") return { _id: "item_1" };
       if (args.shortId === "V1") return { _id: "item_v1" };
       return null;
     }
-    if (name === "library:get" && args.itemId === "item_v1") return V1;
+    if (name === "library/library:get" && args.itemId === "item_v1") return V1;
     throw new Error(`No answer for ${name}`);
   },
   mutation: async () => {
@@ -82,7 +82,7 @@ const client = {
   action: async (ref: never, args: Record<string, unknown>) => {
     const name = getFunctionName(ref);
     calls.push({ name, args });
-    if (name === "library:runAutomation") return "run_7";
+    if (name === "library/library:runAutomation") return "run_7";
     throw new Error(`No answer for ${name}`);
   },
 };
@@ -106,7 +106,7 @@ describe("library_file", () => {
       file: { id: string; from: string; link: string };
       madeFromIt: { id: string; link: string }[];
     };
-    expect(calls.map((c) => c.name)).toEqual(["library:byShortId", "library:get"]);
+    expect(calls.map((c) => c.name)).toEqual(["library/library:byShortId", "library/library:get"]);
     expect(result.file).toMatchObject({ id: "V1", from: "Uploaded", link: "/library/item_v1" });
     expect(result.madeFromIt.map((f) => f.id)).toEqual(["C1", "C2", "C3", "C4", "C9", "C10"]);
     expect(result.madeFromIt[0]).toMatchObject({
@@ -134,7 +134,7 @@ describe("find_in_library", () => {
   it("finds files and the moments the words were said", async () => {
     const result = await run(findInLibrary, { search: "pricing" });
     expect(calls).toEqual([
-      { name: "library:search", args: { organizationId: "team_1", text: "pricing" } },
+      { name: "library/library:search", args: { organizationId: "team_1", text: "pricing" } },
     ]);
     expect(result).toEqual({
       files: [
@@ -166,7 +166,7 @@ describe("run_on_library_file", () => {
   it("runs an automation on the file with that short ID", async () => {
     const result = await run(runOnLibraryFile, { file: "C99", automationId: "auto_1" });
     expect(calls.at(-1)).toEqual({
-      name: "library:runAutomation",
+      name: "library/library:runAutomation",
       args: { itemId: "item_1", automationId: "auto_1" },
     });
     expect(result).toEqual({ runId: "run_7", link: "/automations/auto_1/runs/run_7" });

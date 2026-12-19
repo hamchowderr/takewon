@@ -55,7 +55,7 @@ export function ChapterList({
   selected: Id<"storyboardChapters">;
   onSelect: (id: Id<"storyboardChapters">) => void;
 }) {
-  const add = useMutation(api.storyboards.addChapter);
+  const add = useMutation(api.storyboards.storyboards.addChapter);
 
   async function onAdd() {
     try {
@@ -115,9 +115,9 @@ export function ChapterHeader({
   total: number;
   canRemove: boolean;
 }) {
-  const rename = useMutation(api.storyboards.renameChapter);
-  const move = useMutation(api.storyboards.moveChapter);
-  const remove = useMutation(api.storyboards.removeChapter);
+  const rename = useMutation(api.storyboards.storyboards.renameChapter);
+  const move = useMutation(api.storyboards.storyboards.moveChapter);
+  const remove = useMutation(api.storyboards.storyboards.removeChapter);
   const [title, setTitle] = useState(chapter.title);
   const [confirming, setConfirming] = useState(false);
 
@@ -198,7 +198,7 @@ export function ChapterHeader({
 }
 
 export function AddTake({ chapterId }: { chapterId: Id<"storyboardChapters"> }) {
-  const add = useMutation(api.storyboards.addTake);
+  const add = useMutation(api.storyboards.storyboards.addTake);
   const [line, setLine] = useState("");
   const [pending, setPending] = useState(false);
 

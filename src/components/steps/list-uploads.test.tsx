@@ -15,8 +15,8 @@ const UPLOADS = [
 const link = (id: string) => `https://files.example/uploads/${id}.mp4`;
 
 function open() {
-  answerQuery(api.storage.listUploads, UPLOADS);
-  actionOf(api.storage.linkFor).mockImplementation(async (args: unknown) =>
+  answerQuery(api.library.storage.listUploads, UPLOADS);
+  actionOf(api.library.storage.linkFor).mockImplementation(async (args: unknown) =>
     link((args as { uploadId: string }).uploadId),
   );
   renderInApp(<StepForm stepId="recipe-beat-cut" />);
@@ -58,7 +58,7 @@ describe("lists of files on the Steps page", () => {
 
 describe("the Custom edit step's form", () => {
   test("says how it runs, without the toolkit's request address", () => {
-    answerQuery(api.storage.listUploads, UPLOADS);
+    answerQuery(api.library.storage.listUploads, UPLOADS);
     renderInApp(<StepForm stepId="ffmpeg-compose" />);
     expect(screen.getByText("Runs with these settings.")).toBeInTheDocument();
     expect(document.body.textContent ?? "").not.toMatch(/ffmpeg/i);

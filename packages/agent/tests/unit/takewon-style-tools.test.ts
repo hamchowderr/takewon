@@ -43,20 +43,20 @@ const client = {
   query: async (ref: never, args: Record<string, unknown>) => {
     const name = getFunctionName(ref);
     calls.push({ name, args });
-    if (name === "styleLibrary:search") return { total: 1, entries: [LOWER_THIRD] };
-    if (name === "styleLibrary:detail")
+    if (name === "style/styleLibrary:search") return { total: 1, entries: [LOWER_THIRD] };
+    if (name === "style/styleLibrary:detail")
       return args.id === LOWER_THIRD.id
         ? { ...LOWER_THIRD, when_not_to: "", tags: ["name"] }
         : null;
-    if (name === "stylePreviews:latest") return latest;
+    if (name === "style/stylePreviews:latest") return latest;
     throw new Error(`No answer for ${name}`);
   },
   mutation: async (ref: never, args: Record<string, unknown>) => {
     const name = getFunctionName(ref);
     calls.push({ name, args });
-    if (name === "styleLibrary:draft") return { id: "saved:d1", name: args.name };
-    if (name === "styleLibrary:draftEditStyle") return { id: "saved:e1", name: args.name };
-    if (name === "stylePreviews:make") {
+    if (name === "style/styleLibrary:draft") return { id: "saved:d1", name: args.name };
+    if (name === "style/styleLibrary:draftEditStyle") return { id: "saved:e1", name: args.name };
+    if (name === "style/stylePreviews:make") {
       if (args.id === "builtin:piece/wall")
         throw new Error("This effect shows pictures, so its preview needs pictures of yours.");
       return "preview_1";
@@ -95,7 +95,7 @@ describe("search_styles and get_style", () => {
     const found = await run(searchStyles, { query: "lower third", kind: "piece" });
     expect(calls).toEqual([
       {
-        name: "styleLibrary:search",
+        name: "style/styleLibrary:search",
         args: { organizationId: "team_1", query: "lower third", kind: "piece" },
       },
     ]);
@@ -123,7 +123,7 @@ describe("preview_style and check_style_preview", () => {
       status: "working",
     });
     expect(calls.at(-1)).toEqual({
-      name: "stylePreviews:make",
+      name: "style/stylePreviews:make",
       args: { organizationId: "team_1", id: LOWER_THIRD.id },
     });
     expect(await run(checkStylePreview, { id: LOWER_THIRD.id })).toMatchObject({
@@ -175,7 +175,7 @@ describe("draft_style", () => {
       fields: [{ name: "title", kind: "text" }],
     });
     expect(calls.at(-1)).toEqual({
-      name: "styleLibrary:draft",
+      name: "style/styleLibrary:draft",
       args: {
         organizationId: "team_1",
         kind: "piece",
@@ -221,7 +221,7 @@ describe("draft_edit_style", () => {
       music: true,
     });
     expect(calls.at(-1)).toEqual({
-      name: "styleLibrary:draftEditStyle",
+      name: "style/styleLibrary:draftEditStyle",
       args: {
         organizationId: "team_1",
         name: "Quiet Morning",

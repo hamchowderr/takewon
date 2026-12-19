@@ -31,7 +31,7 @@ export async function savedAnswersOf(
   organizationId: string,
   questions: Question[],
 ) {
-  const saved = await ctx.runQuery(internal.moments.savedAnswers, {
+  const saved = await ctx.runQuery(internal.library.moments.savedAnswers, {
     organizationId,
     questions: questions.map(({ key }) => key),
   });
@@ -54,7 +54,7 @@ export async function batchOff(
 ) {
   const batchId = await sendBatch(unanswered, loaded.askedBy, loaded.organizationId);
   if (!batchId) return false;
-  await ctx.runMutation(internal.moments.waitForBatch, {
+  await ctx.runMutation(internal.library.moments.waitForBatch, {
     runStepId,
     organizationId: loaded.organizationId,
     batchId,
@@ -80,7 +80,7 @@ export async function answerAll(
         const asked = await askModel(question.body, loaded.askedBy, loaded.organizationId);
         answer = asked.answer;
         spent += asked.cost;
-        await ctx.runMutation(internal.moments.saveAnswers, {
+        await ctx.runMutation(internal.library.moments.saveAnswers, {
           organizationId: loaded.organizationId,
           answers: [{ question: question.key, answer }],
         });

@@ -200,7 +200,7 @@ describe("a finished run of ad files", () => {
 
   test("go into one folder per shape, with a CSV list beside them", async () => {
     const { t, salt, runId, toolkit } = await adRun(true);
-    const kept = await t.action(internal.files.keepFinished, { runId });
+    const kept = await t.action(internal.library.files.keepFinished, { runId });
     const folder = "Finished/Boots Ads/";
     expect(kept.filter((key) => key.startsWith(`${folder}9x16/`))).toHaveLength(2);
     expect(kept.filter((key) => key.startsWith(`${folder}4x5/`))).toHaveLength(1);
@@ -219,7 +219,7 @@ describe("a finished run of ad files", () => {
 
   test("a creator's files go in their own folder, then one per shape", async () => {
     const { t, salt, runId, toolkit } = await adRun(true, "Jane Doe");
-    const kept = await t.action(internal.files.keepFinished, { runId });
+    const kept = await t.action(internal.library.files.keepFinished, { runId });
     const folder = "Finished/Boots Ads/";
     expect(kept.filter((key) => key.startsWith(`${folder}Jane Doe/9x16/`))).toHaveLength(2);
     expect(kept.filter((key) => key.startsWith(`${folder}Jane Doe/4x5/`))).toHaveLength(1);
@@ -235,15 +235,15 @@ describe("a finished run of ad files", () => {
 
   test("a second run does not overwrite the first's files or list", async () => {
     const { t, runId } = await adRun(true);
-    await t.action(internal.files.keepFinished, { runId });
-    const again = await t.action(internal.files.keepFinished, { runId });
+    await t.action(internal.library.files.keepFinished, { runId });
+    const again = await t.action(internal.library.files.keepFinished, { runId });
     expect(again).toContain("Finished/Boots Ads/Ad files (2).csv");
     expect(again.filter((key) => key.includes("(2).mp4"))).toHaveLength(3);
   });
 
   test("files without codes keep the plain folder and no list", async () => {
     const { t, runId } = await adRun(false);
-    const kept = await t.action(internal.files.keepFinished, { runId });
+    const kept = await t.action(internal.library.files.keepFinished, { runId });
     expect(kept).toHaveLength(3);
     for (const key of kept) expect(key.split("/")).toHaveLength(3);
     expect(kept.some((key) => key.endsWith(".csv"))).toBe(false);

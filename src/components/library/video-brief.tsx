@@ -25,7 +25,7 @@ export function VideoBrief({
   brief: string;
   briefFrom: { _id: Id<"libraryItems">; shortId: string; title: string } | null;
 }) {
-  const setBrief = useMutation(api.library.setBrief);
+  const setBrief = useMutation(api.library.library.setBrief);
   const [text, setText] = useState(brief);
   const [saved, setSaved] = useState(false);
   // A change made elsewhere shows here: when the saved brief changes, the box follows it.

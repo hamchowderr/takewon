@@ -23,15 +23,15 @@ const client = {
   query: async (ref: never, args: Record<string, unknown>) => {
     const name = getFunctionName(ref);
     calls.push({ name, args });
-    if (name === "library:byShortId")
+    if (name === "library/library:byShortId")
       return args.shortId === "V404" ? null : { _id: `item_${args.shortId}` };
-    if (name === "carousels:progress") return progress;
+    if (name === "style/carousels:progress") return progress;
     throw new Error(`No answer for ${name}`);
   },
   mutation: async (ref: never, args: Record<string, unknown>) => {
     const name = getFunctionName(ref);
     calls.push({ name, args });
-    if (name === "carousels:makeFromText") return { jobId: "job_1" };
+    if (name === "style/carousels:makeFromText") return { jobId: "job_1" };
     throw new Error(`No answer for ${name}`);
   },
   action: async () => {
@@ -70,9 +70,9 @@ describe("make_carousel", () => {
       handle: "@anaruiz",
     });
     expect(calls).toEqual([
-      { name: "library:byShortId", args: { organizationId: "team_1", shortId: "V12" } },
+      { name: "library/library:byShortId", args: { organizationId: "team_1", shortId: "V12" } },
       {
-        name: "carousels:makeFromText",
+        name: "style/carousels:makeFromText",
         args: {
           organizationId: "team_1",
           slides: "Hook: Charge more\n\nCTA: Follow",

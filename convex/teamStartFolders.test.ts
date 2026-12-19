@@ -53,11 +53,11 @@ describe("a team's storage starts with the same folders", () => {
 
   test("they show on the Files page", async () => {
     const { team, maya } = await connected();
-    const top = await maya.as.action(api.files.list, { organizationId: team, prefix: "" });
+    const top = await maya.as.action(api.library.files.list, { organizationId: team, prefix: "" });
     expect(top.folders.map((folder) => folder.name)).toEqual(
       expect.arrayContaining(["Uploads", "Instagram", "TikTok", "YouTube", "Finished", "Brand"]),
     );
-    const instagram = await maya.as.action(api.files.list, {
+    const instagram = await maya.as.action(api.library.files.list, {
       organizationId: team,
       prefix: "Instagram/",
     });
@@ -72,14 +72,14 @@ describe("a team's storage starts with the same folders", () => {
     const { t, team, toolkit } = await connected();
     toolkit.put(`teams/${team}/TikTok/keep me.mp4`);
     toolkit.files.delete(`teams/${team}/Brand/`);
-    await t.action(internal.files.settleTeamFolder, { organizationId: team });
+    await t.action(internal.library.files.settleTeamFolder, { organizationId: team });
     expect(toolkit.files.has(`teams/${team}/TikTok/keep me.mp4`)).toBe(true);
     expect(toolkit.files.has(`teams/${team}/Brand/`)).toBe(true);
   });
 
   test("every team with storage can be settled in one go", async () => {
     const { t } = await connected();
-    expect(await t.action(internal.files.settleEveryTeam, {})).toBe(1);
+    expect(await t.action(internal.library.files.settleEveryTeam, {})).toBe(1);
   });
 });
 
@@ -87,7 +87,7 @@ describe("uploads keep their own names", () => {
   test("a new upload goes into Uploads under its name, and a second gets a number", async () => {
     const { team, maya, t } = await connected();
     const start = async (fileName: string, purpose?: "brand") => {
-      const { uploadId } = await maya.as.action(api.storage.startUpload, {
+      const { uploadId } = await maya.as.action(api.library.storage.startUpload, {
         organizationId: team,
         fileName,
         contentType: "video/mp4",
@@ -149,7 +149,7 @@ describe("a clip made for a platform", () => {
       return id;
     });
     toolkit.put(`${JOB}_output_0.mp4`);
-    const kept = await t.action(internal.files.keepFinished, { runId });
+    const kept = await t.action(internal.library.files.keepFinished, { runId });
     expect(kept).toHaveLength(1);
     expect(kept[0]).toMatch(/^Instagram\/Reels\/.+\.mp4$/);
     expect(toolkit.files.has(`teams/${team}/${kept[0]}`)).toBe(true);
@@ -174,7 +174,7 @@ describe("a video brought in from a link", () => {
       }),
     );
     vi.useFakeTimers();
-    await t.mutation(internal.links.detailsRead, { uploadId });
+    await t.mutation(internal.library.links.detailsRead, { uploadId });
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     const upload = await t.run((ctx) => ctx.db.get(uploadId));
     expect(upload?.key).toBe("Uploads/Links/Morning routine 5 tips.webm");

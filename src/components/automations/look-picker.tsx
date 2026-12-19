@@ -44,7 +44,7 @@ export function LookPicker({
 }) {
   const team = useActiveTeam();
   const shown = useLooks();
-  const remove = useMutation(api.looks.remove);
+  const remove = useMutation(api.style.looks.remove);
   const [copying, setCopying] = useState(false);
   const [addingLut, setAddingLut] = useState(false);
   const id = `node-${nodeId}-look`;

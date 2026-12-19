@@ -53,7 +53,7 @@ function fileName(url: string) {
 
 /** One part of a take: its file once it is in, or a way to upload or link one. */
 function PartFile({ take, part, where }: { take: Take; part: Part; where: Where }) {
-  const setFile = useMutation(api.storyboards.setTakeFile);
+  const setFile = useMutation(api.storyboards.storyboards.setTakeFile);
   const upload = useBrandUpload();
   const picker = useRef<HTMLInputElement>(null);
   const [linking, setLinking] = useState(false);
@@ -161,9 +161,9 @@ function TakeEditor({
   last: boolean;
   where: Where;
 }) {
-  const update = useMutation(api.storyboards.updateTake);
-  const move = useMutation(api.storyboards.moveTake);
-  const remove = useMutation(api.storyboards.removeTake);
+  const update = useMutation(api.storyboards.storyboards.updateTake);
+  const move = useMutation(api.storyboards.storyboards.moveTake);
+  const remove = useMutation(api.storyboards.storyboards.removeTake);
   const [line, setLine] = useState(take.line);
 
   async function change(patch: { line?: string; scene?: Scene; parts?: Part[] }) {

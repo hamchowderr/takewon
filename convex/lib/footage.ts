@@ -199,7 +199,7 @@ export async function finishFootageCheck(
     },
   });
   if (note) {
-    await ctx.scheduler.runAfter(0, internal.footage.writeNote, {
+    await ctx.scheduler.runAfter(0, internal.library.footage.writeNote, {
       organizationId: run.organizationId,
       key: note,
       text: footageNote(files, stopped, new Date()),

@@ -40,7 +40,7 @@ export async function clientBrand(ctx: QueryCtx, organizationId: string) {
 /** Signs a link to the team's logo. Null when it cannot, so the letter mark stands in. */
 export async function signLogo(ctx: ActionCtx, target: LogoTarget | null): Promise<string | null> {
   if (!target) return null;
-  const connection = await ctx.runQuery(internal.storage.load, {
+  const connection = await ctx.runQuery(internal.library.storage.load, {
     organizationId: target.organizationId,
   });
   if (!connection) return null;
@@ -67,7 +67,7 @@ export async function signDownload(
   url: string,
   name: string,
 ): Promise<string | null> {
-  const connection = await ctx.runQuery(internal.storage.load, { organizationId });
+  const connection = await ctx.runQuery(internal.library.storage.load, { organizationId });
   if (!connection?.storage?.endpoint) return null;
   const key = keyOfUrl(
     {

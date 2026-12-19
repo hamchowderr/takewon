@@ -69,7 +69,7 @@ export const searchStyles = createTool({
   execute: async (input, ctx) => {
     const { client, organizationId } = teamOf(ctx);
     try {
-      const found = (await client.query(dash.styleLibrary.search, {
+      const found = (await client.query(dash.style.styleLibrary.search, {
         organizationId,
         ...(input.query ? { query: input.query } : {}),
         ...(input.kind ? { kind: input.kind } : {}),
@@ -102,7 +102,7 @@ export const getStyle = createTool({
   execute: async (input, ctx) => {
     const { client, organizationId } = teamOf(ctx);
     try {
-      const entry = (await client.query(dash.styleLibrary.detail, {
+      const entry = (await client.query(dash.style.styleLibrary.detail, {
         organizationId,
         id: input.id,
       })) as (z.infer<typeof briefSchema> & { when_not_to: string; tags: string[] }) | null;
@@ -151,7 +151,7 @@ export const previewStyle = createTool({
   execute: async (input, ctx) => {
     const { client, organizationId } = teamOf(ctx);
     try {
-      await client.mutation(dash.stylePreviews.make, { organizationId, id: input.id });
+      await client.mutation(dash.style.stylePreviews.make, { organizationId, id: input.id });
       return { id: input.id, status: "working" as const, link: link(input.id) };
     } catch (caught) {
       throw new Error(plainError(caught));
@@ -168,7 +168,7 @@ export const checkStylePreview = createTool({
   execute: async (input, ctx) => {
     const { client, organizationId } = teamOf(ctx);
     try {
-      const preview = (await client.query(dash.stylePreviews.latest, {
+      const preview = (await client.query(dash.style.stylePreviews.latest, {
         organizationId,
         id: input.id,
       })) as Preview;
@@ -219,7 +219,7 @@ export const draftStyle = createTool({
   execute: async (input, ctx) => {
     const { client, organizationId } = teamOf(ctx);
     try {
-      const saved = (await client.mutation(dash.styleLibrary.draft, {
+      const saved = (await client.mutation(dash.style.styleLibrary.draft, {
         organizationId,
         kind: "piece",
         name: input.name,
@@ -318,7 +318,7 @@ export const draftEditStyle = createTool({
       }).filter(([, value]) => value !== undefined),
     );
     try {
-      const saved = (await client.mutation(dash.styleLibrary.draftEditStyle, {
+      const saved = (await client.mutation(dash.style.styleLibrary.draftEditStyle, {
         organizationId,
         ...given,
       })) as { id: string; name: string };

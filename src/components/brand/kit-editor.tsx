@@ -24,7 +24,7 @@ import { KitPicks } from "./kit-picks";
 import { KitPreview } from "./kit-preview";
 import { MusicLibrary } from "./music-library";
 
-type Loaded = NonNullable<ReturnType<typeof useQuery<typeof api.brandKits.get>>>;
+type Loaded = NonNullable<ReturnType<typeof useQuery<typeof api.style.brandKits.get>>>;
 
 type OnCamera = NonNullable<Loaded["onCamera"]>;
 
@@ -338,7 +338,7 @@ function lowerThirdOf(kit: BrandKit, onCamera: Loaded["onCamera"]) {
 
 /** Saves what was typed into this kit, then goes back to what is saved. */
 function useKitSave(loaded: Loaded, organizationId: string) {
-  const save = useMutation(api.brandKits.save);
+  const save = useMutation(api.style.brandKits.save);
   const [typed, setTyped] = useState<BrandKit | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -435,7 +435,7 @@ function stack(team: BrandKit, own: BrandKit): BrandKit {
 /** One kit on the Brand page: the team's, or a client's or yours on top of it. */
 export function KitEditor({ clientId, mine }: { clientId?: Id<"clients">; mine?: boolean }) {
   const team = useActiveTeam();
-  const loaded = useQuery(api.brandKits.get, {
+  const loaded = useQuery(api.style.brandKits.get, {
     organizationId: team.id,
     ...(clientId ? { clientId } : {}),
     ...(mine ? { mine: true } : {}),

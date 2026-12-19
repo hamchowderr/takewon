@@ -33,7 +33,7 @@ describe("the Watched folder trigger panel", () => {
   };
 
   test("shows the folder by name and has nothing to type", () => {
-    answerQuery(api.storage.get, { bucket: "salt-house", publicUrl: null, baseUrl: "" });
+    answerQuery(api.library.storage.get, { bucket: "salt-house", publicUrl: null, baseUrl: "" });
     renderInApp(
       <TriggerPanel trigger={folderTrigger} onChange={vi.fn()} automationId="a" hookToken="t" />,
     );
@@ -45,7 +45,7 @@ describe("the Watched folder trigger panel", () => {
   });
 
   test("can wait for each creator's takes instead of single files", async () => {
-    answerQuery(api.storage.get, { bucket: "salt-house", publicUrl: null, baseUrl: "" });
+    answerQuery(api.library.storage.get, { bucket: "salt-house", publicUrl: null, baseUrl: "" });
     const onChange = vi.fn();
     const { rerender } = renderInApp(
       <TriggerPanel
@@ -79,8 +79,8 @@ describe("the Watched folder trigger panel", () => {
   });
 
   test("picks a folder from the team's files", async () => {
-    answerQuery(api.storage.get, { bucket: "salt-house", publicUrl: null, baseUrl: "" });
-    actionOf(api.files.folders).mockImplementation(async (args: { prefix: string }) =>
+    answerQuery(api.library.storage.get, { bucket: "salt-house", publicUrl: null, baseUrl: "" });
+    actionOf(api.library.files.folders).mockImplementation(async (args: { prefix: string }) =>
       args.prefix === ""
         ? [
             { key: "incoming/", name: "incoming" },
@@ -104,8 +104,8 @@ describe("the Watched folder trigger panel", () => {
   });
 
   test("can watch all of the team's files", async () => {
-    answerQuery(api.storage.get, { bucket: "salt-house", publicUrl: null, baseUrl: "" });
-    actionOf(api.files.folders).mockResolvedValue([]);
+    answerQuery(api.library.storage.get, { bucket: "salt-house", publicUrl: null, baseUrl: "" });
+    actionOf(api.library.files.folders).mockResolvedValue([]);
     const onChange = vi.fn();
     renderInApp(
       <TriggerPanel trigger={folderTrigger} onChange={onChange} automationId="a" hookToken="t" />,
@@ -117,9 +117,9 @@ describe("the Watched folder trigger panel", () => {
   });
 
   test("makes a new folder and opens it", async () => {
-    answerQuery(api.storage.get, { bucket: "salt-house", publicUrl: null, baseUrl: "" });
-    actionOf(api.files.folders).mockResolvedValue([]);
-    actionOf(api.files.createFolder).mockResolvedValue("incoming/clips/");
+    answerQuery(api.library.storage.get, { bucket: "salt-house", publicUrl: null, baseUrl: "" });
+    actionOf(api.library.files.folders).mockResolvedValue([]);
+    actionOf(api.library.files.createFolder).mockResolvedValue("incoming/clips/");
     const onChange = vi.fn();
     renderInApp(
       <TriggerPanel trigger={folderTrigger} onChange={onChange} automationId="a" hookToken="t" />,
@@ -129,7 +129,7 @@ describe("the Watched folder trigger panel", () => {
     fireEvent.change(screen.getByLabelText("New folder name"), { target: { value: "clips" } });
     fireEvent.click(screen.getByRole("button", { name: "Make it" }));
     fireEvent.click(await screen.findByRole("button", { name: "Watch clips" }));
-    expect(actionOf(api.files.createFolder)).toHaveBeenCalledWith({
+    expect(actionOf(api.library.files.createFolder)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       prefix: "incoming/",
       name: "clips",
@@ -138,7 +138,7 @@ describe("the Watched folder trigger panel", () => {
   });
 
   test("sends people to connect their toolkit when there is no storage", () => {
-    answerQuery(api.storage.get, null);
+    answerQuery(api.library.storage.get, null);
     renderInApp(
       <TriggerPanel trigger={folderTrigger} onChange={vi.fn()} automationId="a" hookToken="t" />,
     );

@@ -28,7 +28,11 @@ export function toolIn(tools: Record<string, McpTool>, name: string): McpTool | 
 }
 
 function readBoard(ctx: ActionCtx, organizationId: string, userId: string, projectId: string) {
-  return ctx.runQuery(internal.storyboards.forProjectAs, { organizationId, userId, projectId });
+  return ctx.runQuery(internal.storyboards.storyboards.forProjectAs, {
+    organizationId,
+    userId,
+    projectId,
+  });
 }
 
 /** The id named by `key`, or a ToolSaid saying which tool gives the ids. */

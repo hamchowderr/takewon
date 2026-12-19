@@ -14,9 +14,9 @@ const NOW = new Date(2026, 10, 19, 9, 0).getTime();
 
 function answer({ ended = false, clients = [] as unknown[] } = {}) {
   const range = { posts: [], due: [], openSlots: [], runs: [], repeating: [] };
-  answerQuery(api.calendar.range, range);
-  answerQuery(api.calendar.waiting, { posts: [], deliverables: [] });
-  answerQuery(api.calendar.slots, []);
+  answerQuery(api.storyboards.calendar.range, range);
+  answerQuery(api.storyboards.calendar.waiting, { posts: [], deliverables: [] });
+  answerQuery(api.storyboards.calendar.slots, []);
   answerQuery(api.clients.list, clients);
   answerQuery(api.tours.ended, ended);
 }

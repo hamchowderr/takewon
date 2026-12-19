@@ -44,10 +44,10 @@ function matchSummary(result: Matched): string {
  * the takes.
  */
 export function useMatchTakes(board: Board) {
-  const recordings = useQuery(api.storyboards.uploadDrafts, {
+  const recordings = useQuery(api.storyboards.storyboards.uploadDrafts, {
     organizationId: board.organizationId,
   });
-  const match = useAction(api.storyboardMatch.match);
+  const match = useAction(api.storyboards.storyboardMatch.match);
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Set<Id<"libraryItems">>>(new Set());
   const [replace, setReplace] = useState(false);

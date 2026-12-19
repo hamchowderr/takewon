@@ -41,7 +41,7 @@ type ReadUpload = (userId: string, uploadId: string) => Promise<Uint8Array>;
 
 const readThroughDashboard: ReadUpload = async (userId, uploadId) => {
   const { client } = dashFor(userId);
-  const link: string = await client.action(dash.storage.linkFor, { uploadId });
+  const link: string = await client.action(dash.library.storage.linkFor, { uploadId });
   const response = await fetch(link);
   if (!response.ok) throw new Error(`The bucket answered ${response.status}.`);
   return new Uint8Array(await response.arrayBuffer());

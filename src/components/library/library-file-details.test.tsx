@@ -15,21 +15,21 @@ beforeEach(setUpLibrary);
 
 describe("a library file", () => {
   beforeEach(() => {
-    answerQuery(api.library.get, DETAIL);
+    answerQuery(api.library.library.get, DETAIL);
     answerQuery(api.automations.automations.list, [{ _id: "a1", name: "Podcast clips" }]);
   });
 
   test("Delete asks first, then deletes the file from storage", async () => {
-    answerQuery(api.library.get, { ...DETAIL, key: "uploads/Episode 4.mp4" });
-    actionOf(api.files.remove).mockResolvedValue({ removed: 1, leftBehind: 0 });
+    answerQuery(api.library.library.get, { ...DETAIL, key: "uploads/Episode 4.mp4" });
+    actionOf(api.library.files.remove).mockResolvedValue({ removed: 1, leftBehind: 0 });
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     const confirm = await screen.findByRole("dialog", { name: "Delete Episode 4?" });
     expect(confirm.textContent).toContain("from your storage and the library for good");
-    expect(actionOf(api.files.remove)).not.toHaveBeenCalled();
+    expect(actionOf(api.library.files.remove)).not.toHaveBeenCalled();
     fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
     await waitFor(() =>
-      expect(actionOf(api.files.remove)).toHaveBeenCalledWith({
+      expect(actionOf(api.library.files.remove)).toHaveBeenCalledWith({
         organizationId: "team_1",
         keys: ["uploads/Episode 4.mp4"],
       }),
@@ -39,11 +39,13 @@ describe("a library file", () => {
   test("an upload's page copies a link to it and says who shared it", async () => {
     // user-event gives the page a clipboard to copy to.
     userEvent.setup();
-    answerQuery(api.library.get, {
+    answerQuery(api.library.library.get, {
       ...DETAIL,
       upload: { _id: "up_4", fileName: "Episode 4.mp4", size: 1000, sharedBy: "Pat Rivera" },
     });
-    actionOf(api.storage.linkFor).mockResolvedValue("https://files.example/episode-4.mp4?sig=1");
+    actionOf(api.library.storage.linkFor).mockResolvedValue(
+      "https://files.example/episode-4.mp4?sig=1",
+    );
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     openItemTab("Details");
     expect(screen.getByText("Pat Rivera")).toBeTruthy();
@@ -51,7 +53,7 @@ describe("a library file", () => {
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith("Link copied. It works for seven days."),
     );
-    expect(actionOf(api.storage.linkFor)).toHaveBeenCalledWith({ uploadId: "up_4" });
+    expect(actionOf(api.library.storage.linkFor)).toHaveBeenCalledWith({ uploadId: "up_4" });
     expect(await navigator.clipboard.readText()).toBe("https://files.example/episode-4.mp4?sig=1");
   });
 
@@ -63,7 +65,7 @@ describe("a library file", () => {
   });
 
   test("the file's numbers are one line of the details, each with its name", () => {
-    answerQuery(api.library.get, {
+    answerQuery(api.library.library.get, {
       ...DETAIL,
       details: {
         duration: 412,
@@ -101,7 +103,7 @@ describe("a library file", () => {
   });
 
   test("a video with no sound says so", () => {
-    answerQuery(api.library.get, {
+    answerQuery(api.library.library.get, {
       ...DETAIL,
       details: { duration: 6, hasVideo: true, hasAudio: false, width: 180, height: 320 },
     });
@@ -116,17 +118,20 @@ describe("a library file", () => {
     fireEvent.change(screen.getByLabelText("Add a tag"), { target: { value: "q&a, interviews" } });
     fireEvent.submit(screen.getByLabelText("Add a tag").closest("form")!);
     await waitFor(() =>
-      expect(mutationOf(api.library.setTags)).toHaveBeenCalledWith({
+      expect(mutationOf(api.library.library.setTags)).toHaveBeenCalledWith({
         itemId: "i1",
         tags: ["pricing", "q&a", "interviews"],
       }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Remove the tag pricing" }));
-    expect(mutationOf(api.library.setTags)).toHaveBeenLastCalledWith({ itemId: "i1", tags: [] });
+    expect(mutationOf(api.library.library.setTags)).toHaveBeenLastCalledWith({
+      itemId: "i1",
+      tags: [],
+    });
   });
 
   test("an uploaded file without words yet is on its way, with nothing to press", () => {
-    answerQuery(api.library.get, { ...DETAIL, searchable: "no", pieces: [] });
+    answerQuery(api.library.library.get, { ...DETAIL, searchable: "no", pieces: [] });
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     openWords();
     expect(screen.getByText(/Being transcribed\./)).toBeTruthy();
@@ -134,8 +139,8 @@ describe("a library file", () => {
   });
 
   test("an uploaded video has its storyboard in a tab, drafted from what was said", () => {
-    answerQuery(api.library.get, DETAIL);
-    answerQuery(api.storyboards.forUpload, null);
+    answerQuery(api.library.library.get, DETAIL);
+    answerQuery(api.storyboards.storyboards.forUpload, null);
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     openWords();
     openItemTab("Storyboard");
@@ -144,26 +149,26 @@ describe("a library file", () => {
   });
 
   test("a file an automation made has no storyboard of its own", () => {
-    answerQuery(api.library.get, { ...DETAIL, source: "automation" });
+    answerQuery(api.library.library.get, { ...DETAIL, source: "automation" });
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     openWords();
     expect(screen.queryByRole("tab", { name: "Storyboard" })).toBeNull();
   });
 
   test("a failed transcript can be tried again", async () => {
-    answerQuery(api.library.get, {
+    answerQuery(api.library.library.get, {
       ...DETAIL,
       searchable: "failed",
       transcriptError: "No sound.",
       pieces: [],
     });
-    actionOf(api.library.makeSearchable).mockResolvedValue(1);
+    actionOf(api.library.library.makeSearchable).mockResolvedValue(1);
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     openWords();
     expect(screen.getByText("The last try did not work: No sound.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() =>
-      expect(actionOf(api.library.makeSearchable)).toHaveBeenCalledWith({
+      expect(actionOf(api.library.library.makeSearchable)).toHaveBeenCalledWith({
         organizationId: "team_1",
         itemIds: ["i1"],
       }),
@@ -171,7 +176,7 @@ describe("a library file", () => {
   });
 
   test("a file an automation made is transcribed by itself, with nothing to press", () => {
-    answerQuery(api.library.get, {
+    answerQuery(api.library.library.get, {
       ...DETAIL,
       source: "automation",
       searchable: "no",
@@ -184,18 +189,18 @@ describe("a library file", () => {
   });
 
   test("a transcript that failed can be tried again", async () => {
-    answerQuery(api.library.get, {
+    answerQuery(api.library.library.get, {
       ...DETAIL,
       source: "automation",
       searchable: "failed",
       pieces: [],
     });
-    actionOf(api.library.makeSearchable).mockResolvedValue(1);
+    actionOf(api.library.library.makeSearchable).mockResolvedValue(1);
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     openWords();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() =>
-      expect(actionOf(api.library.makeSearchable)).toHaveBeenCalledWith({
+      expect(actionOf(api.library.library.makeSearchable)).toHaveBeenCalledWith({
         organizationId: "team_1",
         itemIds: ["i1"],
       }),
@@ -203,7 +208,7 @@ describe("a library file", () => {
   });
 
   test("a video says whether Add B-Roll may use it, and it can be set by hand", async () => {
-    answerQuery(api.library.get, {
+    answerQuery(api.library.library.get, {
       ...DETAIL,
       broll: { use: "auto", looked: "ready", looksLike: true, usable: true },
     });
@@ -216,7 +221,7 @@ describe("a library file", () => {
     fireEvent.click(picker);
     fireEvent.click(await screen.findByRole("option", { name: "Never" }));
     await waitFor(() =>
-      expect(mutationOf(api.broll.setUse)).toHaveBeenCalledWith({
+      expect(mutationOf(api.library.broll.setUse)).toHaveBeenCalledWith({
         organizationId: "team_1",
         itemId: "i1",
         use: "no",
@@ -225,14 +230,14 @@ describe("a library file", () => {
   });
 
   test("a sound file has no B-Roll setting", () => {
-    answerQuery(api.library.get, { ...DETAIL, broll: null });
+    answerQuery(api.library.library.get, { ...DETAIL, broll: null });
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     openWords();
     expect(screen.queryByText("Use as B-Roll")).toBeNull();
   });
 
   test("a clip says what it was made from", () => {
-    answerQuery(api.library.get, { ...DETAIL, ...CLIP, children: [], pieces: [] });
+    answerQuery(api.library.library.get, { ...DETAIL, ...CLIP, children: [], pieces: [] });
     renderInApp(<LibraryItemView itemId={"i2" as never} />);
     openWords();
     expect(screen.getByRole("link", { name: "V1 Episode 4" }).getAttribute("href")).toBe(
@@ -242,7 +247,7 @@ describe("a library file", () => {
   });
 
   test("a caption file shows its lines, each opening the video it captions at that moment", () => {
-    answerQuery(api.library.get, {
+    answerQuery(api.library.library.get, {
       ...DETAIL,
       ...item("i4", "F1", "Episode 4 clip 1", {
         kind: "other",
@@ -274,7 +279,7 @@ describe("a library file", () => {
   });
 
   test("a caption file that could not be read offers to read it again", async () => {
-    answerQuery(api.library.get, {
+    answerQuery(api.library.library.get, {
       ...DETAIL,
       ...item("i4", "F1", "Captions", { kind: "other", searchable: "failed" }),
       details: null,
@@ -283,13 +288,13 @@ describe("a library file", () => {
       transcriptError: "The caption file could not be read.",
       pieces: [],
     });
-    actionOf(api.library.makeSearchable).mockResolvedValue(1);
+    actionOf(api.library.library.makeSearchable).mockResolvedValue(1);
     renderInApp(<LibraryItemView itemId={"i4" as never} />);
     openWords();
     expect(screen.getByText(/could not be read/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() =>
-      expect(actionOf(api.library.makeSearchable)).toHaveBeenCalledWith({
+      expect(actionOf(api.library.library.makeSearchable)).toHaveBeenCalledWith({
         organizationId: "team_1",
         itemIds: ["i4"],
       }),

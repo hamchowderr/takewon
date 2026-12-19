@@ -30,14 +30,14 @@ const link = (overrides: Record<string, unknown> = {}) => ({
 });
 
 function uploadsPage() {
-  answerQuery(api.storage.get, {
+  answerQuery(api.library.storage.get, {
     bucket: "takewon",
     publicUrl: null,
     baseUrl: "https://t.example",
   });
-  answerQuery(api.storage.listUploads, []);
-  actionOf(api.storage.previewLinks).mockResolvedValue([]);
-  answerQuery(api.looks.list, { canEdit: true, looks: [], study: null });
+  answerQuery(api.library.storage.listUploads, []);
+  actionOf(api.library.storage.previewLinks).mockResolvedValue([]);
+  answerQuery(api.style.looks.list, { canEdit: true, looks: [], study: null });
   // Files are brought in on the Library page; it starts empty here.
   emptyLibrary();
   renderInApp(<LibraryView />);
@@ -62,8 +62,8 @@ describe("a video from a link, on the Library", () => {
   beforeEach(() => resetConvex());
 
   test("pasting a link brings the video in", async () => {
-    answerQuery(api.links.recent, []);
-    const bringIn = mutationOf(api.links.bringIn);
+    answerQuery(api.library.links.recent, []);
+    const bringIn = mutationOf(api.library.links.bringIn);
     const user = userEvent.setup();
     uploadsPage();
     // The empty Library's panel: the Link tile opens the field.
@@ -84,7 +84,7 @@ describe("a video from a link, on the Library", () => {
 
   // Video Links left Settings: its cookies open right beside Paste a link.
   test("Site Sign-Ins opens right under the field, not in Settings", async () => {
-    answerQuery(api.links.recent, []);
+    answerQuery(api.library.links.recent, []);
     answerQuery(api.teamSettings.get, { siteSignIns: [], canEdit: true });
     const user = userEvent.setup();
     uploadsPage();
@@ -96,7 +96,7 @@ describe("a video from a link, on the Library", () => {
   });
 
   test("the Library shows nothing about links on their way: they are jobs, on Jobs", () => {
-    answerQuery(api.links.recent, [
+    answerQuery(api.library.links.recent, [
       link(),
       link({ _id: "link_2", status: "failed", error: "The site would not hand over this video." }),
     ]);
@@ -110,10 +110,10 @@ describe("a video from a link, to copy its look", () => {
   beforeEach(() => resetConvex());
 
   test("in the step, with no videos uploaded, a link is pasted to copy its look", async () => {
-    answerQuery(api.looks.list, { canEdit: true, looks: [], study: null });
-    answerQuery(api.storage.listUploads, []);
-    answerQuery(api.links.recent, []);
-    const bringIn = mutationOf(api.links.bringIn);
+    answerQuery(api.style.looks.list, { canEdit: true, looks: [], study: null });
+    answerQuery(api.library.storage.listUploads, []);
+    answerQuery(api.library.links.recent, []);
+    const bringIn = mutationOf(api.library.links.bringIn);
     const user = userEvent.setup();
     lookStep();
     expect(screen.queryByLabelText("Copy a look from a video")).toBeNull();
@@ -125,9 +125,9 @@ describe("a video from a link, to copy its look", () => {
   });
 
   test("while it comes in the step says so, and a failure offers another link", async () => {
-    answerQuery(api.looks.list, { canEdit: true, looks: [], study: null });
-    answerQuery(api.storage.listUploads, []);
-    answerQuery(api.links.recent, [link({ forLook: "waiting" })]);
+    answerQuery(api.style.looks.list, { canEdit: true, looks: [], study: null });
+    answerQuery(api.library.storage.listUploads, []);
+    answerQuery(api.library.links.recent, [link({ forLook: "waiting" })]);
     lookStep();
     expect(
       screen.getByText(
@@ -137,16 +137,16 @@ describe("a video from a link, to copy its look", () => {
   });
 
   test("a link that could not be brought in offers another", async () => {
-    answerQuery(api.looks.list, { canEdit: true, looks: [], study: null });
-    answerQuery(api.storage.listUploads, []);
-    answerQuery(api.links.recent, [
+    answerQuery(api.style.looks.list, { canEdit: true, looks: [], study: null });
+    answerQuery(api.library.storage.listUploads, []);
+    answerQuery(api.library.links.recent, [
       link({
         status: "failed",
         forLook: "failed",
         error: "There is no video or sound at this link. It may be a post of photos.",
       }),
     ]);
-    const dismiss = mutationOf(api.links.dismiss);
+    const dismiss = mutationOf(api.library.links.dismiss);
     const user = userEvent.setup();
     lookStep();
     expect(screen.getByText(/It may be a post of photos/)).toBeInTheDocument();

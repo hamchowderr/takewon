@@ -29,7 +29,7 @@ export function ClientPicker({
 }) {
   const team = useActiveTeam();
   const clients = useQuery(api.clients.list, { organizationId: team.id });
-  const picker = useQuery(api.brandKits.picker, { organizationId: team.id });
+  const picker = useQuery(api.style.brandKits.picker, { organizationId: team.id });
   const setFor = useMutation(api.clients.setForAutomation);
   if (!clients || !picker) return null;
   if (clients.length === 0 && !picker.canUseMine && !brandUserId) return null;

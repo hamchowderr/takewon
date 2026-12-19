@@ -48,8 +48,8 @@ const SAVE_AFTER_MS = 600;
  * by its top strip and resized from its corners once chosen.
  */
 function NoteNode({ data, selected }: NodeProps<NoteFlowNode>) {
-  const update = useMutation(api.notes.update);
-  const remove = useMutation(api.notes.remove);
+  const update = useMutation(api.storyboards.notes.update);
+  const remove = useMutation(api.storyboards.notes.remove);
   const [text, setText] = useState(data.text);
   const typing = useRef(false);
   const pending = useRef<{

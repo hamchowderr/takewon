@@ -261,10 +261,10 @@ describe("an automation with more than one trigger", () => {
       ],
     });
     await maya.as.mutation(api.automations.automations.setEnabled, { automationId, enabled: true });
-    const first = await t.query(internal.watch.watchers, {});
+    const first = await t.query(internal.library.watch.watchers, {});
     expect(first.found).toEqual([]);
     expect(first.next).toEqual({ source: "several", cursor: null });
-    const { found: watchers, next } = await t.query(internal.watch.watchers, first.next!);
+    const { found: watchers, next } = await t.query(internal.library.watch.watchers, first.next!);
     expect(next).toBeNull();
     expect(watchers.map(({ triggerId, prefix }) => ({ triggerId, prefix }))).toEqual([
       { triggerId: "__trigger_3", prefix: "drop/" },
@@ -306,7 +306,7 @@ describe("an automation with more than one trigger", () => {
           trigger: { file_url: FILE, upload_id: uploadId },
         });
       const asFolder = (key = "drop/interview.mp4") =>
-        t.mutation(internal.watch.start, {
+        t.mutation(internal.library.watch.start, {
           automationId,
           triggerId: "__trigger_3",
           trigger: { file_url: FILE, file_name: key.split("/").pop(), key, size: 1000 },
@@ -348,7 +348,7 @@ describe("an automation with more than one trigger", () => {
         ctx.db.insert("automations", { ...copy, name: "Folder only", hookToken: "token-2" }),
       );
       await asUpload();
-      await t.mutation(internal.watch.start, {
+      await t.mutation(internal.library.watch.start, {
         automationId: otherId,
         triggerId: "__trigger_3",
         trigger: { file_url: FILE, file_name: "interview.mp4", key: "drop/interview.mp4", size: 1 },

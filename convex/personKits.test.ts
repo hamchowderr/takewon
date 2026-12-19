@@ -18,7 +18,7 @@ async function team() {
   const dev = await addPerson(t, "Dev Patel", [salt], "member");
   const other = await addTeam(t, "Other Team");
   const outsider = await addPerson(t, "Someone Else", [other], "owner");
-  await maya.as.mutation(api.brandKits.save, {
+  await maya.as.mutation(api.style.brandKits.save, {
     organizationId: salt,
     kit: { colors: { primary: "#112233" }, fonts: { heading: "Team Heading" } },
   });
@@ -84,7 +84,7 @@ describe("a person's own kit", () => {
   test("anyone on the team saves their own; it holds only what is different", async () => {
     const { t, salt, maya, dev, upload } = await team();
     const headshot = await upload("dev.png", dev.id);
-    await dev.as.mutation(api.brandKits.save, {
+    await dev.as.mutation(api.style.brandKits.save, {
       organizationId: salt,
       mine: true,
       kit: {
@@ -92,7 +92,7 @@ describe("a person's own kit", () => {
         person: { name: "  Dev   Patel ", title: "Host", headshot: ref(headshot) },
       },
     });
-    const mine = await dev.as.query(api.brandKits.get, { organizationId: salt, mine: true });
+    const mine = await dev.as.query(api.style.brandKits.get, { organizationId: salt, mine: true });
     expect(mine).toMatchObject({
       name: "My",
       mine: true,
@@ -106,14 +106,14 @@ describe("a person's own kit", () => {
       onCamera: { name: "Dev Patel", title: "Host", headshot: ref(headshot) },
     });
     // The team's kit is untouched, and Maya's own kit is still empty.
-    const teamKit = await maya.as.query(api.brandKits.get, { organizationId: salt });
+    const teamKit = await maya.as.query(api.style.brandKits.get, { organizationId: salt });
     expect(teamKit?.own).toEqual({
       colors: { primary: "#112233" },
       fonts: { heading: "Team Heading" },
     });
-    const hers = await maya.as.query(api.brandKits.get, { organizationId: salt, mine: true });
+    const hers = await maya.as.query(api.style.brandKits.get, { organizationId: salt, mine: true });
     expect(hers?.own).toEqual({});
-    const listed = await dev.as.query(api.brandKits.list, { organizationId: salt });
+    const listed = await dev.as.query(api.style.brandKits.list, { organizationId: salt });
     expect(listed.mine).toMatchObject({ colors: ["#FF0000"], heading: "Team Heading", filled: 4 });
     expect(await t.run((ctx) => ctx.db.query("brandKits").collect())).toHaveLength(2);
   });
@@ -121,24 +121,24 @@ describe("a person's own kit", () => {
   test("with nothing in it, lower thirds use the account name and profile title", async () => {
     const { salt, maya } = await team();
     await maya.as.mutation(api.profiles.update, { title: "Producer" });
-    const mine = await maya.as.query(api.brandKits.get, { organizationId: salt, mine: true });
+    const mine = await maya.as.query(api.style.brandKits.get, { organizationId: salt, mine: true });
     expect(mine?.onCamera).toEqual({ name: "Maya Ortiz", title: "Producer", headshot: null });
   });
 
   test("who someone is on camera is kept only in their own kit", async () => {
     const { salt, maya } = await team();
-    await maya.as.mutation(api.brandKits.save, {
+    await maya.as.mutation(api.style.brandKits.save, {
       organizationId: salt,
       kit: { colors: { primary: "#112233" }, person: { name: "Not kept" } },
     });
-    const teamKit = await maya.as.query(api.brandKits.get, { organizationId: salt });
+    const teamKit = await maya.as.query(api.style.brandKits.get, { organizationId: salt });
     expect(teamKit?.own).toEqual({ colors: { primary: "#112233" } });
   });
 
   test("a name or title too long for a lower third is refused in plain words", async () => {
     const { salt, dev } = await team();
     await expect(
-      dev.as.mutation(api.brandKits.save, {
+      dev.as.mutation(api.style.brandKits.save, {
         organizationId: salt,
         mine: true,
         kit: { person: { title: "x".repeat(61) } },
@@ -150,7 +150,7 @@ describe("a person's own kit", () => {
     const t = backend();
     const solo = await addTeam(t, "Just Me");
     const ana = await addPerson(t, "Ana Lee", [solo], "owner");
-    const listed = await ana.as.query(api.brandKits.list, { organizationId: solo });
+    const listed = await ana.as.query(api.style.brandKits.list, { organizationId: solo });
     expect(listed.mine).toBeNull();
   });
 
@@ -160,12 +160,15 @@ describe("a person's own kit", () => {
     const other = await addTeam(t, "Other Team");
     const dev = await addPerson(t, "Dev Patel", [salt, other], "owner");
     await addPerson(t, "Maya Ortiz", [salt, other], "member");
-    await dev.as.mutation(api.brandKits.save, {
+    await dev.as.mutation(api.style.brandKits.save, {
       organizationId: salt,
       mine: true,
       kit: { colors: { primary: "#FF0000" } },
     });
-    const there = await dev.as.query(api.brandKits.get, { organizationId: other, mine: true });
+    const there = await dev.as.query(api.style.brandKits.get, {
+      organizationId: other,
+      mine: true,
+    });
     expect(there?.own).toEqual({});
     const brand = await t.run((ctx) => brandOf(ctx, other, null, dev.id));
     expect(brand.color).toBeUndefined();
@@ -175,7 +178,7 @@ describe("a person's own kit", () => {
 describe("the finished kit for Brand: Me", () => {
   test("the person's kit fills in on top of the team's, but never on a client's work", async () => {
     const { t, salt, dev } = await team();
-    await dev.as.mutation(api.brandKits.save, {
+    await dev.as.mutation(api.style.brandKits.save, {
       organizationId: salt,
       mine: true,
       kit: { colors: { primary: "#FF0000" } },
@@ -243,7 +246,7 @@ describe("Brand: Me on automations and uploads", () => {
         hostRole: "Founder",
       },
     });
-    await dev.as.mutation(api.brandKits.save, {
+    await dev.as.mutation(api.style.brandKits.save, {
       organizationId: salt,
       mine: true,
       kit: { person: { title: "Host" } },
@@ -260,7 +263,7 @@ describe("Brand: Me on automations and uploads", () => {
 describe("the Brand: Me pickers", () => {
   test("offer your own kit, with everyone's names; a team of one gets no Me", async () => {
     const { salt, dev, maya } = await team();
-    const picker = await dev.as.query(api.brandKits.picker, { organizationId: salt });
+    const picker = await dev.as.query(api.style.brandKits.picker, { organizationId: salt });
     expect(picker.canUseMine).toBe(true);
     expect(picker.you).toBe(dev.id);
     expect(picker.people.map((person) => person.name).sort()).toEqual(["Dev Patel", "Maya Ortiz"]);
@@ -268,8 +271,8 @@ describe("the Brand: Me pickers", () => {
     const t = backend();
     const solo = await addTeam(t, "Just Me");
     const ana = await addPerson(t, "Ana Lee", [solo], "owner");
-    expect((await ana.as.query(api.brandKits.picker, { organizationId: solo })).canUseMine).toBe(
-      false,
-    );
+    expect(
+      (await ana.as.query(api.style.brandKits.picker, { organizationId: solo })).canUseMine,
+    ).toBe(false);
   });
 });

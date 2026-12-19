@@ -160,7 +160,7 @@ test("a draft the agent wrote is previewed and approved on its page", async ({ p
   // The agent drafts the effect, as draft_style does.
   const saved = JSON.parse(
     execSync(
-      `npx convex run styleLibrary:draftAs '${JSON.stringify({
+      `npx convex run style/styleLibrary:draftAs '${JSON.stringify({
         organizationId: upload.organizationId,
         userId: upload.createdBy,
         ...PRICE_TAG,

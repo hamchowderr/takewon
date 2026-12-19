@@ -19,7 +19,7 @@ import type { Board, Chapter } from "./types";
 type Video = NonNullable<ReturnType<typeof useVideos>>[number];
 
 const useVideos = (storyboardId: Id<"storyboards">) =>
-  useQuery(api.storyboardVideos.list, { storyboardId });
+  useQuery(api.storyboards.storyboardVideos.list, { storyboardId });
 
 /** "takes 3 and 9", "take 4", "takes 1, 2 and 5". */
 export function takeList(numbers: number[]): string {
@@ -101,7 +101,7 @@ function VideoRow({ video, link }: { video: Video; link: string | undefined }) {
  */
 export function MakeVideo({ board, chapter }: { board: Board; chapter: Chapter }) {
   const videos = useVideos(board._id);
-  const start = useMutation(api.storyboardVideos.start);
+  const start = useMutation(api.storyboards.storyboardVideos.start);
   const [pending, setPending] = useState(false);
   const working = videos?.some((video) => video.status === "working") ?? false;
   const made = useMemo(

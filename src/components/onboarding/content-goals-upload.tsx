@@ -32,10 +32,10 @@ export function FirstUpload({
   meetings: boolean;
   onFinish: () => void;
 }) {
-  const startUpload = useAction(api.storage.startUpload);
+  const startUpload = useAction(api.library.storage.startUpload);
   const sendFile = useSendFile();
-  const finishUpload = useMutation(api.storage.finishUpload);
-  const removeUpload = useMutation(api.storage.removeUpload);
+  const finishUpload = useMutation(api.library.storage.finishUpload);
+  const removeUpload = useMutation(api.library.storage.removeUpload);
   const input = useRef<HTMLInputElement>(null);
   const [going, setGoing] = useState<{ name: string; percent: number } | null>(null);
   const [uploaded, setUploaded] = useState<{
@@ -180,8 +180,8 @@ function WelcomeVideo({
   organizationId: string;
   onStarted: (uploadId: Id<"uploads">) => void;
 }) {
-  const video = useQuery(api.welcomeVideo.get, {});
-  const startWith = useMutation(api.welcomeVideo.startWith);
+  const video = useQuery(api.library.welcomeVideo.get, {});
+  const startWith = useMutation(api.library.welcomeVideo.startWith);
   const [starting, setStarting] = useState(false);
   if (!video) return null;
 
@@ -228,7 +228,7 @@ function WelcomeCopy({
   uploadId: Id<"uploads">;
   runs: boolean;
 }) {
-  const progress = useQuery(api.welcomeVideo.progress, { organizationId, uploadId });
+  const progress = useQuery(api.library.welcomeVideo.progress, { organizationId, uploadId });
   return (
     <section
       aria-label="Your copy of the welcome video"

@@ -44,7 +44,7 @@ export const CONTENT_TOOLS: Record<string, McpTool> = {
     if (!script.trim()) throw new ToolSaid("script is needed: the storyboard's lines.");
     const aspect = text(args.aspect);
     const source = text(args.source);
-    const written = await ctx.runMutation(internal.storyboards.writeForProjectAs, {
+    const written = await ctx.runMutation(internal.storyboards.storyboards.writeForProjectAs, {
       organizationId,
       userId,
       projectId: id,
@@ -67,7 +67,7 @@ export const CONTENT_TOOLS: Record<string, McpTool> = {
       organizationId,
       shortIds: [file],
     });
-    const added = await ctx.runMutation(internal.storyboards.gatherUploadDraftAs, {
+    const added = await ctx.runMutation(internal.storyboards.storyboards.gatherUploadDraftAs, {
       organizationId,
       userId,
       projectId: id,
@@ -89,7 +89,7 @@ export const CONTENT_TOOLS: Record<string, McpTool> = {
       organizationId,
       shortIds,
     });
-    const result = await ctx.runAction(internal.storyboardMatch.matchAs, {
+    const result = await ctx.runAction(internal.storyboards.storyboardMatch.matchAs, {
       organizationId,
       userId,
       storyboardId: found.storyboardId as Id<"storyboards">,
@@ -115,7 +115,7 @@ export const CONTENT_TOOLS: Record<string, McpTool> = {
       chapterId = found.chapters.find((one) => one.title.toLowerCase() === wanted)?.chapterId;
       if (!chapterId) throw new ToolSaid(`The storyboard has no chapter called ${chapter}.`);
     }
-    const started = await ctx.runMutation(internal.storyboardVideos.startAs, {
+    const started = await ctx.runMutation(internal.storyboards.storyboardVideos.startAs, {
       organizationId,
       userId,
       storyboardId: found.storyboardId,
@@ -136,7 +136,7 @@ export const CONTENT_TOOLS: Record<string, McpTool> = {
       ? await ctx.runQuery(internal.mcp.mcp.libraryByShortId, { organizationId, shortIds: [from] })
       : [];
     const layout = text(args.layout);
-    const { jobId } = await ctx.runMutation(internal.carousels.makeAs, {
+    const { jobId } = await ctx.runMutation(internal.style.carousels.makeAs, {
       organizationId,
       userId,
       slides,
@@ -154,7 +154,7 @@ export const CONTENT_TOOLS: Record<string, McpTool> = {
   check_carousel: async ({ ctx, organizationId, userId, args }) => {
     const jobId = text(args.job_id);
     if (!jobId) throw new ToolSaid("job_id is needed, as make_carousel gave it.");
-    const progress = await ctx.runMutation(internal.carousels.progressAs, {
+    const progress = await ctx.runMutation(internal.style.carousels.progressAs, {
       organizationId,
       userId,
       jobId,
@@ -173,7 +173,7 @@ export const CONTENT_TOOLS: Record<string, McpTool> = {
       ? (args.kind as StyleKind)
       : undefined;
     const limit = typeof args.limit === "number" ? Math.round(args.limit) : undefined;
-    const found = await ctx.runQuery(internal.styleLibrary.searchAs, {
+    const found = await ctx.runQuery(internal.style.styleLibrary.searchAs, {
       organizationId,
       userId,
       ...(query ? { query } : {}),
@@ -188,7 +188,7 @@ export const CONTENT_TOOLS: Record<string, McpTool> = {
   get_style: async ({ ctx, organizationId, userId, args }) => {
     const id = text(args.id);
     if (!id) throw new ToolSaid("id is needed, as search_styles gave it.");
-    const entry = await ctx.runQuery(internal.styleLibrary.detailAs, {
+    const entry = await ctx.runQuery(internal.style.styleLibrary.detailAs, {
       organizationId,
       userId,
       id,
@@ -199,13 +199,16 @@ export const CONTENT_TOOLS: Record<string, McpTool> = {
   preview_style: async ({ ctx, organizationId, userId, args }) => {
     const id = text(args.id);
     if (!id) throw new ToolSaid("id is needed, as search_styles gave it.");
-    await ctx.runMutation(internal.stylePreviews.makeAs, { organizationId, userId, id });
+    await ctx.runMutation(internal.style.stylePreviews.makeAs, { organizationId, userId, id });
     return { id, status: "working", address: effectLink(id) };
   },
   check_style_preview: async ({ ctx, organizationId, args }) => {
     const id = text(args.id);
     if (!id) throw new ToolSaid("id is needed, as search_styles gave it.");
-    const preview = await ctx.runQuery(internal.stylePreviews.latestAs, { organizationId, id });
+    const preview = await ctx.runQuery(internal.style.stylePreviews.latestAs, {
+      organizationId,
+      id,
+    });
     if (!preview) return { id, status: "none", address: effectLink(id) };
     return {
       id,
@@ -226,7 +229,7 @@ export const CONTENT_TOOLS: Record<string, McpTool> = {
     const place = (DRAFT_PLACES as string[]).includes(String(args.place))
       ? (args.place as (typeof DRAFT_PLACES)[number])
       : undefined;
-    const saved = await ctx.runMutation(internal.styleLibrary.draftAs, {
+    const saved = await ctx.runMutation(internal.style.styleLibrary.draftAs, {
       organizationId,
       userId,
       kind: "piece",
@@ -288,7 +291,7 @@ export const CONTENT_TOOLS: Record<string, McpTool> = {
         : undefined,
       for: pick(args.for, ["team", "me"] as const),
     };
-    const saved = await ctx.runMutation(internal.styleLibrary.draftEditStyleAs, {
+    const saved = await ctx.runMutation(internal.style.styleLibrary.draftEditStyleAs, {
       organizationId,
       userId,
       name,

@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
 import { CreatorMark } from "./creators-view";
 import { TONE_CLASS, USAGES, type Usage, localToday, rightsStatus, sayUsage } from "./rights";
 
-type Loaded = NonNullable<ReturnType<typeof useQuery<typeof api.creators.get>>>;
+type Loaded = NonNullable<ReturnType<typeof useQuery<typeof api.style.creators.get>>>;
 type Deal = Loaded["deals"][number];
 
 function Section({ title, line, children }: { title: string; line?: string; children: ReactNode }) {
@@ -63,7 +63,7 @@ function DealForm({
   start?: Deal;
   onDone?: () => void;
 }) {
-  const save = useMutation(api.creators.saveDeal);
+  const save = useMutation(api.style.creators.saveDeal);
   const [clientId, setClientId] = useState<string>(start?.clientId ?? "");
   const [endsOn, setEndsOn] = useState(start?.endsOn ?? "");
   const [usage, setUsage] = useState<Usage>(start?.usage ?? "both");
@@ -177,7 +177,7 @@ function DealForm({
 }
 
 function DealRow({ creator, deal, today }: { creator: Loaded; deal: Deal; today: string }) {
-  const remove = useMutation(api.creators.removeDeal);
+  const remove = useMutation(api.style.creators.removeDeal);
   const [editing, setEditing] = useState(false);
   const status = rightsStatus(deal.endsOn, today);
   const name = deal.client ?? "Your own content";
@@ -232,8 +232,8 @@ function DealRow({ creator, deal, today }: { creator: Loaded; deal: Deal; today:
 
 function Header({ creator }: { creator: Loaded }) {
   const router = useRouter();
-  const rename = useMutation(api.creators.rename);
-  const remove = useMutation(api.creators.remove);
+  const rename = useMutation(api.style.creators.rename);
+  const remove = useMutation(api.style.creators.remove);
   const [name, setName] = useState(creator.name);
   const [confirming, setConfirming] = useState(false);
 
@@ -369,7 +369,7 @@ export function CreatorView({
   creatorId: Id<"creators">;
   today?: string;
 }) {
-  const creator = useQuery(api.creators.get, { creatorId });
+  const creator = useQuery(api.style.creators.get, { creatorId });
   if (creator === undefined) {
     return (
       <div className="flex flex-col gap-3">

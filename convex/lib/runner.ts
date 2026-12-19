@@ -134,7 +134,7 @@ async function finishRun(
   if (!failed && run.projectId && !run.test) await fillProjectSlots(ctx, run);
   // Its finished files go into the team's folder, so they show in Files.
   if (!failed || partly)
-    await ctx.scheduler.runAfter(0, internal.files.keepFinished, { runId: run._id });
+    await ctx.scheduler.runAfter(0, internal.library.files.keepFinished, { runId: run._id });
   // A person who rejects at an approval step already knows, one that ran out of time has
   // its own alert, and a step with a way for when it fails was dealt with; anything else
   // that ends a run is something the team should hear about.
@@ -296,13 +296,13 @@ export async function retryAgentStepNow(
   if (!run || (run.status !== "running" && run.status !== "waiting")) return;
   await ctx.db.patch(step._id, { retryAt: undefined });
   if (ask === "pick") {
-    await startStageWork(ctx, internal.moments.pick, { runStepId, live: true }, false);
+    await startStageWork(ctx, internal.library.moments.pick, { runStepId, live: true }, false);
   } else if (ask === "agent") {
     await startStageWork(ctx, internal.agent.agentStep.run, { runStepId }, false);
   } else if (ask === "match") {
-    await startStageWork(ctx, internal.broll.match, { runStepId }, false);
+    await startStageWork(ctx, internal.library.broll.match, { runStepId }, false);
   } else {
-    await startStageWork(ctx, internal.broll.choose, { runStepId }, false);
+    await startStageWork(ctx, internal.library.broll.choose, { runStepId }, false);
   }
 }
 

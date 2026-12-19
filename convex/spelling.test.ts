@@ -24,16 +24,16 @@ describe("words to spell right", () => {
     const team = await addTeam(t, "Salt House");
     const owner = await addPerson(t, "Maya Ortiz", [team], "owner");
     expect(await t.run((ctx) => teamSpelling(ctx, team))).toEqual([]);
-    await owner.as.mutation(api.brandKits.save, {
+    await owner.as.mutation(api.style.brandKits.save, {
       organizationId: team,
       kit: { spelling: ["Claude Code", " ", "Remotion", "remotion"] },
     });
-    const page = await owner.as.query(api.brandKits.get, { organizationId: team });
+    const page = await owner.as.query(api.style.brandKits.get, { organizationId: team });
     expect(page?.own.spelling).toEqual(["Claude Code", "Remotion"]);
     expect(await t.run((ctx) => teamSpelling(ctx, team))).toEqual(["Claude Code", "Remotion"]);
 
     // Saving the kit without any leaves the list empty again.
-    await owner.as.mutation(api.brandKits.save, { organizationId: team, kit: {} });
+    await owner.as.mutation(api.style.brandKits.save, { organizationId: team, kit: {} });
     expect(await t.run((ctx) => teamSpelling(ctx, team))).toEqual([]);
   });
 });

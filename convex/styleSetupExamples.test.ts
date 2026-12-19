@@ -125,11 +125,11 @@ describe("learning the style from example videos", () => {
   test("studies each video side by side and makes a board from what was seen", async () => {
     const asked = fakeServers();
     const { t, team, rae, uploadIds } = await setUp(3);
-    const batch = await rae.as.mutation(api.styleSetup.studyExamples, {
+    const batch = await rae.as.mutation(api.style.styleSetup.studyExamples, {
       organizationId: team,
       uploadIds,
     });
-    let shown = await rae.as.query(api.styleSetup.examples, { organizationId: team, batch });
+    let shown = await rae.as.query(api.style.styleSetup.examples, { organizationId: team, batch });
     expect(shown.finished).toBe(false);
     expect(shown.videos.map((one) => one.name)).toEqual([
       "Example 1.mp4",
@@ -140,7 +140,7 @@ describe("learning the style from example videos", () => {
     await settled(t);
 
     expect(asked).toHaveLength(3);
-    shown = await rae.as.query(api.styleSetup.examples, { organizationId: team, batch });
+    shown = await rae.as.query(api.style.styleSetup.examples, { organizationId: team, batch });
     expect(shown.finished).toBe(true);
     expect(shown.videos.every((one) => one.status === "ready")).toBe(true);
     expect(shown.proposal?.colors.primary).toBe("#22dd88");
@@ -155,28 +155,31 @@ describe("learning the style from example videos", () => {
       motion: "videos",
     });
     // Copy a Look does not show the example videos as its own study.
-    const looks = await rae.as.query(api.looks.list, { organizationId: team });
+    const looks = await rae.as.query(api.style.looks.list, { organizationId: team });
     expect(looks.study).toBeNull();
   });
 
   test("a Copy a Look study under way does not stop the example videos", async () => {
     fakeServers();
     const { team, rae, uploadIds } = await setUp(2);
-    await rae.as.mutation(api.looks.study, { organizationId: team, uploadId: uploadIds[0]! });
+    await rae.as.mutation(api.style.looks.study, { organizationId: team, uploadId: uploadIds[0]! });
     await expect(
-      rae.as.mutation(api.styleSetup.studyExamples, { organizationId: team, uploadIds }),
+      rae.as.mutation(api.style.styleSetup.studyExamples, { organizationId: team, uploadIds }),
     ).resolves.toEqual(expect.any(String));
   });
 
   test("says so when no video could be read, and gives no board", async () => {
     fakeServers({ answer: "not a look" });
     const { t, team, rae, uploadIds } = await setUp(1);
-    const batch = await rae.as.mutation(api.styleSetup.studyExamples, {
+    const batch = await rae.as.mutation(api.style.styleSetup.studyExamples, {
       organizationId: team,
       uploadIds,
     });
     await settled(t);
-    const shown = await rae.as.query(api.styleSetup.examples, { organizationId: team, batch });
+    const shown = await rae.as.query(api.style.styleSetup.examples, {
+      organizationId: team,
+      batch,
+    });
     expect(shown.finished).toBe(true);
     expect(shown.videos[0]).toMatchObject({ status: "failed", error: expect.any(String) });
     expect(shown.proposal).toBeNull();
@@ -199,19 +202,22 @@ describe("learning the style from example videos", () => {
         }),
     );
     await expect(
-      rae.as.mutation(api.styleSetup.studyExamples, { organizationId: team, uploadIds: [] }),
+      rae.as.mutation(api.style.styleSetup.studyExamples, { organizationId: team, uploadIds: [] }),
     ).rejects.toThrow(/at least one/);
     await expect(
-      rae.as.mutation(api.styleSetup.studyExamples, {
+      rae.as.mutation(api.style.styleSetup.studyExamples, {
         organizationId: team,
         uploadIds: [...uploadIds, fourth],
       }),
     ).rejects.toThrow(/up to 3/);
     await expect(
-      rae.as.mutation(api.styleSetup.studyExamples, { organizationId: team, uploadIds: [theirs] }),
+      rae.as.mutation(api.style.styleSetup.studyExamples, {
+        organizationId: team,
+        uploadIds: [theirs],
+      }),
     ).rejects.toThrow(/no longer in your uploads/);
     await expect(
-      sam.as.mutation(api.styleSetup.studyExamples, { organizationId: team, uploadIds }),
+      sam.as.mutation(api.style.styleSetup.studyExamples, { organizationId: team, uploadIds }),
     ).rejects.toThrow();
   });
 });

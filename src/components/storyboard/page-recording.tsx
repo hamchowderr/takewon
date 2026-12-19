@@ -50,8 +50,8 @@ function AddSignIn({
   onSaved: (id: SignInId) => void;
   onCancel: () => void;
 }) {
-  const start = useAction(api.pageRecordings.startSignIn);
-  const finish = useAction(api.pageRecordings.finishSignIn);
+  const start = useAction(api.library.pageRecordings.startSignIn);
+  const finish = useAction(api.library.pageRecordings.finishSignIn);
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [shared, setShared] = useState(false);
@@ -197,7 +197,7 @@ function AskSite({
   notes: string;
   onGiveAddress: () => void;
 }) {
-  const record = useMutation(api.pageRecordings.record);
+  const record = useMutation(api.library.pageRecordings.record);
   const canShare = useQuery(api.agent.agentSites.canShare, { organizationId });
   const [site, setSite] = useState("");
   const [share, setShare] = useState(false);
@@ -280,10 +280,10 @@ function RecordForm({
   start: { url: string; notes: string; signInId: SignInId | null };
   onDone: () => void;
 }) {
-  const record = useMutation(api.pageRecordings.record);
-  const signIns = useQuery(api.pageRecordings.signIns, { organizationId });
-  const removeSignIn = useMutation(api.pageRecordings.removeSignIn);
-  const shareSignIn = useMutation(api.pageRecordings.shareSignIn);
+  const record = useMutation(api.library.pageRecordings.record);
+  const signIns = useQuery(api.library.pageRecordings.signIns, { organizationId });
+  const removeSignIn = useMutation(api.library.pageRecordings.removeSignIn);
+  const shareSignIn = useMutation(api.library.pageRecordings.shareSignIn);
   const [url, setUrl] = useState(start.url);
   const [notes, setNotes] = useState(start.notes);
   const [signIn, setSignIn] = useState<string>(start.signInId ?? "");
@@ -440,8 +440,8 @@ export function PageRecording({
   boardId: Board["_id"];
   organizationId: string;
 }) {
-  const rows = useQuery(api.pageRecordings.forStoryboard, { storyboardId: boardId });
-  const record = useMutation(api.pageRecordings.record);
+  const rows = useQuery(api.library.pageRecordings.forStoryboard, { storyboardId: boardId });
+  const record = useMutation(api.library.pageRecordings.record);
   const [form, setForm] = useState(false);
   const [clicks, setClicks] = useState(false);
   if (rows === undefined) return null;

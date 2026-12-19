@@ -26,14 +26,14 @@ function openDialog(props: Partial<Parameters<typeof RunDialog>[0]> = {}) {
 
 describe("Try it on one file", () => {
   test("waits for the storage answer before offering a place to drop", () => {
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.library.storage.listUploads, []);
     openDialog();
     expect(screen.queryByRole("button", { name: /Drop a file here/ })).toBeNull();
   });
 
   test("offers a place to drop a file, and lists only ready uploads", () => {
-    answerQuery(api.storage.get, STORAGE);
-    answerQuery(api.storage.listUploads, [
+    answerQuery(api.library.storage.get, STORAGE);
+    answerQuery(api.library.storage.listUploads, [
       { _id: "u1", fileName: "ready.mp4", size: 2048, status: "ready" },
       { _id: "u2", fileName: "half.mp4", size: 2048, status: "uploading" },
     ]);
@@ -45,30 +45,30 @@ describe("Try it on one file", () => {
   });
 
   test("says nothing about past uploads when there are none", () => {
-    answerQuery(api.storage.get, STORAGE);
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.library.storage.get, STORAGE);
+    answerQuery(api.library.storage.listUploads, []);
     openDialog();
     expect(screen.queryByText("Or use one you already uploaded")).toBeNull();
   });
 
   test("runs with no file when asked, and only when offered", async () => {
-    answerQuery(api.storage.get, STORAGE);
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.library.storage.get, STORAGE);
+    answerQuery(api.library.storage.listUploads, []);
     const { start } = openDialog();
     fireEvent.click(screen.getByRole("button", { name: "Run without a file" }));
     await waitFor(() => expect(start).toHaveBeenCalledWith());
   });
 
   test("a step list that needs a file offers no run without one", () => {
-    answerQuery(api.storage.get, STORAGE);
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.library.storage.get, STORAGE);
+    answerQuery(api.library.storage.listUploads, []);
     openDialog({ withoutFile: false });
     expect(screen.queryByRole("button", { name: "Run without a file" })).toBeNull();
   });
 
   test("with one trigger, asks nothing about triggers", () => {
-    answerQuery(api.storage.get, STORAGE);
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.library.storage.get, STORAGE);
+    answerQuery(api.library.storage.listUploads, []);
     openDialog({ triggers: [{ id: "__trigger", label: "Trigger 1" }], onTriggerChange: vi.fn() });
     expect(screen.queryByRole("combobox", { name: "Run the steps of" })).toBeNull();
   });

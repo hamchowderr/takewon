@@ -131,8 +131,8 @@ describe("several triggers on the canvas", () => {
 
 describe("Run now with several triggers", () => {
   test("asks whose steps to run", () => {
-    answerQuery(api.storage.get, null);
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.library.storage.get, null);
+    answerQuery(api.library.storage.listUploads, []);
     const onTriggerChange = vi.fn();
     renderInApp(
       <RunDialog
@@ -157,11 +157,11 @@ describe("Run now with several triggers", () => {
 
 describe("Run now on a file already uploaded", () => {
   test("hands on which upload it is, so the run's files are made from it", async () => {
-    answerQuery(api.storage.get, { bucket: "media", endpoint: "https://s3.example.com" });
-    answerQuery(api.storage.listUploads, [
+    answerQuery(api.library.storage.get, { bucket: "media", endpoint: "https://s3.example.com" });
+    answerQuery(api.library.storage.listUploads, [
       { _id: "u1", fileName: "IMG_4521.mp4", size: 5000, status: "ready" },
     ]);
-    actionOf(api.storage.linkFor).mockResolvedValue("https://files.example/IMG_4521.mp4");
+    actionOf(api.library.storage.linkFor).mockResolvedValue("https://files.example/IMG_4521.mp4");
     const start = vi.fn(async () => {});
     renderInApp(
       <RunDialog

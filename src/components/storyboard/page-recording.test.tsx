@@ -52,8 +52,8 @@ function row(over: Record<string, unknown> = {}) {
 }
 
 function show(rows: unknown[], signIns: unknown[] = []) {
-  answerQuery(api.pageRecordings.forStoryboard, rows);
-  answerQuery(api.pageRecordings.signIns, signIns);
+  answerQuery(api.library.pageRecordings.forStoryboard, rows);
+  answerQuery(api.library.pageRecordings.signIns, signIns);
   renderInApp(<PageRecording take={TAKE} boardId={BOARD} organizationId={TEAM.id} />);
 }
 
@@ -72,7 +72,7 @@ describe("a take's page recording", () => {
       "The yearly plans",
     );
     await user.click(record);
-    expect(mutationOf(api.pageRecordings.record)).toHaveBeenCalledWith({
+    expect(mutationOf(api.library.pageRecordings.record)).toHaveBeenCalledWith({
       takeId: "t2",
       url: "example.com",
       notes: "The yearly plans",
@@ -100,7 +100,7 @@ describe("a take's page recording", () => {
       'Click "Pricing"',
     ]);
     await user.click(screen.getByRole("button", { name: "Record again the same way" }));
-    expect(mutationOf(api.pageRecordings.record)).toHaveBeenCalledWith({
+    expect(mutationOf(api.library.pageRecordings.record)).toHaveBeenCalledWith({
       takeId: "t2",
       url: "https://example.com/",
       notes: "",
@@ -114,7 +114,7 @@ describe("a take's page recording", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Record the page" }));
     await user.click(screen.getByRole("button", { name: "Find the page" }));
-    expect(mutationOf(api.pageRecordings.record)).toHaveBeenCalledWith(
+    expect(mutationOf(api.library.pageRecordings.record)).toHaveBeenCalledWith(
       expect.objectContaining({ takeId: "t2", url: "" }),
     );
   });
@@ -139,11 +139,11 @@ describe("a take's page recording", () => {
     expect(screen.getByRole("link", { name: "https://example.com/pricing" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Record again the same way" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Record this" }));
-    expect(mutationOf(api.pageRecordings.record)).toHaveBeenLastCalledWith(
+    expect(mutationOf(api.library.pageRecordings.record)).toHaveBeenLastCalledWith(
       expect.objectContaining({ url: "https://example.com/pricing", again: true }),
     );
     await user.click(screen.getByRole("button", { name: "Find another page" }));
-    expect(mutationOf(api.pageRecordings.record)).toHaveBeenLastCalledWith(
+    expect(mutationOf(api.library.pageRecordings.record)).toHaveBeenLastCalledWith(
       expect.objectContaining({ url: "", findAnother: true }),
     );
     await user.click(screen.getByRole("button", { name: "Give the address" }));
@@ -161,7 +161,7 @@ describe("a take's page recording", () => {
     expect((find as HTMLButtonElement).disabled).toBe(true);
     await user.type(screen.getByRole("textbox", { name: "Your site's address" }), "example.com");
     await user.click(find);
-    expect(mutationOf(api.pageRecordings.record)).toHaveBeenCalledWith({
+    expect(mutationOf(api.library.pageRecordings.record)).toHaveBeenCalledWith({
       takeId: "t2",
       notes: "The plans",
       site: { url: "example.com", share: false },
@@ -177,7 +177,7 @@ describe("a take's page recording", () => {
     await user.type(screen.getByRole("textbox", { name: "Your site's address" }), "example.com");
     await user.click(screen.getByRole("checkbox", { name: /Share with the team/ }));
     await user.click(screen.getByRole("button", { name: "Find the page there" }));
-    expect(mutationOf(api.pageRecordings.record)).toHaveBeenCalledWith({
+    expect(mutationOf(api.library.pageRecordings.record)).toHaveBeenCalledWith({
       takeId: "t2",
       notes: "",
       site: { url: "example.com", share: true },
@@ -207,7 +207,7 @@ describe("a take's page recording", () => {
 describe("signing in for a recording", () => {
   test("a new sign-in opens the site to sign in, and is kept and picked once signed in", async () => {
     const opened = vi.spyOn(window, "open").mockReturnValue(null);
-    actionOf(api.pageRecordings.startSignIn).mockResolvedValueOnce({
+    actionOf(api.library.pageRecordings.startSignIn).mockResolvedValueOnce({
       signInId: "s1",
       liveViewUrl: "https://live.example/s1",
     });
@@ -225,7 +225,7 @@ describe("signing in for a recording", () => {
       "https://app.example.com/login",
     );
     await user.click(within(setUp).getByRole("button", { name: "Open the sign-in page" }));
-    expect(actionOf(api.pageRecordings.startSignIn)).toHaveBeenCalledWith({
+    expect(actionOf(api.library.pageRecordings.startSignIn)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       name: "Example Studio admin",
       url: "https://app.example.com/login",
@@ -237,7 +237,9 @@ describe("signing in for a recording", () => {
       "https://live.example/s1",
     );
     await user.click(screen.getByRole("button", { name: "I'm signed in" }));
-    expect(actionOf(api.pageRecordings.finishSignIn)).toHaveBeenCalledWith({ signInId: "s1" });
+    expect(actionOf(api.library.pageRecordings.finishSignIn)).toHaveBeenCalledWith({
+      signInId: "s1",
+    });
     opened.mockRestore();
   });
 
@@ -268,14 +270,14 @@ describe("signing in for a recording", () => {
       "https://app.example.com",
     );
     await user.click(screen.getByRole("button", { name: "Record" }));
-    expect(mutationOf(api.pageRecordings.record)).toHaveBeenCalledWith(
+    expect(mutationOf(api.library.pageRecordings.record)).toHaveBeenCalledWith(
       expect.objectContaining({ signInId: "s1" }),
     );
   });
 
   test("a new sign-in is the person's own unless shared with the team", async () => {
     vi.spyOn(window, "open").mockReturnValue(null);
-    actionOf(api.pageRecordings.startSignIn).mockResolvedValueOnce({
+    actionOf(api.library.pageRecordings.startSignIn).mockResolvedValueOnce({
       signInId: "s2",
       liveViewUrl: "https://live.example/s2",
     });
@@ -293,7 +295,7 @@ describe("signing in for a recording", () => {
     );
     await user.click(share);
     await user.click(within(setUp).getByRole("button", { name: "Open the sign-in page" }));
-    expect(actionOf(api.pageRecordings.startSignIn)).toHaveBeenCalledWith(
+    expect(actionOf(api.library.pageRecordings.startSignIn)).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Team admin", shared: true }),
     );
     vi.mocked(window.open).mockRestore();
@@ -328,7 +330,7 @@ describe("signing in for a recording", () => {
     const picker = screen.getByRole("combobox", { name: "Sign in as" });
     await pick(user, picker, "My admin (yours)");
     await user.click(screen.getByRole("button", { name: "Share with the team" }));
-    expect(mutationOf(api.pageRecordings.shareSignIn)).toHaveBeenCalledWith({
+    expect(mutationOf(api.library.pageRecordings.shareSignIn)).toHaveBeenCalledWith({
       signInId: "s1",
       shared: true,
     });

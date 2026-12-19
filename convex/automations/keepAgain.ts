@@ -34,7 +34,10 @@ export const sweep = internalMutation({
         continue;
       }
       await ctx.db.patch(run._id, { keepTries: tries, keepTriedAt: now });
-      await ctx.scheduler.runAfter(0, internal.files.keepFinished, { runId: run._id, again: true });
+      await ctx.scheduler.runAfter(0, internal.library.files.keepFinished, {
+        runId: run._id,
+        again: true,
+      });
     }
   },
 });

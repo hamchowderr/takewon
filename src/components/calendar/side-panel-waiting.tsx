@@ -132,7 +132,7 @@ export function WaitingList({
   onDragEnd: () => void;
 }) {
   const team = useActiveTeam();
-  const fill = useMutation(api.calendar.fill);
+  const fill = useMutation(api.storyboards.calendar.fill);
   if (waiting === undefined) {
     return (
       <div className="flex flex-col gap-2">

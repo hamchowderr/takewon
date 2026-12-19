@@ -79,7 +79,7 @@ async function team() {
 describe("readable names for a run's files", () => {
   test("Outputs names them after the file that started the run", async () => {
     const { teamId, olu } = await team();
-    const { page } = await olu.as.query(api.outputs.byRun, {
+    const { page } = await olu.as.query(api.library.outputs.byRun, {
       organizationId: teamId,
       paginationOpts: PAGE,
     });
@@ -166,7 +166,7 @@ describe("renaming a file on the Files page", () => {
 
     const renamed = `${BUCKET}/Space%20interviews%20clip%201.mp4`;
     const sourceAfter = `${BUCKET}/uploads/space%20interviews%20final.mp4`;
-    await t.mutation(internal.fileRecords.followLinks, {
+    await t.mutation(internal.library.fileRecords.followLinks, {
       organizationId: teamId,
       moves: [
         { from: `${JOB}0_captioned.mp4`, to: "Space interviews clip 1.mp4" },
@@ -200,7 +200,7 @@ describe("renaming a file on the Files page", () => {
       const step = (await ctx.db.get(okStep))!;
       await openReviewForApproval(ctx, run, step, [captioned(0)]);
     });
-    await t.mutation(internal.fileRecords.followLinks, {
+    await t.mutation(internal.library.fileRecords.followLinks, {
       organizationId: teamId,
       moves: [{ from: `${JOB}0_captioned.mp4`, to: null }],
       folders: [],
@@ -223,7 +223,7 @@ describe("renaming a file on the Files page", () => {
         ],
       }),
     );
-    await t.mutation(internal.fileRecords.followLinks, {
+    await t.mutation(internal.library.fileRecords.followLinks, {
       organizationId: teamId,
       moves: [],
       folders: [{ from: "drop/", to: "incoming/" }],
@@ -240,7 +240,7 @@ describe("renaming a file on the Files page", () => {
     const { t, teamId, automationId } = await team();
     const other = { kind: "folder" as const, prefix: "podcasts/", fileType: "video" as const };
     await t.run((ctx) => ctx.db.patch(automationId, { trigger: other }));
-    await t.mutation(internal.fileRecords.followLinks, {
+    await t.mutation(internal.library.fileRecords.followLinks, {
       organizationId: teamId,
       moves: [],
       folders: [{ from: "drop/", to: "incoming/" }],

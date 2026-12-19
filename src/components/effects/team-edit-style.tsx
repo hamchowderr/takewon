@@ -28,7 +28,7 @@ const STRENGTH_OPTIONS = EDIT_STRENGTHS.map((value) => ({ value, label: STRENGTH
 /** Sets the team's default edit style, saying what went wrong if it could not. */
 function useSetDefault() {
   const team = useActiveTeam();
-  const set = useMutation(api.editStyleDefault.set);
+  const set = useMutation(api.style.editStyleDefault.set);
   return async (style: string | null, strength: EditStrength, done: string) => {
     try {
       await set({ organizationId: team.id, style, strength });
@@ -45,7 +45,7 @@ function useSetDefault() {
  */
 export function TeamEditStyle({ styles }: { styles: StyleEntry[] }) {
   const team = useActiveTeam();
-  const current = useQuery(api.editStyleDefault.get, { organizationId: team.id });
+  const current = useQuery(api.style.editStyleDefault.get, { organizationId: team.id });
   const setDefault = useSetDefault();
   if (current === undefined) return null;
   const picked = current.style;
@@ -114,7 +114,7 @@ export function TeamEditStyle({ styles }: { styles: StyleEntry[] }) {
 /** On an edit style's own page: whether it is the team's default, and a way to make it so. */
 export function MakeDefault({ entry }: { entry: StyleEntry }) {
   const team = useActiveTeam();
-  const current = useQuery(api.editStyleDefault.get, { organizationId: team.id });
+  const current = useQuery(api.style.editStyleDefault.get, { organizationId: team.id });
   const setDefault = useSetDefault();
   if (current === undefined || entry.status !== "approved") return null;
   if (current.style?.id === entry.id) {
@@ -143,6 +143,6 @@ export function MakeDefault({ entry }: { entry: StyleEntry }) {
 /** The id of the team's default edit style, for marking its card; null when none. */
 export function useTeamEditStyleId(): string | null {
   const team = useActiveTeam();
-  const current = useQuery(api.editStyleDefault.get, { organizationId: team.id });
+  const current = useQuery(api.style.editStyleDefault.get, { organizationId: team.id });
   return current?.style?.id ?? null;
 }

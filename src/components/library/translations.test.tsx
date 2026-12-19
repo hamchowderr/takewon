@@ -53,10 +53,10 @@ const SPANISH = {
 };
 
 beforeEach(() => {
-  answerQuery(api.library.get, DETAIL);
+  answerQuery(api.library.library.get, DETAIL);
   answerQuery(api.translations.list, []);
   answerQuery(api.automations.automations.list, []);
-  actionOf(api.library.previewLinks).mockImplementation(async (args: unknown) =>
+  actionOf(api.library.library.previewLinks).mockImplementation(async (args: unknown) =>
     (args as { itemIds: string[] }).itemIds.map((itemId) => ({
       itemId,
       url: `https://r2.example/${itemId}`,

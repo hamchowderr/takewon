@@ -29,7 +29,7 @@ async function agency() {
   const team = await addTeam(t, "Northlight Media");
   const owner = await addPerson(t, "Maya Ortiz", [team], "owner");
   await connectToolkit(t, team, owner.id);
-  await owner.as.mutation(api.brandKits.save, {
+  await owner.as.mutation(api.style.brandKits.save, {
     organizationId: team,
     kit: { colors: { primary: "#112233" } },
   });
@@ -38,14 +38,14 @@ async function agency() {
     organizationId: team,
     name: "Bright Co",
   });
-  const episode = await owner.as.mutation(api.projects.create, {
+  const episode = await owner.as.mutation(api.storyboards.projects.create, {
     organizationId: team,
     name: "Episode 12",
     package: "youtube_video",
     shorts: 1,
     clientId: acme,
   });
-  const theirs = await owner.as.mutation(api.projects.create, {
+  const theirs = await owner.as.mutation(api.storyboards.projects.create, {
     organizationId: team,
     name: "Bright launch",
     package: "youtube_video",
@@ -65,13 +65,16 @@ async function agency() {
 type Agency = Awaited<ReturnType<typeof agency>>;
 
 async function slotsOf({ owner }: Agency, projectId: Id<"projects">) {
-  return (await owner.as.query(api.projects.get, { projectId }))!.slots;
+  return (await owner.as.query(api.storyboards.projects.get, { projectId }))!.slots;
 }
 
 /** Puts a file in the project's first slot, which opens its review room. */
 async function readyForReview(world: Agency, projectId: Id<"projects">, url: string) {
   const [slot] = await slotsOf(world, projectId);
-  await world.owner.as.mutation(api.projects.addVersion, { deliverableId: slot._id, url });
+  await world.owner.as.mutation(api.storyboards.projects.addVersion, {
+    deliverableId: slot._id,
+    url,
+  });
   return slot._id;
 }
 
@@ -166,7 +169,7 @@ describe("review rooms opened from a client's portal", () => {
     const world = await agency();
     const { t, team, owner, episode, token } = world;
     await readyForReview(world, episode, world.inFolder("ep.mp4"));
-    const started = await owner.as.action(api.storage.startUpload, {
+    const started = await owner.as.action(api.library.storage.startUpload, {
       organizationId: team,
       fileName: "Northlight.png",
       contentType: "image/png",
@@ -175,7 +178,7 @@ describe("review rooms opened from a client's portal", () => {
     });
     const logo = started.uploadId as Id<"uploads">;
     await t.run((ctx) => ctx.db.patch(logo, { status: "ready" }));
-    await owner.as.mutation(api.brandKits.save, {
+    await owner.as.mutation(api.style.brandKits.save, {
       organizationId: team,
       kit: { logos: { full: uploadRef(logo) }, colors: { primary: "#112233" } },
     });
@@ -199,7 +202,10 @@ describe("downloading finished pieces from the portal", () => {
       await t.action(api.paid.portal.downloadLink, { token, projectId: episode, slotId }),
     ).toBeNull();
 
-    await owner.as.mutation(api.projects.setStatus, { deliverableId: slotId, status: "approved" });
+    await owner.as.mutation(api.storyboards.projects.setStatus, {
+      deliverableId: slotId,
+      status: "approved",
+    });
     const link = await t.action(api.paid.portal.downloadLink, {
       token,
       projectId: episode,
@@ -215,7 +221,10 @@ describe("downloading finished pieces from the portal", () => {
     const { t, owner, episode, token } = world;
     const elsewhere = "https://cdn.example/episode-12.mp4";
     const slotId = await readyForReview(world, episode, elsewhere);
-    await owner.as.mutation(api.projects.setStatus, { deliverableId: slotId, status: "published" });
+    await owner.as.mutation(api.storyboards.projects.setStatus, {
+      deliverableId: slotId,
+      status: "published",
+    });
     expect(
       await t.action(api.paid.portal.downloadLink, { token, projectId: episode, slotId }),
     ).toBe(elsewhere);
@@ -225,7 +234,10 @@ describe("downloading finished pieces from the portal", () => {
     const world = await agency();
     const { t, owner, acme, episode, theirs, token } = world;
     const others = await readyForReview(world, theirs, world.inFolder("bright.mp4"));
-    await owner.as.mutation(api.projects.setStatus, { deliverableId: others, status: "approved" });
+    await owner.as.mutation(api.storyboards.projects.setStatus, {
+      deliverableId: others,
+      status: "approved",
+    });
     // Their slot, asked for through this client's project or their own.
     for (const projectId of [episode, theirs]) {
       expect(
@@ -233,7 +245,10 @@ describe("downloading finished pieces from the portal", () => {
       ).toBeNull();
     }
     const mine = await readyForReview(world, episode, world.inFolder("ep.mp4"));
-    await owner.as.mutation(api.projects.setStatus, { deliverableId: mine, status: "approved" });
+    await owner.as.mutation(api.storyboards.projects.setStatus, {
+      deliverableId: mine,
+      status: "approved",
+    });
     await owner.as.mutation(api.paid.portal.stop, { clientId: acme });
     expect(
       await t.action(api.paid.portal.downloadLink, { token, projectId: episode, slotId: mine }),

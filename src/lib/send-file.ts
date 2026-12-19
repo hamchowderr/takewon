@@ -324,9 +324,9 @@ async function sendRecorded(
 
 /** `sendStartedUpload` wired to this app's backend. */
 export function useSendFile() {
-  const signParts = useAction(api.storage.signUploadParts);
-  const completeParts = useAction(api.storage.completeUploadParts);
-  const cancel = useAction(api.storage.cancelUpload);
+  const signParts = useAction(api.library.storage.signUploadParts);
+  const completeParts = useAction(api.library.storage.completeUploadParts);
+  const cancel = useAction(api.library.storage.cancelUpload);
   return useCallback(
     (started: StartedUpload, file: File, onProgress: (percent: number) => void) =>
       sendStartedUpload(started, file, onProgress, { signParts, completeParts, cancel }),
@@ -336,9 +336,9 @@ export function useSendFile() {
 
 /** Sending from disk in the desktop app, and carrying on, wired to this app's backend. */
 export function useSendFromDisk() {
-  const signParts = useAction(api.storage.signUploadParts);
-  const completeParts = useAction(api.storage.completeUploadParts);
-  const cancel = useAction(api.storage.cancelUpload);
+  const signParts = useAction(api.library.storage.signUploadParts);
+  const completeParts = useAction(api.library.storage.completeUploadParts);
+  const cancel = useAction(api.library.storage.cancelUpload);
   return useMemo(() => {
     const calls = { signParts, completeParts, cancel };
     return {

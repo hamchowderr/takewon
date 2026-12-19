@@ -61,14 +61,17 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
 
   const { days, from, to } = useMemo(() => visibleDays(view, anchor), [view, anchor]);
   const client = clientId ? { clientId: clientId as Id<"clients"> } : {};
-  const range = useQuery(api.calendar.range, {
+  const range = useQuery(api.storyboards.calendar.range, {
     organizationId: team.id,
     from: from.getTime(),
     to: to.getTime(),
     ...client,
   });
-  const waiting = useQuery(api.calendar.waiting, { organizationId: team.id, ...client });
-  const slots = useQuery(api.calendar.slots, { organizationId: team.id });
+  const waiting = useQuery(api.storyboards.calendar.waiting, {
+    organizationId: team.id,
+    ...client,
+  });
+  const slots = useQuery(api.storyboards.calendar.slots, { organizationId: team.id });
   const clients = useQuery(api.clients.list, { organizationId: team.id }) ?? [];
 
   // Kept from the last answer while the next range loads, so moving between months does

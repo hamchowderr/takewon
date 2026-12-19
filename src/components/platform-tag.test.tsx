@@ -67,14 +67,14 @@ describe("where else a video fits", () => {
 
 describe("Files", () => {
   test("a clip says the platform it was made for; another video says where it fits", async () => {
-    answerQuery(api.storage.get, {
+    answerQuery(api.library.storage.get, {
       bucket: "takewon",
       publicUrl: null,
       baseUrl: "https://t.example",
     });
-    answerQuery(api.storage.listUploads, []);
-    answerQuery(api.files.detailsIn, []);
-    answerQuery(api.contentGoals.get, { kinds: [], apps: ["tiktok"] });
+    answerQuery(api.library.storage.listUploads, []);
+    answerQuery(api.library.files.detailsIn, []);
+    answerQuery(api.storyboards.contentGoals.get, { kinds: [], apps: ["tiktok"] });
     const file = (name: string, platform: string | null) => ({
       key: `Finished/Shorts/${name}`,
       name,
@@ -86,7 +86,7 @@ describe("Files", () => {
       platform,
       usedAs: null,
     });
-    actionOf(api.files.list).mockResolvedValue({
+    actionOf(api.library.files.list).mockResolvedValue({
       bucket: "takewon",
       folders: [],
       files: [

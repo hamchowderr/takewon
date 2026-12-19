@@ -22,7 +22,7 @@ function inApp(handle: (command: string, args: Record<string, unknown>) => unkno
 }
 
 beforeEach(() => {
-  answerQuery(api.storage.get, { bucket: "salt-house", publicUrl: null, baseUrl: "" });
+  answerQuery(api.library.storage.get, { bucket: "salt-house", publicUrl: null, baseUrl: "" });
 });
 
 afterEach(() => {
@@ -84,7 +84,7 @@ describe("a folder on this computer as the trigger", () => {
 
   test("files that land there go to the automation's folder, keeping their own folders", async () => {
     let started = 0;
-    actionOf(api.files.startUpload).mockImplementation(async () => ({
+    actionOf(api.library.files.startUpload).mockImplementation(async () => ({
       uploadId: `up${++started}`,
       uploadUrl: "https://r2.example/put",
       parts: null,
@@ -129,7 +129,7 @@ describe("a folder on this computer as the trigger", () => {
         path: `${COMPUTER_FOLDER}/Maya/hooks/take 1.mov`,
       }),
     );
-    expect(actionOf(api.files.startUpload).mock.calls.map(([args]) => args)).toEqual([
+    expect(actionOf(api.library.files.startUpload).mock.calls.map(([args]) => args)).toEqual([
       {
         organizationId: "team_2",
         prefix: "incoming/",
@@ -150,12 +150,12 @@ describe("a folder on this computer as the trigger", () => {
       url: "https://r2.example/put",
       contentType: "video/mp4",
     });
-    expect(mutationOf(api.storage.finishUpload)).toHaveBeenCalledWith({ uploadId: "up1" });
-    expect(mutationOf(api.storage.finishUpload)).toHaveBeenCalledWith({ uploadId: "up2" });
+    expect(mutationOf(api.library.storage.finishUpload)).toHaveBeenCalledWith({ uploadId: "up1" });
+    expect(mutationOf(api.library.storage.finishUpload)).toHaveBeenCalledWith({ uploadId: "up2" });
   });
 
   test("a file that could not be sent is not written down as sent, so it is tried again", async () => {
-    actionOf(api.files.startUpload).mockRejectedValue(new Error("offline"));
+    actionOf(api.library.files.startUpload).mockRejectedValue(new Error("offline"));
     const invoke = inApp((command) => {
       if (command === "watched_folders") {
         return [
@@ -174,7 +174,7 @@ describe("a folder on this computer as the trigger", () => {
       return null;
     });
     renderInApp(<LocalFolders />);
-    await waitFor(() => expect(actionOf(api.files.startUpload)).toHaveBeenCalled());
+    await waitFor(() => expect(actionOf(api.library.files.startUpload)).toHaveBeenCalled());
     expect(invoke.mock.calls.some(([command]) => command === "landed_sent")).toBe(false);
   });
 

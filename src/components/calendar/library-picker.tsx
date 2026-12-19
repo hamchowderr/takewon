@@ -25,7 +25,7 @@ import { UploadFrame } from "@/components/uploads/upload-media";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
-export type LibraryFile = FunctionReturnType<typeof api.library.list>["items"][number];
+export type LibraryFile = FunctionReturnType<typeof api.library.library.list>["items"][number];
 
 /** What a post can carry: a video or a picture. Sounds and other files are not posted. */
 const POSTABLE = new Set<LibraryFile["kind"]>(["video", "image"]);
@@ -67,7 +67,7 @@ export function LibraryPicker({
   onClose: () => void;
 }) {
   const team = useActiveTeam();
-  const library = useQuery(api.library.list, { organizationId: team.id });
+  const library = useQuery(api.library.library.list, { organizationId: team.id });
   const [chosen, setChosen] = useState<LibraryFile[]>(picked);
   const [text, setText] = useState("");
   const [shown, setShown] = useState<Shown>("all");

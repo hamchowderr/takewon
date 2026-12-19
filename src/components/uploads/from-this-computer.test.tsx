@@ -49,7 +49,7 @@ const ZOOM_WATCH = {
 };
 
 beforeEach(() => {
-  answerQuery(api.storage.get, { bucket: "salt-house", publicUrl: null, baseUrl: "" });
+  answerQuery(api.library.storage.get, { bucket: "salt-house", publicUrl: null, baseUrl: "" });
 });
 
 afterEach(() => {
@@ -185,7 +185,7 @@ describe("From This Computer", () => {
   });
 
   test("new files from a ticked source go to Uploads in the app's folder", async () => {
-    actionOf(api.storage.startUpload).mockResolvedValue({
+    actionOf(api.library.storage.startUpload).mockResolvedValue({
       uploadId: "up1",
       uploadUrl: "https://r2.example/put",
       parts: null,
@@ -211,19 +211,19 @@ describe("From This Computer", () => {
         path: landed[0]?.path ?? `${ZOOM.path}\\2026-11-28 Weekly call\\video1.mp4`,
       }),
     );
-    expect(actionOf(api.storage.startUpload)).toHaveBeenCalledWith({
+    expect(actionOf(api.library.storage.startUpload)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       fileName: "2026-11-28 Weekly call.mp4",
       contentType: "video/mp4",
       size: 40,
       fromComputer: "Zoom",
     });
-    expect(actionOf(api.files.startUpload)).not.toHaveBeenCalled();
-    expect(mutationOf(api.storage.finishUpload)).toHaveBeenCalledWith({ uploadId: "up1" });
+    expect(actionOf(api.library.files.startUpload)).not.toHaveBeenCalled();
+    expect(mutationOf(api.library.storage.finishUpload)).toHaveBeenCalledWith({ uploadId: "up1" });
   });
 
   test("a file the team already has is written down as sent, not sent again", async () => {
-    actionOf(api.storage.startUpload).mockRejectedValue(
+    actionOf(api.library.storage.startUpload).mockRejectedValue(
       new ConvexError({
         code: "already_in",
         message: "A file of exactly this size is already in Uploads.",

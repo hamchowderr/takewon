@@ -61,12 +61,12 @@ export function EditStyleMain({
   onChange: (input: Settings) => void;
 }) {
   const team = useActiveTeam();
-  const library = useQuery(api.styleLibrary.list, { organizationId: team.id });
+  const library = useQuery(api.style.styleLibrary.list, { organizationId: team.id });
   const styles = (library?.entries ?? BUILTIN_EDIT_STYLES).filter(
     (entry) => entry.kind === "edit_style" && entry.status === "approved",
   );
   const own = editStyleSettings(node.input);
-  const teamDefault = useQuery(api.editStyleDefault.get, { organizationId: team.id })?.style;
+  const teamDefault = useQuery(api.style.editStyleDefault.get, { organizationId: team.id })?.style;
   const style = own.style;
   const chosen = styles.find((entry) => entry.id === style) ?? null;
   // With no style picked, the step uses the team's default, at the team's strength unless

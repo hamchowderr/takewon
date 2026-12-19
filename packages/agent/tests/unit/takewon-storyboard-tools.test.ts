@@ -49,26 +49,27 @@ const client = {
   query: async (ref: never, args: Record<string, unknown>) => {
     const name = getFunctionName(ref);
     calls.push({ name, args });
-    if (name === "storyboards:forProject") {
+    if (name === "storyboards/storyboards:forProject") {
       return args.projectId === "p_empty" ? { project: "Empty", storyboard: null } : BOARD;
     }
-    if (name === "library:byShortId")
+    if (name === "library/library:byShortId")
       return args.shortId === "V404" ? null : { _id: `item_${args.shortId}` };
     throw new Error(`No answer for ${name}`);
   },
   mutation: async (ref: never, args: Record<string, unknown>) => {
     const name = getFunctionName(ref);
     calls.push({ name, args });
-    if (name === "storyboards:writeForProject") return { chapters: 2, takes: 5, started: true };
-    if (name === "storyboards:gatherUploadDraft") return { chapters: 3, takes: 14 };
-    if (name === "storyboardVideos:start")
+    if (name === "storyboards/storyboards:writeForProject")
+      return { chapters: 2, takes: 5, started: true };
+    if (name === "storyboards/storyboards:gatherUploadDraft") return { chapters: 3, takes: 14 };
+    if (name === "storyboards/storyboardVideos:start")
       return { videoId: "v1", takes: 4, skipped: [2], plain: [3] };
     throw new Error(`No answer for ${name}`);
   },
   action: async (ref: never, args: Record<string, unknown>) => {
     const name = getFunctionName(ref);
     calls.push({ name, args });
-    if (name === "storyboardMatch:match")
+    if (name === "storyboards/storyboardMatch:match")
       return { matched: 3, picked: [1], missing: [4], notReady: [] };
     throw new Error(`No answer for ${name}`);
   },
@@ -98,7 +99,9 @@ afterEach(() => {
 describe("reading and writing a storyboard", () => {
   it("reads the project on screen, with its script and each take", async () => {
     const read = (await run(readStoryboard, {})) as Record<string, unknown>;
-    expect(calls).toEqual([{ name: "storyboards:forProject", args: { projectId: "p_1" } }]);
+    expect(calls).toEqual([
+      { name: "storyboards/storyboards:forProject", args: { projectId: "p_1" } },
+    ]);
     expect(read).toMatchObject({
       project: "Launch Video",
       hasStoryboard: true,
@@ -125,7 +128,7 @@ describe("reading and writing a storyboard", () => {
       source: "From the script Launch Day",
     });
     expect(calls[0]).toEqual({
-      name: "storyboards:writeForProject",
+      name: "storyboards/storyboards:writeForProject",
       args: {
         projectId: "p_1",
         script: "## Open\n[Panel · Graphic] Here is the plan.",
@@ -139,8 +142,8 @@ describe("reading and writing a storyboard", () => {
   it("makes one from what was said in an upload, by its short ID", async () => {
     const added = await run(storyboardFromUpload, { file: "V12" });
     expect(calls.map((call) => call.name)).toEqual([
-      "library:byShortId",
-      "storyboards:gatherUploadDraft",
+      "library/library:byShortId",
+      "storyboards/storyboards:gatherUploadDraft",
     ]);
     expect(calls[1].args).toEqual({ projectId: "p_1", libraryItemId: "item_V12" });
     expect(added).toMatchObject({ chapters: 3, takes: 14 });
@@ -152,7 +155,7 @@ describe("takes and the finished video", () => {
   it("matches recordings named by short ID to the storyboard", async () => {
     const matched = await run(matchStoryboardTakes, { files: ["V3", "V4"], replace: true });
     expect(calls.at(-1)).toEqual({
-      name: "storyboardMatch:match",
+      name: "storyboards/storyboardMatch:match",
       args: { storyboardId: "sb_1", libraryItemIds: ["item_V3", "item_V4"], replace: true },
     });
     expect(matched).toMatchObject({ matched: 3, picked: [1], missing: [4] });
@@ -165,7 +168,7 @@ describe("takes and the finished video", () => {
       plain: [3],
     });
     expect(calls.at(-1)).toEqual({
-      name: "storyboardVideos:start",
+      name: "storyboards/storyboardVideos:start",
       args: { storyboardId: "sb_1" },
     });
     await run(makeStoryboardVideo, { chapter: "close" });

@@ -38,7 +38,7 @@ type Part = { _id: Id<"libraryItems">; shortId: string; title: string };
 
 /** Links to a carousel's slides, PDF and zip, fetched once they are known. */
 function usePartLinks(organizationId: string, parts: Part[]) {
-  const previewLinks = useAction(api.library.previewLinks);
+  const previewLinks = useAction(api.library.library.previewLinks);
   const [links, setLinks] = useState<Map<string, string>>(new Map());
   const key = parts.map((part) => part._id).join(",");
   useEffect(() => {
@@ -67,7 +67,7 @@ export function CarouselView({
   itemId: Id<"libraryItems">;
   organizationId: string;
 }) {
-  const carousel = useQuery(api.carousels.forItem, { itemId });
+  const carousel = useQuery(api.style.carousels.forItem, { itemId });
   const parts = useMemo(
     () =>
       carousel
@@ -208,13 +208,13 @@ function EditSlides({
   size: "4:5" | "1:1";
 }) {
   const router = useRouter();
-  const redraw = useMutation(api.carousels.redraw);
+  const redraw = useMutation(api.style.carousels.redraw);
   const [draft, setDraft] = useState(text);
   const [look, setLook] = useState<CarouselLayout>(layout);
   const [shape, setShape] = useState<"4:5" | "1:1">(size);
   const [jobId, setJobId] = useState<Id<"jobs"> | null>(null);
   const [sending, setSending] = useState(false);
-  const progress = useQuery(api.carousels.progress, jobId ? { jobId } : "skip");
+  const progress = useQuery(api.style.carousels.progress, jobId ? { jobId } : "skip");
   const slides = readSlides(draft);
   const problem = draft.trim() ? slidesProblem(slides) : "Write at least one slide.";
 

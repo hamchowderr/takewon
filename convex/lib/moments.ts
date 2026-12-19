@@ -22,7 +22,7 @@ import { stepsByNode } from "./runSteps";
  * The Best Moments and Chapters steps in a run. Both start the same way: each video is
  * transcribed on the team's toolkit with word timestamps ("listen"; a video transcribed
  * before is not done again), then the model picks from the transcript ("pick", in
- * convex/moments.ts, which calls the agent server). Best Moments then cuts what was
+ * convex/library/moments.ts, which calls the agent server). Best Moments then cuts what was
  * picked ("cut") like Clips for a platform does; Chapters is done once they are placed.
  */
 
@@ -102,7 +102,7 @@ export async function keepWords(
   const kept = video.words.slice(0, MAX_WORDS);
   const parts = Math.max(1, Math.ceil(kept.length / WORDS_PER_ROW));
   for (let part = 0; part < parts; part++) {
-    await ctx.runMutation(internal.moments.saveWords, {
+    await ctx.runMutation(internal.library.moments.saveWords, {
       organizationId: video.organizationId,
       source: video.source,
       duration: video.duration,
@@ -213,12 +213,12 @@ export async function finishListening(
   if (node?.kind === "broll") {
     // Add B-Roll needs no AI: it goes on to find footage for what was said.
     await ctx.db.patch(step._id, { stage: "match" });
-    await startStageWork(ctx, internal.broll.match, { runStepId: step._id }, false);
+    await startStageWork(ctx, internal.library.broll.match, { runStepId: step._id }, false);
     return;
   }
   await keepScreenMaps(ctx, run.organizationId, jobs);
   await ctx.db.patch(step._id, { stage: "pick" });
-  await startStageWork(ctx, internal.moments.pick, { runStepId: step._id }, false);
+  await startStageWork(ctx, internal.library.moments.pick, { runStepId: step._id }, false);
 }
 
 /** Keeps what each video showed, so it is not looked at again. */

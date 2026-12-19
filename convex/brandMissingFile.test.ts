@@ -31,14 +31,14 @@ describe("saving a brand when one of its uploads was removed", () => {
     const { team, owner, upload, remove } = await setUp();
     const logo = await upload("logo.png", "image/png");
     const song = await upload("upbeat.mp3", "audio/mpeg");
-    await owner.as.mutation(api.brandKits.save, {
+    await owner.as.mutation(api.style.brandKits.save, {
       organizationId: team,
       kit: { logos: { full: ref(logo) }, music: [{ name: "Upbeat", file: ref(song) }] },
     });
     await remove(song);
 
     const newLogo = await upload("new-logo.png", "image/png");
-    await owner.as.mutation(api.brandKits.save, {
+    await owner.as.mutation(api.style.brandKits.save, {
       organizationId: team,
       kit: {
         logos: { full: ref(newLogo) },
@@ -54,12 +54,12 @@ describe("saving a brand when one of its uploads was removed", () => {
   test("a saved logo whose upload was removed doesn't stop other changes", async () => {
     const { team, owner, upload, remove } = await setUp();
     const logo = await upload("logo.png", "image/png");
-    await owner.as.mutation(api.brandKits.save, {
+    await owner.as.mutation(api.style.brandKits.save, {
       organizationId: team,
       kit: { logos: { full: ref(logo) } },
     });
     await remove(logo);
-    await owner.as.mutation(api.brandKits.save, {
+    await owner.as.mutation(api.style.brandKits.save, {
       organizationId: team,
       kit: { logos: { full: ref(logo) }, fonts: { heading: "Inter" } },
     });
@@ -72,13 +72,16 @@ describe("saving a brand when one of its uploads was removed", () => {
     const intro = await upload("intro.mp4", "video/mp4");
     await remove(intro);
     await expect(
-      owner.as.mutation(api.brandKits.save, { organizationId: team, kit: { intro: ref(intro) } }),
+      owner.as.mutation(api.style.brandKits.save, {
+        organizationId: team,
+        kit: { intro: ref(intro) },
+      }),
     ).rejects.toThrow(/The intro you picked is no longer in your uploads/);
 
     const song = await upload("calm.mp3", "audio/mpeg");
     await remove(song);
     await expect(
-      owner.as.mutation(api.brandKits.save, {
+      owner.as.mutation(api.style.brandKits.save, {
         organizationId: team,
         kit: { music: [{ name: "Calm", file: ref(song) }] },
       }),
@@ -92,13 +95,13 @@ describe("saving a brand when one of its uploads was removed", () => {
       name: "Acme",
     });
     const card = await upload("card.png", "image/png");
-    await owner.as.mutation(api.brandKits.save, {
+    await owner.as.mutation(api.style.brandKits.save, {
       organizationId: team,
       clientId: client,
       kit: { card: ref(card) },
     });
     await remove(card);
-    await owner.as.mutation(api.brandKits.save, {
+    await owner.as.mutation(api.style.brandKits.save, {
       organizationId: team,
       clientId: client,
       kit: { colors: { primary: "#112233" }, card: ref(card) },
@@ -106,7 +109,7 @@ describe("saving a brand when one of its uploads was removed", () => {
     const other = await upload("other.png", "image/png");
     await remove(other);
     await expect(
-      owner.as.mutation(api.brandKits.save, {
+      owner.as.mutation(api.style.brandKits.save, {
         organizationId: team,
         clientId: client,
         kit: { card: ref(other) },
@@ -123,7 +126,7 @@ describe("the names of uploads a brand points at", () => {
     await remove(song);
     const otherTeam = await addTeam(t, "Other Team");
     const outsider = await addPerson(t, "Someone Else", [otherTeam]);
-    const names = await owner.as.query(api.storage.uploadNames, {
+    const names = await owner.as.query(api.library.storage.uploadNames, {
       organizationId: team,
       ids: [logo, song, "not-an-id"],
     });
@@ -132,13 +135,13 @@ describe("the names of uploads a brand points at", () => {
       { id: song, fileName: null },
       { id: "not-an-id", fileName: null },
     ]);
-    const theirs = await outsider.as.query(api.storage.uploadNames, {
+    const theirs = await outsider.as.query(api.library.storage.uploadNames, {
       organizationId: otherTeam,
       ids: [logo],
     });
     expect(theirs).toEqual([{ id: logo, fileName: null }]);
     await expect(
-      outsider.as.query(api.storage.uploadNames, { organizationId: team, ids: [logo] }),
+      outsider.as.query(api.library.storage.uploadNames, { organizationId: team, ids: [logo] }),
     ).rejects.toThrow();
   });
 });
