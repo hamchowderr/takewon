@@ -125,7 +125,9 @@ async function setUp({ toolkit = true } = {}) {
   const team = await addTeam(t, "Salt House");
   const owner = await addPerson(t, "Jordan Lee", [team], "owner");
   if (toolkit) await connectToolkit(t, team, owner.id);
-  const url = await owner.as.mutation(api.googleDrive.startLink, { organizationId: team });
+  const url = await owner.as.mutation(api.integrations.googleDrive.startLink, {
+    organizationId: team,
+  });
   const state = new URL(url).searchParams.get("state") ?? "";
   await t.fetch(`/google-meet/callback?code=c1&state=${encodeURIComponent(state)}`, {
     method: "GET",
@@ -143,7 +145,7 @@ describe("ticking Drive folders", () => {
     file("b", "shoots");
     file("c", "root-id", { type: "image/png" });
     items.pdf = { id: "pdf", name: "x.pdf", mimeType: "application/pdf", parents: ["docs"] };
-    const scan = await owner.as.action(api.googleDrive.scan, { organizationId: team });
+    const scan = await owner.as.action(api.integrations.googleDrive.scan, { organizationId: team });
     expect(scan.partial).toBe(false);
     expect(scan.folders).toEqual([
       { folderId: "shoots", name: "Shoots", files: 2, fresh: 2, watched: false },
@@ -158,13 +160,15 @@ describe("ticking Drive folders", () => {
     file("b", "shoots", { type: "image/png" });
     file("c", "shoots", { type: "audio/mpeg" });
     lists = [];
-    await owner.as.action(api.googleDrive.scan, { organizationId: team });
+    await owner.as.action(api.integrations.googleDrive.scan, { organizationId: team });
     expect([...new Set(lists.filter((q) => q.includes("mimeType contains")))].sort()).toEqual([
       "trashed = false and mimeType contains 'audio/'",
       "trashed = false and mimeType contains 'image/'",
       "trashed = false and mimeType contains 'video/'",
     ]);
-    const view = await owner.as.query(api.googleDrive.forTeam, { organizationId: team });
+    const view = await owner.as.query(api.integrations.googleDrive.forTeam, {
+      organizationId: team,
+    });
     expect(view?.me?.lastScan).toEqual({
       partial: false,
       folders: [{ folderId: "shoots", name: "Shoots", files: 3, fresh: 3 }],
@@ -176,7 +180,9 @@ describe("ticking Drive folders", () => {
     file("a", "shoots");
     const { t, owner, team } = await setUp();
     await t.finishAllScheduledFunctions(vi.runAllTimers);
-    const view = await owner.as.query(api.googleDrive.forTeam, { organizationId: team });
+    const view = await owner.as.query(api.integrations.googleDrive.forTeam, {
+      organizationId: team,
+    });
     expect(view?.me?.lastScan?.folders).toEqual([
       { folderId: "shoots", name: "Shoots", files: 1, fresh: 1 },
     ]);
@@ -188,7 +194,7 @@ describe("ticking Drive folders", () => {
     file("a", "shoots");
     file("b", "shoots", { type: "audio/mpeg" });
     expect(
-      await owner.as.action(api.googleDrive.pullIn, {
+      await owner.as.action(api.integrations.googleDrive.pullIn, {
         organizationId: team,
         folderIds: ["shoots"],
       }),
@@ -206,25 +212,33 @@ describe("ticking Drive folders", () => {
 
     // Pressing again brings nothing twice, and the scan shows the folder as watched.
     expect(
-      await owner.as.action(api.googleDrive.pullIn, {
+      await owner.as.action(api.integrations.googleDrive.pullIn, {
         organizationId: team,
         folderIds: ["shoots"],
       }),
     ).toMatchObject({ started: 0 });
-    const scan = await owner.as.action(api.googleDrive.scan, { organizationId: team });
+    const scan = await owner.as.action(api.integrations.googleDrive.scan, { organizationId: team });
     expect(scan.folders).toMatchObject([{ folderId: "shoots", fresh: 0, watched: true }]);
-    const view = await owner.as.query(api.googleDrive.forTeam, { organizationId: team });
+    const view = await owner.as.query(api.integrations.googleDrive.forTeam, {
+      organizationId: team,
+    });
     expect(view?.me?.folders).toMatchObject([{ folderId: "shoots", name: "Shoots" }]);
   });
 
   test("a folder that is gone, or a made-up id, is refused", async () => {
     const { owner, team } = await setUp();
     await expect(
-      owner.as.action(api.googleDrive.pullIn, { organizationId: team, folderIds: ["gone"] }),
+      owner.as.action(api.integrations.googleDrive.pullIn, {
+        organizationId: team,
+        folderIds: ["gone"],
+      }),
     ).rejects.toThrow("not in your Google Drive");
     file("a", "root-id");
     await expect(
-      owner.as.action(api.googleDrive.pullIn, { organizationId: team, folderIds: ["a"] }),
+      owner.as.action(api.integrations.googleDrive.pullIn, {
+        organizationId: team,
+        folderIds: ["a"],
+      }),
     ).rejects.toThrow("not in your Google Drive");
     expect(lists.every((q) => !q.includes("gone"))).toBe(true);
   });
@@ -234,7 +248,10 @@ describe("ticking Drive folders", () => {
     folder("shoots", "Shoots");
     file("a", "shoots");
     await expect(
-      owner.as.action(api.googleDrive.pullIn, { organizationId: team, folderIds: ["shoots"] }),
+      owner.as.action(api.integrations.googleDrive.pullIn, {
+        organizationId: team,
+        folderIds: ["shoots"],
+      }),
     ).rejects.toThrow("Connect your toolkit first");
   });
 });
@@ -243,15 +260,18 @@ describe("new files in watched folders", () => {
   test("a file added later comes in on the next check; files elsewhere do not", async () => {
     const { t, owner, team, row } = await setUp();
     folder("shoots", "Shoots");
-    await owner.as.action(api.googleDrive.pullIn, { organizationId: team, folderIds: ["shoots"] });
+    await owner.as.action(api.integrations.googleDrive.pullIn, {
+      organizationId: team,
+      folderIds: ["shoots"],
+    });
     file("new", "shoots");
     file("elsewhere", "root-id");
     changes.push("new", "elsewhere");
-    await t.action(internal.googleDrive.check, { connectionId: row._id });
+    await t.action(internal.integrations.googleDrive.check, { connectionId: row._id });
     const uploads = await t.run((ctx) => ctx.db.query("uploads").collect());
     expect(uploads.map((one) => one.fileName)).toEqual(["new.mp4"]);
     // The same change read again brings nothing twice.
-    await t.action(internal.googleDrive.check, { connectionId: row._id });
+    await t.action(internal.integrations.googleDrive.check, { connectionId: row._id });
     expect(await t.run((ctx) => ctx.db.query("uploads").collect())).toHaveLength(1);
   });
 
@@ -261,7 +281,7 @@ describe("new files in watched folders", () => {
     folder("two", "Two");
     file("a", "one", { md5: "same" });
     file("b", "two", { md5: "same" });
-    await owner.as.action(api.googleDrive.pullIn, {
+    await owner.as.action(api.integrations.googleDrive.pullIn, {
       organizationId: team,
       folderIds: ["one", "two"],
     });
@@ -273,28 +293,31 @@ describe("new files in watched folders", () => {
   test("switched off, or with the sign-in lost, nothing is checked", async () => {
     const { t, owner, team, row } = await setUp();
     folder("shoots", "Shoots");
-    await owner.as.action(api.googleDrive.pullIn, { organizationId: team, folderIds: ["shoots"] });
-    await owner.as.mutation(api.googleDrive.setAutoImport, {
+    await owner.as.action(api.integrations.googleDrive.pullIn, {
+      organizationId: team,
+      folderIds: ["shoots"],
+    });
+    await owner.as.mutation(api.integrations.googleDrive.setAutoImport, {
       organizationId: team,
       autoImport: false,
     });
     file("new", "shoots");
     changes.push("new");
-    await t.action(internal.googleDrive.check, { connectionId: row._id });
+    await t.action(internal.integrations.googleDrive.check, { connectionId: row._id });
     expect(await t.run((ctx) => ctx.db.query("uploads").collect())).toEqual([]);
     // Switched back on, it starts from then: what was added while off waits.
-    await owner.as.mutation(api.googleDrive.setAutoImport, {
+    await owner.as.mutation(api.integrations.googleDrive.setAutoImport, {
       organizationId: team,
       autoImport: true,
     });
-    await t.action(internal.googleDrive.check, { connectionId: row._id });
-    await t.action(internal.googleDrive.check, { connectionId: row._id });
+    await t.action(internal.integrations.googleDrive.check, { connectionId: row._id });
+    await t.action(internal.integrations.googleDrive.check, { connectionId: row._id });
     expect(await t.run((ctx) => ctx.db.query("uploads").collect())).toEqual([]);
 
     await t.run((ctx) => ctx.db.patch(row._id, { signInLostAt: Date.now() }));
     file("later", "shoots");
     changes.push("later");
-    await t.action(internal.googleDrive.check, { connectionId: row._id });
+    await t.action(internal.integrations.googleDrive.check, { connectionId: row._id });
     expect(await t.run((ctx) => ctx.db.query("uploads").collect())).toEqual([]);
   });
 
@@ -302,12 +325,15 @@ describe("new files in watched folders", () => {
     const { t, owner, team, row } = await setUp();
     folder("shoots", "Shoots");
     file("a", "shoots");
-    await owner.as.action(api.googleDrive.pullIn, { organizationId: team, folderIds: ["shoots"] });
+    await owner.as.action(api.integrations.googleDrive.pullIn, {
+      organizationId: team,
+      folderIds: ["shoots"],
+    });
     const [watched] = await t.run((ctx) => ctx.db.query("googleDriveFolders").collect());
-    await owner.as.mutation(api.googleDrive.removeFolder, { folderId: watched._id });
+    await owner.as.mutation(api.integrations.googleDrive.removeFolder, { folderId: watched._id });
     file("new", "shoots");
     changes.push("new");
-    await t.action(internal.googleDrive.check, { connectionId: row._id });
+    await t.action(internal.integrations.googleDrive.check, { connectionId: row._id });
     expect(
       (await t.run((ctx) => ctx.db.query("uploads").collect())).map((u) => u.fileName),
     ).toEqual(["a.mp4"]);
@@ -319,7 +345,7 @@ describe("the toolkit bringing a Drive file in", () => {
     const setup = await setUp();
     folder("shoots", "Shoots");
     file("a", "shoots");
-    await setup.owner.as.action(api.googleDrive.pullIn, {
+    await setup.owner.as.action(api.integrations.googleDrive.pullIn, {
       organizationId: setup.team,
       folderIds: ["shoots"],
     });
@@ -358,7 +384,9 @@ describe("the toolkit bringing a Drive file in", () => {
     expect(upload.status).toBe("ready");
     const library = await t.run((ctx) => ctx.db.query("libraryItems").collect());
     expect(library.map((item) => item.uploadId)).toEqual([upload._id]);
-    const view = await owner.as.query(api.googleDrive.forTeam, { organizationId: team });
+    const view = await owner.as.query(api.integrations.googleDrive.forTeam, {
+      organizationId: team,
+    });
     expect(view?.imports).toMatchObject([{ name: "a.mp4", status: "done" }]);
     expect(await owner.as.query(api.jobs.outputs, { organizationId: team })).toEqual([]);
   });
@@ -367,10 +395,12 @@ describe("the toolkit bringing a Drive file in", () => {
     const { t, team, owner, job } = await started();
     await t.mutation(internal.jobs.finish, { jobId: job._id, ok: false, error: "403 Forbidden" });
     expect(await t.run((ctx) => ctx.db.query("uploads").collect())).toEqual([]);
-    const view = await owner.as.query(api.googleDrive.forTeam, { organizationId: team });
+    const view = await owner.as.query(api.integrations.googleDrive.forTeam, {
+      organizationId: team,
+    });
     expect(view?.imports).toMatchObject([{ status: "failed", error: "403 Forbidden" }]);
     expect(
-      await owner.as.action(api.googleDrive.pullIn, {
+      await owner.as.action(api.integrations.googleDrive.pullIn, {
         organizationId: team,
         folderIds: ["shoots"],
       }),

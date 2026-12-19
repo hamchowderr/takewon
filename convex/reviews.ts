@@ -413,7 +413,7 @@ export const commentFromDiscord = internalMutation({
 
 /**
  * A teammate's reply in the team's Telegram group, under one of the bot's posts about a
- * comment thread (convex/telegramReview.ts), written as their reply in the review room.
+ * comment thread (convex/integrations/telegramReview.ts), written as their reply in the review room.
  */
 export const commentFromTelegram = internalMutation({
   args: {

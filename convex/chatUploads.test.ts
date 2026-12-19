@@ -285,7 +285,7 @@ describe("sending files from the page", () => {
 describe("in Slack", () => {
   async function withSlack() {
     const found = await studio();
-    await found.maya.as.action(api.slack.connect, {
+    await found.maya.as.action(api.integrations.slack.connect, {
       organizationId: found.team,
       botToken: TOKEN,
       signingSecret: SIGNING,

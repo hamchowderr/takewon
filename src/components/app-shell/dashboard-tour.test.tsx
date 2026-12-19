@@ -53,7 +53,7 @@ beforeEach(() => {
     removeEventListener: () => {},
   })) as unknown as typeof window.matchMedia;
   window.history.replaceState(null, "", "/");
-  answerQuery(api.toolkitHealth.shown, true);
+  answerQuery(api.integrations.toolkitHealth.shown, true);
   answerQuery(api.tours.ended, false);
 });
 

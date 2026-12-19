@@ -22,8 +22,8 @@ const ours = {
 
 beforeEach(() => {
   answerQuery(api.agentHealth.read, null);
-  answerQuery(api.toolkitConnections.list, [ours]);
-  answerQuery(api.toolkitConnections.offersOurs, true);
+  answerQuery(api.integrations.toolkitConnections.list, [ours]);
+  answerQuery(api.integrations.toolkitConnections.offersOurs, true);
   answerQuery(api.teamSettings.get, {
     canEdit: true,
     maxParallelJobs: 2,

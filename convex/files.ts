@@ -463,16 +463,16 @@ export const keepFinished = internalAction({
     });
     // An automation switched to send its files to Dropbox, Google Drive or OneDrive: the kept copies
     // go there too.
-    await ctx.runMutation(internal.dropboxSend.queueSends, {
+    await ctx.runMutation(internal.integrations.dropboxSend.queueSends, {
       runId: args.runId,
       keys: [...placed.map((one) => one.key), ...extra],
     });
-    await ctx.runMutation(internal.googleDriveSend.queueSends, {
+    await ctx.runMutation(internal.integrations.googleDriveSend.queueSends, {
       runId: args.runId,
       keys: [...placed.map((one) => one.key), ...extra],
     });
     // And to OneDrive.
-    await ctx.runMutation(internal.oneDriveSend.queueSends, {
+    await ctx.runMutation(internal.integrations.oneDriveSend.queueSends, {
       runId: args.runId,
       keys: [...placed.map((one) => one.key), ...extra],
     });

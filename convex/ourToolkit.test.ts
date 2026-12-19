@@ -31,24 +31,30 @@ async function studio() {
 describe("using our toolkit", () => {
   test("is offered only when its address and key are both set", async () => {
     const { team, owner } = await studio();
-    expect(await owner.as.query(api.toolkitConnections.offersOurs, { organizationId: team })).toBe(
-      false,
-    );
+    expect(
+      await owner.as.query(api.integrations.toolkitConnections.offersOurs, {
+        organizationId: team,
+      }),
+    ).toBe(false);
     process.env.HOSTED_TOOLKIT_URL = "https://toolkit.example";
-    expect(await owner.as.query(api.toolkitConnections.offersOurs, { organizationId: team })).toBe(
-      false,
-    );
+    expect(
+      await owner.as.query(api.integrations.toolkitConnections.offersOurs, {
+        organizationId: team,
+      }),
+    ).toBe(false);
     process.env.HOSTED_TOOLKIT_API_KEY = "operator-key";
-    expect(await owner.as.query(api.toolkitConnections.offersOurs, { organizationId: team })).toBe(
-      true,
-    );
+    expect(
+      await owner.as.query(api.integrations.toolkitConnections.offersOurs, {
+        organizationId: team,
+      }),
+    ).toBe(true);
   });
 
   test("connects the team to it, tested like any toolkit, without the browser seeing the key", async () => {
     const { t, team, owner } = await studio();
     process.env.HOSTED_TOOLKIT_URL = "https://toolkit.example/";
     process.env.HOSTED_TOOLKIT_API_KEY = "operator-key";
-    const result = await owner.as.action(api.toolkitConnections.connectOurs, {
+    const result = await owner.as.action(api.integrations.toolkitConnections.connectOurs, {
       organizationId: team,
     });
     expect(result).toEqual({ ok: true, buildNumber: "210" });
@@ -56,14 +62,18 @@ describe("using our toolkit", () => {
     expect(saved.organizationId).toBe(team);
     expect(saved.baseUrl).toBe("https://toolkit.example");
     expect(saved.apiKeyCipher).not.toContain("operator-key");
-    const [listed] = await owner.as.query(api.toolkitConnections.list, { organizationId: team });
+    const [listed] = await owner.as.query(api.integrations.toolkitConnections.list, {
+      organizationId: team,
+    });
     expect(JSON.stringify(listed)).not.toContain("operator-key");
   });
 
   test("saves nothing when it is not set up", async () => {
     const { t, team, owner } = await studio();
     expect(
-      await owner.as.action(api.toolkitConnections.connectOurs, { organizationId: team }),
+      await owner.as.action(api.integrations.toolkitConnections.connectOurs, {
+        organizationId: team,
+      }),
     ).toEqual({ ok: false, reason: "not_offered" });
     expect(await t.run((ctx) => ctx.db.query("toolkitConnections").collect())).toEqual([]);
   });
@@ -73,10 +83,10 @@ describe("using our toolkit", () => {
     process.env.HOSTED_TOOLKIT_URL = "https://toolkit.example";
     process.env.HOSTED_TOOLKIT_API_KEY = "operator-key";
     await expect(
-      outsider.as.action(api.toolkitConnections.connectOurs, { organizationId: team }),
+      outsider.as.action(api.integrations.toolkitConnections.connectOurs, { organizationId: team }),
     ).rejects.toThrow();
     await expect(
-      outsider.as.query(api.toolkitConnections.offersOurs, { organizationId: team }),
+      outsider.as.query(api.integrations.toolkitConnections.offersOurs, { organizationId: team }),
     ).rejects.toThrow();
   });
 });
@@ -87,26 +97,30 @@ describe("a new team goes on our toolkit by itself", () => {
     const { t, team, owner } = await studio();
     process.env.HOSTED_TOOLKIT_URL = "https://toolkit.example";
     process.env.HOSTED_TOOLKIT_API_KEY = "operator-key";
-    await t.action(internal.toolkitConnections.lendOurs, {
+    await t.action(internal.integrations.toolkitConnections.lendOurs, {
       organizationId: team,
       userId: owner.id,
     });
-    const [listed] = await owner.as.query(api.toolkitConnections.list, { organizationId: team });
+    const [listed] = await owner.as.query(api.integrations.toolkitConnections.list, {
+      organizationId: team,
+    });
     expect(listed).toMatchObject({ ours: true, status: "ok", apiKeyHint: "" });
   });
 
   test("leaves a team that has a toolkit alone, and does nothing when none is lent", async () => {
     const { t, team, owner } = await studio();
-    await t.action(internal.toolkitConnections.lendOurs, {
+    await t.action(internal.integrations.toolkitConnections.lendOurs, {
       organizationId: team,
       userId: owner.id,
     });
     expect(await t.run((ctx) => ctx.db.query("toolkitConnections").collect())).toEqual([]);
     process.env.HOSTED_TOOLKIT_URL = "https://toolkit.example";
     process.env.HOSTED_TOOLKIT_API_KEY = "operator-key";
-    await owner.as.action(api.toolkitConnections.connectOurs, { organizationId: team });
+    await owner.as.action(api.integrations.toolkitConnections.connectOurs, {
+      organizationId: team,
+    });
     const before = await t.run((ctx) => ctx.db.query("toolkitConnections").collect());
-    await t.action(internal.toolkitConnections.lendOurs, {
+    await t.action(internal.integrations.toolkitConnections.lendOurs, {
       organizationId: team,
       userId: owner.id,
     });
@@ -124,7 +138,7 @@ describe("a new team goes on our toolkit by itself", () => {
         ? Promise.reject(new TypeError("fetch failed"))
         : inner(input, init)) as typeof fetch;
     try {
-      await t.action(internal.toolkitConnections.lendOurs, {
+      await t.action(internal.integrations.toolkitConnections.lendOurs, {
         organizationId: team,
         userId: owner.id,
       });
@@ -134,7 +148,7 @@ describe("a new team goes on our toolkit by itself", () => {
     expect(await t.run((ctx) => ctx.db.query("toolkitConnections").collect())).toEqual([]);
     const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
     expect(scheduled.map((each) => [each.name, each.args[0].attempt])).toContainEqual([
-      "toolkitConnections:lendOurs",
+      "integrations/toolkitConnections:lendOurs",
       2,
     ]);
   });
@@ -158,13 +172,15 @@ describe("one toolkit at a time", () => {
         createdBy: owner.id,
       }),
     );
-    const ownResult = await owner.as.action(api.toolkitConnections.connect, {
+    const ownResult = await owner.as.action(api.integrations.toolkitConnections.connect, {
       organizationId: team,
       baseUrl: "https://toolkit.example",
       apiKey: "own-key-1234",
     });
     expect(ownResult.ok).toBe(true);
-    const listed = await owner.as.query(api.toolkitConnections.list, { organizationId: team });
+    const listed = await owner.as.query(api.integrations.toolkitConnections.list, {
+      organizationId: team,
+    });
     expect(listed).toHaveLength(1);
     expect(listed[0]).toMatchObject({
       ours: false,
@@ -204,14 +220,16 @@ describe("one toolkit at a time", () => {
         finishedAt: null,
       }),
     );
-    const result = await owner.as.action(api.toolkitConnections.connect, {
+    const result = await owner.as.action(api.integrations.toolkitConnections.connect, {
       organizationId: team,
       baseUrl: "https://toolkit.example",
       apiKey: "own-key",
     });
     expect(result).toMatchObject({ ok: false, reason: "busy" });
     expect(result.ok ? "" : result.detail).toMatch(/1 job is still out/);
-    const listed = await owner.as.query(api.toolkitConnections.list, { organizationId: team });
+    const listed = await owner.as.query(api.integrations.toolkitConnections.list, {
+      organizationId: team,
+    });
     expect(listed.map((each) => each.baseUrl)).toEqual(["https://old.example"]);
   });
 });

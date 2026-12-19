@@ -65,16 +65,16 @@ function AppMark({ slug }: { slug: IntegrationSlug }) {
 function useAppStates(): Partial<Record<IntegrationSlug, AppState>> {
   const team = useActiveTeam();
   const args = { organizationId: team.id };
-  const slack = useQuery(api.slack.forTeam, args);
-  const discord = useQuery(api.discord.forTeam, args);
-  const telegram = useQuery(api.telegram.forTeam, args);
-  const teams = useQuery(api.microsoftTeams.forTeam, args);
-  const zoom = useQuery(api.zoom.forTeam, args);
-  const meet = useQuery(api.googleMeet.forTeam, args);
-  const microsoft = useQuery(api.microsoft.forTeam, args);
-  const dropbox = useQuery(api.dropbox.forTeam, args);
-  const drive = useQuery(api.googleDrive.forTeam, args);
-  const oneDrive = useQuery(api.oneDrive.forTeam, args);
+  const slack = useQuery(api.integrations.slack.forTeam, args);
+  const discord = useQuery(api.integrations.discord.forTeam, args);
+  const telegram = useQuery(api.integrations.telegram.forTeam, args);
+  const teams = useQuery(api.integrations.microsoftTeams.forTeam, args);
+  const zoom = useQuery(api.integrations.zoom.forTeam, args);
+  const meet = useQuery(api.integrations.googleMeet.forTeam, args);
+  const microsoft = useQuery(api.integrations.microsoft.forTeam, args);
+  const dropbox = useQuery(api.integrations.dropbox.forTeam, args);
+  const drive = useQuery(api.integrations.googleDrive.forTeam, args);
+  const oneDrive = useQuery(api.integrations.oneDrive.forTeam, args);
   const email = useQuery(api.email.get, args);
   const mcp = useQuery(api.oauth.connections, args);
 

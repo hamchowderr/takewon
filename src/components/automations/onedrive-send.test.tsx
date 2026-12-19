@@ -20,20 +20,20 @@ const off = {
 
 describe("Send to OneDrive on an automation", () => {
   test("is not shown until someone has connected OneDrive", () => {
-    answerQuery(api.oneDriveSend.forAutomation, null);
+    answerQuery(api.integrations.oneDriveSend.forAutomation, null);
     renderInApp(<OneDriveSend automationId={AUTOMATION} />);
     expect(screen.queryByText("Send to OneDrive")).toBeNull();
   });
 
   test("switches on, then the folder can be changed in place", async () => {
-    answerQuery(api.oneDriveSend.forAutomation, off);
-    const set = mutationOf(api.oneDriveSend.setSend);
+    answerQuery(api.integrations.oneDriveSend.forAutomation, off);
+    const set = mutationOf(api.integrations.oneDriveSend.setSend);
     const { rerender } = renderInApp(<OneDriveSend automationId={AUTOMATION} />);
     const user = userEvent.setup();
     await user.click(screen.getByRole("switch", { name: "Send finished files to OneDrive" }));
     expect(set).toHaveBeenCalledWith({ automationId: AUTOMATION, on: true });
 
-    answerQuery(api.oneDriveSend.forAutomation, { ...off, on: true });
+    answerQuery(api.integrations.oneDriveSend.forAutomation, { ...off, on: true });
     rerender(<OneDriveSend automationId={AUTOMATION} />);
     await user.click(screen.getByRole("button", { name: "/takewon/Weekly shorts" }));
     const input = screen.getByRole("textbox", { name: "OneDrive folder for finished files" });
@@ -49,7 +49,7 @@ describe("Send to OneDrive on an automation", () => {
   });
 
   test("someone else's OneDrive: the folder is shown but only its owner changes it", () => {
-    answerQuery(api.oneDriveSend.forAutomation, {
+    answerQuery(api.integrations.oneDriveSend.forAutomation, {
       ...off,
       on: true,
       mine: false,

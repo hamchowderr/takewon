@@ -38,13 +38,13 @@ beforeEach(() => {
 
 describe("the Toolkit page in the menu", () => {
   test("is there for a team that runs its own toolkit", () => {
-    answerQuery(api.toolkitHealth.shown, true);
+    answerQuery(api.integrations.toolkitHealth.shown, true);
     sidebar();
     expect(screen.getByRole("link", { name: "Toolkit" }).getAttribute("href")).toBe("/toolkit");
   });
 
   test("is left out for a team whose toolkit is run for it", () => {
-    answerQuery(api.toolkitHealth.shown, false);
+    answerQuery(api.integrations.toolkitHealth.shown, false);
     sidebar();
     expect(screen.queryByRole("link", { name: "Toolkit" })).toBeNull();
     expect(screen.getByRole("link", { name: "Jobs" })).toBeTruthy();
@@ -55,7 +55,7 @@ describe("when a side query fails", () => {
   test("the menu still shows, as it does while the answer loads", () => {
     // A busy server can run a small query past its time limit; the page must not give way.
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    answerQuery(api.toolkitHealth.shown, new Error("Function execution timed out"));
+    answerQuery(api.integrations.toolkitHealth.shown, new Error("Function execution timed out"));
     answerQuery(api.operator.me, new Error("Function execution timed out"));
     answerQuery(api.support.unread, new Error("Function execution timed out"));
     sidebar();
@@ -69,14 +69,14 @@ describe("when a side query fails", () => {
 
 describe("the menu", () => {
   test("shows Automations with its own icon", () => {
-    answerQuery(api.toolkitHealth.shown, true);
+    answerQuery(api.integrations.toolkitHealth.shown, true);
     sidebar();
     const link = screen.getByRole("link", { name: "Automations" });
     expect(link.querySelector("svg.lucide-waypoints")).not.toBeNull();
   });
 
   test("folds down to its icons instead of hiding", () => {
-    answerQuery(api.toolkitHealth.shown, true);
+    answerQuery(api.integrations.toolkitHealth.shown, true);
     sidebar({ open: false });
     expect(document.querySelector("[data-collapsible='icon']")).not.toBeNull();
     expect(document.querySelector("[data-collapsible='offcanvas']")).toBeNull();
@@ -88,7 +88,7 @@ describe("the menu", () => {
 
 describe("the Admin pages in the menu", () => {
   test("show for the operator", () => {
-    answerQuery(api.toolkitHealth.shown, true);
+    answerQuery(api.integrations.toolkitHealth.shown, true);
     answerQuery(api.operator.me, true);
     sidebar();
     expect(screen.getByText("Platform Admin")).toBeTruthy();
@@ -100,7 +100,7 @@ describe("the Admin pages in the menu", () => {
   });
 
   test("stay hidden from everyone else", () => {
-    answerQuery(api.toolkitHealth.shown, true);
+    answerQuery(api.integrations.toolkitHealth.shown, true);
     answerQuery(api.operator.me, false);
     sidebar();
     expect(screen.queryByText("Platform Admin")).toBeNull();

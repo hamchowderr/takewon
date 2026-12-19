@@ -27,7 +27,7 @@ async function onOurToolkit() {
   current = t;
   const team = await addTeam(t, "Salt House");
   const owner = await addPerson(t, "Maya Ortiz", [team], "owner");
-  await owner.as.action(api.toolkitConnections.connectOurs, { organizationId: team });
+  await owner.as.action(api.integrations.toolkitConnections.connectOurs, { organizationId: team });
   return { t, team, owner };
 }
 

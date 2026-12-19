@@ -26,7 +26,7 @@ vi.mock("@/components/onboarding/content-goals-flow", () => ({
 }));
 
 beforeEach(() => {
-  answerQuery(api.toolkitConnections.list, []);
+  answerQuery(api.integrations.toolkitConnections.list, []);
 });
 
 describe("getting started for a team that set up before", () => {

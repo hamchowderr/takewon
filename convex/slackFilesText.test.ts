@@ -1,6 +1,6 @@
 import { ConvexError } from "convex/values";
 import { describe, expect, it } from "vitest";
-import { notSavedText } from "./slackFiles";
+import { notSavedText } from "./integrations/slackFiles";
 
 describe("notSavedText", () => {
   it("gives our own reason when there is one", () => {

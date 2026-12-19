@@ -53,7 +53,7 @@ const CONNECTION = {
 };
 
 beforeEach(() => {
-  answerQuery(api.toolkitConnections.list, [CONNECTION]);
+  answerQuery(api.integrations.toolkitConnections.list, [CONNECTION]);
   answerQuery(api.runs.waitingApprovals, []);
 });
 
@@ -257,7 +257,7 @@ describe("the home page", () => {
 
   test("with nothing set up to process videos, Needs you points to Settings", () => {
     answerQuery(api.home.summary, summary({ failures: [] }));
-    answerQuery(api.toolkitConnections.list, []);
+    answerQuery(api.integrations.toolkitConnections.list, []);
     const { container } = renderInApp(<HomeView />);
     const needs = screen.getByRole("region", { name: "Needs you" });
     expect(within(needs).getByTestId("processing-status").textContent).toBe(
@@ -271,7 +271,7 @@ describe("the home page", () => {
 
   test("when processing stops answering, Needs you says so and points to Settings", () => {
     answerQuery(api.home.summary, summary({ failures: [] }));
-    answerQuery(api.toolkitConnections.list, [
+    answerQuery(api.integrations.toolkitConnections.list, [
       { ...CONNECTION, status: "failing", lastError: "Connection refused." },
     ]);
     renderInApp(<HomeView />);
@@ -288,7 +288,7 @@ describe("the home page", () => {
 
   test("when ours stops answering, it says we're on it, with nothing to do", () => {
     answerQuery(api.home.summary, summary({ failures: [] }));
-    answerQuery(api.toolkitConnections.list, [
+    answerQuery(api.integrations.toolkitConnections.list, [
       { ...CONNECTION, ours: true, apiKeyHint: "", status: "failing", lastError: "Refused." },
     ]);
     renderInApp(<HomeView />);

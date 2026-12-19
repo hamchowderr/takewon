@@ -54,12 +54,12 @@ async function importRecording(ctx: ActionCtx, event: ZoomEvent, whole: boolean)
   if (!meeting?.host_id || !meeting.uuid || !file) return;
   const accountId = event.payload?.account_id ?? "";
   if (whole && !accountId) return;
-  const connections = await ctx.runQuery(internal.zoom.connectionsOf, {
+  const connections = await ctx.runQuery(internal.integrations.zoom.connectionsOf, {
     zoomUserId: meeting.host_id,
     ...(whole ? { zoomAccountId: accountId } : {}),
   });
   for (const connection of connections.filter((one) => one.autoImport)) {
-    await ctx.runMutation(internal.zoom.startImport, {
+    await ctx.runMutation(internal.integrations.zoom.startImport, {
       connectionId: connection._id,
       meeting: {
         uuid: meeting.uuid,
@@ -93,7 +93,7 @@ export async function takeZoomEvent(
   }
   if (event.event === "app_deauthorized") {
     const forget = whoToForget(event, whole);
-    if (forget) await ctx.runMutation(internal.zoom.forgetZoomUser, forget);
+    if (forget) await ctx.runMutation(internal.integrations.zoom.forgetZoomUser, forget);
   }
   if (event.event === "recording.completed") await importRecording(ctx, event, whole);
   // Events the app does not use are still answered, so Zoom does not send them again.

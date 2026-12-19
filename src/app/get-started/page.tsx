@@ -21,7 +21,7 @@ export default function GetStartedPage() {
   const router = useRouter();
   const state = useTeam();
   const ready = state.status === "ready" ? { organizationId: state.team.id } : "skip";
-  const connections = useQuery(api.toolkitConnections.list, ready);
+  const connections = useQuery(api.integrations.toolkitConnections.list, ready);
   const business = useQuery(api.business.get, ready);
   // Asked about the business on this visit; fixed when the page opens, so answering
   // does not skip ahead.

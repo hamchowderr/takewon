@@ -13,8 +13,8 @@ import { CloudDriveSend } from "./cloud-drive-send";
  * Shows only once someone has connected Google Drive in Settings.
  */
 export function GoogleDriveSend({ automationId }: { automationId: Id<"automations"> }) {
-  const state = useQuery(api.googleDriveSend.forAutomation, { automationId });
-  const setSend = useMutation(api.googleDriveSend.setSend);
+  const state = useQuery(api.integrations.googleDriveSend.forAutomation, { automationId });
+  const setSend = useMutation(api.integrations.googleDriveSend.setSend);
   return (
     <CloudDriveSend
       drive="Google Drive"

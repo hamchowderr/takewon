@@ -130,7 +130,7 @@ export async function readDrive(
   ctx: ActionCtx,
   row: Doc<"googleDriveConnections">,
 ): Promise<{ folders: ScannedFolder[]; partial: boolean }> {
-  const done = await ctx.runQuery(internal.googleDrive.brought, {
+  const done = await ctx.runQuery(internal.integrations.googleDrive.brought, {
     organizationId: row.organizationId,
   });
   const files = new Set(done.files);

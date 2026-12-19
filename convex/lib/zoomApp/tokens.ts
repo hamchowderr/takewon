@@ -20,9 +20,12 @@ export async function accessTokenFor(
   ctx: ActionCtx,
   connectionId: Id<"zoomConnections">,
 ): Promise<string> {
-  const row: Doc<"zoomConnections"> | null = await ctx.runQuery(internal.zoom.connection, {
-    connectionId,
-  });
+  const row: Doc<"zoomConnections"> | null = await ctx.runQuery(
+    internal.integrations.zoom.connection,
+    {
+      connectionId,
+    },
+  );
   if (!row) throw new ZoomSignInError("This Zoom account is no longer connected.");
   if (row.expiresAt - Date.now() > RENEW_MS) return await decryptSecret(row.accessTokenCipher);
   const response = await fetch(`${oauthBase()}/oauth/token`, {
@@ -40,7 +43,7 @@ export async function accessTokenFor(
   if (!token.access_token || !token.refresh_token) {
     throw new ZoomSignInError("Zoom no longer accepts this account's sign-in. Connect Zoom again.");
   }
-  await ctx.runMutation(internal.zoom.saveTokens, {
+  await ctx.runMutation(internal.integrations.zoom.saveTokens, {
     connectionId,
     accessTokenCipher: await encryptSecret(token.access_token),
     refreshTokenCipher: await encryptSecret(token.refresh_token),
@@ -58,9 +61,12 @@ export async function downloadHeadersFor(
   ctx: ActionCtx,
   zoomImportId: Id<"zoomImports">,
 ): Promise<{ Authorization: string }> {
-  const found: Doc<"zoomImports"> | null = await ctx.runQuery(internal.zoom.importForJob, {
-    zoomImportId,
-  });
+  const found: Doc<"zoomImports"> | null = await ctx.runQuery(
+    internal.integrations.zoom.importForJob,
+    {
+      zoomImportId,
+    },
+  );
   if (!found) throw new ZoomSignInError("This Zoom recording is no longer being brought in.");
   if (found.downloadTokenCipher && Date.now() - found._creationTime < DOWNLOAD_TOKEN_MS) {
     return { Authorization: `Bearer ${await decryptSecret(found.downloadTokenCipher)}` };

@@ -33,7 +33,7 @@ export function agentRoutes(http: HttpRouter): void {
       const asked = await slackQuestion(request);
       if (asked instanceof Response) return asked;
       if (!asked.organizationId) return new Response("Missing organizationId", { status: 400 });
-      const cipher = await ctx.runQuery(internal.anthropicKey.forAgent, {
+      const cipher = await ctx.runQuery(internal.integrations.anthropicKey.forAgent, {
         organizationId: asked.organizationId,
       });
       if (!cipher) return new Response("No key", { status: 404 });
@@ -51,7 +51,7 @@ export function agentRoutes(http: HttpRouter): void {
       const asked = await slackQuestion(request);
       if (asked instanceof Response) return asked;
       if (!asked.organizationId) return new Response("Missing organizationId", { status: 400 });
-      const plan = await ctx.runAction(internal.chatgptPlan.tokenFor, {
+      const plan = await ctx.runAction(internal.integrations.chatgptPlan.tokenFor, {
         organizationId: asked.organizationId,
       });
       if (!plan) return new Response("No ChatGPT plan", { status: 404 });

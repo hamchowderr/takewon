@@ -37,7 +37,7 @@ async function setUp() {
   const team = await addTeam(t, "Kim Talks");
   const rae = await addPerson(t, "Rae Kim", [team]);
   const connect = async (baseUrl: string, storage: typeof HOSTED_STORAGE) =>
-    await t.mutation(internal.toolkitConnections.save, {
+    await t.mutation(internal.integrations.toolkitConnections.save, {
       organizationId: team,
       baseUrl,
       apiKeyCipher: await encryptSecret("key"),

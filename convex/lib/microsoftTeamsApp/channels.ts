@@ -88,7 +88,7 @@ export async function keepTeamNames(ctx: ActionCtx, found: FoundChannel[] | null
   const named = new Map<Id<"teamsTeams">, string>();
   for (const one of found ?? []) if (one.named) named.set(one.teamRowId, one.teamName);
   for (const [id, teamName] of named) {
-    await ctx.runMutation(internal.microsoftTeams.nameTeam, { id, teamName });
+    await ctx.runMutation(internal.integrations.microsoftTeams.nameTeam, { id, teamName });
   }
 }
 

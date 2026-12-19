@@ -141,8 +141,8 @@ function CookiesForm({
   forSite?: string;
 }) {
   const team = useActiveTeam();
-  const save = useAction(api.videoCookies.set);
-  const remove = useAction(api.videoCookies.remove);
+  const save = useAction(api.integrations.videoCookies.set);
+  const remove = useAction(api.integrations.videoCookies.remove);
   const [text, setText] = useState("");
   const [site, setSite] = useState(forSite ? siteOfHost(forSite) : "");
   const [busy, setBusy] = useState<string | null>(null);

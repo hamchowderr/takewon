@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "vitest";
 
-import { isOurs } from "./toolkitConnections";
+import { isOurs } from "./integrations/toolkitConnections";
 import { onOperatorToolkit, sameToolkit } from "./lib/edition";
 
 afterEach(() => {

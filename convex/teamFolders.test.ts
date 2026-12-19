@@ -142,7 +142,7 @@ describe("the team's folder", () => {
     );
 
     vi.useFakeTimers();
-    const result = await maya.as.action(api.toolkitConnections.connect, {
+    const result = await maya.as.action(api.integrations.toolkitConnections.connect, {
       organizationId: salt,
       baseUrl: toolkit.baseUrl,
       apiKey: "toolkit-key",

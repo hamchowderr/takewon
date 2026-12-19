@@ -37,7 +37,7 @@ export const slackSender: ChatSender = {
     // Someone who linked their Slack by hand is reached by that account, not their email.
     const linked = new Map(
       (
-        await ctx.runQuery(internal.slack.linkedSlackUsers, {
+        await ctx.runQuery(internal.integrations.slack.linkedSlackUsers, {
           organizationId,
           slackTeamId: connection.slackTeamId,
         })
@@ -74,7 +74,7 @@ export const slackSender: ChatSender = {
     const [slackTeamId, channel, ts] = message.ref.split(":");
     if (!slackTeamId || !channel || !ts) return;
     const connection: Doc<"slackConnections"> | null = await ctx.runQuery(
-      internal.slack.bySlackTeam,
+      internal.integrations.slack.bySlackTeam,
       { slackTeamId },
     );
     if (!connection) return;

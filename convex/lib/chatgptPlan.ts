@@ -2,7 +2,7 @@
 // (OpenAI's "ChatGPT plan usage" for apps people run themselves:
 // https://developers.openai.com/siwc/quickstart). The pure parts live here:
 // the sign-in address, reading back the address OpenAI sends the person to, checking the
-// ID token, and which models the plan offers. convex/chatgptPlan.ts does the calls.
+// ID token, and which models the plan offers. convex/integrations/chatgptPlan.ts does the calls.
 
 /** What OpenAI calls the app on its consent screen. */
 export const APP_NAME = "takewon";

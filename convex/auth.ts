@@ -370,7 +370,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
             });
             // Every new team starts on the toolkit the operator lends, when there is one,
             // so setting up never asks about a toolkit. Its own can be set in Settings.
-            await ctx.scheduler.runAfter(0, internal.toolkitConnections.lendOurs, {
+            await ctx.scheduler.runAfter(0, internal.integrations.toolkitConnections.lendOurs, {
               organizationId: organization.id,
               userId: user.id,
             });

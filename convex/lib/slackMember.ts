@@ -16,7 +16,7 @@ export async function slackMemberOf(
   const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
     organizationId: connection.organizationId,
   });
-  const linkedUserId: string | null = await ctx.runQuery(internal.slack.linkedUserOf, {
+  const linkedUserId: string | null = await ctx.runQuery(internal.integrations.slack.linkedUserOf, {
     organizationId: connection.organizationId,
     slackTeamId: connection.slackTeamId,
     slackUserId,

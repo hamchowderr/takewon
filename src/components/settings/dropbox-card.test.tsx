@@ -70,15 +70,15 @@ afterEach(() => {
 
 describe("the Dropbox card", () => {
   test("says when this dashboard has no Dropbox app yet, with nothing to press", () => {
-    answerQuery(api.dropbox.forTeam, { ...empty, ready: false });
+    answerQuery(api.integrations.dropbox.forTeam, { ...empty, ready: false });
     renderInApp(<DropboxCard />);
     expect(screen.getByText(/not set up on this dashboard yet/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   test("connecting opens Dropbox", async () => {
-    answerQuery(api.dropbox.forTeam, empty);
-    const start = mutationOf(api.dropbox.startLink);
+    answerQuery(api.integrations.dropbox.forTeam, empty);
+    const start = mutationOf(api.integrations.dropbox.startLink);
     start.mockResolvedValue("https://www.dropbox.com/oauth2/authorize?state=abc");
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
@@ -97,18 +97,18 @@ describe("the Dropbox card", () => {
 
   test("coming back says how it went, once", () => {
     window.history.replaceState(null, "", "/settings/dropbox?dropbox=taken");
-    answerQuery(api.dropbox.forTeam, empty);
+    answerQuery(api.integrations.dropbox.forTeam, empty);
     renderInApp(<DropboxCard />);
     expect(toastError).toHaveBeenCalledWith("That Dropbox is already connected to another team.");
     expect(window.location.search).toBe("");
   });
 
   test("shows the account, watched folders, what came in and what was sent", async () => {
-    answerQuery(api.dropbox.forTeam, connected);
-    const setAuto = mutationOf(api.dropbox.setAutoImport);
-    const remove = mutationOf(api.dropbox.removeFolder);
-    const again = mutationOf(api.dropbox.sendAgain);
-    actionOf(api.dropbox.scan).mockResolvedValue({ folders: [], partial: false });
+    answerQuery(api.integrations.dropbox.forTeam, connected);
+    const setAuto = mutationOf(api.integrations.dropbox.setAutoImport);
+    const remove = mutationOf(api.integrations.dropbox.removeFolder);
+    const again = mutationOf(api.integrations.dropbox.sendAgain);
+    actionOf(api.integrations.dropbox.scan).mockResolvedValue({ folders: [], partial: false });
     renderInApp(<DropboxCard />);
     // Connected, the page opens on Folders; the account is on Connection.
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
@@ -144,9 +144,9 @@ describe("the Dropbox card", () => {
   });
 
   test("reads the whole Dropbox and lists folders with media, fullest first", async () => {
-    answerQuery(api.dropbox.forTeam, { ...empty, me });
+    answerQuery(api.integrations.dropbox.forTeam, { ...empty, me });
     let finish: (value: unknown) => void = () => {};
-    actionOf(api.dropbox.scan).mockReturnValue(new Promise((done) => (finish = done)));
+    actionOf(api.integrations.dropbox.scan).mockReturnValue(new Promise((done) => (finish = done)));
     renderInApp(<DropboxCard />);
     await openTab("Folders");
     expect(screen.getByText("Reading your Dropbox")).toBeInTheDocument();
@@ -166,8 +166,8 @@ describe("the Dropbox card", () => {
   });
 
   test("ticking folders and pressing one button brings them in", async () => {
-    answerQuery(api.dropbox.forTeam, { ...empty, me });
-    const scan = actionOf(api.dropbox.scan);
+    answerQuery(api.integrations.dropbox.forTeam, { ...empty, me });
+    const scan = actionOf(api.integrations.dropbox.scan);
     scan.mockResolvedValue({
       folders: [
         { path: "/Raw footage", name: "Raw footage", files: 12, fresh: 12, watched: false },
@@ -175,7 +175,7 @@ describe("the Dropbox card", () => {
       ],
       partial: false,
     });
-    const pull = actionOf(api.dropbox.pullIn);
+    const pull = actionOf(api.integrations.dropbox.pullIn);
     pull.mockResolvedValue({ watching: 2, started: 14, more: false });
     renderInApp(<DropboxCard />);
     const user = userEvent.setup();
@@ -196,8 +196,8 @@ describe("the Dropbox card", () => {
   });
 
   test("a very big Dropbox says only part was read, and folders can be searched", async () => {
-    answerQuery(api.dropbox.forTeam, { ...empty, me });
-    actionOf(api.dropbox.scan).mockResolvedValue({
+    answerQuery(api.integrations.dropbox.forTeam, { ...empty, me });
+    actionOf(api.integrations.dropbox.scan).mockResolvedValue({
       folders: Array.from({ length: 10 }, (_, i) => ({
         path: `/Shoot ${i + 1}`,
         name: `Shoot ${i + 1}`,
@@ -219,8 +219,8 @@ describe("the Dropbox card", () => {
   });
 
   test("when Dropbox cannot be read it says so and can try again", async () => {
-    answerQuery(api.dropbox.forTeam, { ...empty, me });
-    const scan = actionOf(api.dropbox.scan);
+    answerQuery(api.integrations.dropbox.forTeam, { ...empty, me });
+    const scan = actionOf(api.integrations.dropbox.scan);
     scan.mockRejectedValueOnce(new Error("down"));
     scan.mockResolvedValue({ folders: [], partial: false });
     renderInApp(<DropboxCard />);

@@ -26,8 +26,8 @@ export function AnthropicKeyCard({
   canEdit: boolean;
 }) {
   const team = useActiveTeam();
-  const setKey = useAction(api.anthropicKey.set);
-  const removeKey = useMutation(api.anthropicKey.remove);
+  const setKey = useAction(api.integrations.anthropicKey.set);
+  const removeKey = useMutation(api.integrations.anthropicKey.remove);
   const [key, setKeyText] = useState("");
   const [busy, setBusy] = useState(false);
   // Replacing a saved key opens the field again.

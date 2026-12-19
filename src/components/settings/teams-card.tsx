@@ -66,8 +66,8 @@ function AlertChannel({
   teamsSeen: string[];
 }) {
   const team = useActiveTeam();
-  const listChannels = useAction(api.microsoftTeams.channels);
-  const setAlertChannel = useAction(api.microsoftTeams.setAlertChannel);
+  const listChannels = useAction(api.integrations.microsoftTeams.channels);
+  const setAlertChannel = useAction(api.integrations.microsoftTeams.setAlertChannel);
   const {
     channels,
     saving,
@@ -142,10 +142,10 @@ function AlertChannel({
  */
 export function TeamsCard() {
   const team = useActiveTeam();
-  const teams = useQuery(api.microsoftTeams.forTeam, { organizationId: team.id });
-  const startLink = useMutation(api.microsoftTeams.startLink);
-  const removeOrganization = useMutation(api.microsoftTeams.removeOrganization);
-  const unlinkMe = useMutation(api.microsoftTeams.unlinkMe);
+  const teams = useQuery(api.integrations.microsoftTeams.forTeam, { organizationId: team.id });
+  const startLink = useMutation(api.integrations.microsoftTeams.startLink);
+  const removeOrganization = useMutation(api.integrations.microsoftTeams.removeOrganization);
+  const unlinkMe = useMutation(api.integrations.microsoftTeams.unlinkMe);
   const [busy, setBusy] = useState<string | null>(null);
 
   useSignInResult("teams", TEAMS_RESULTS);

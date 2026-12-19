@@ -38,10 +38,10 @@ const ONEDRIVE_RESULTS: SignInResults = {
  */
 export function OneDriveCard() {
   const team = useActiveTeam();
-  const drive = useQuery(api.oneDrive.forTeam, { organizationId: team.id });
-  const startLink = useMutation(api.oneDrive.startLink);
-  const disconnect = useMutation(api.oneDrive.disconnect);
-  const setAutoImport = useMutation(api.oneDrive.setAutoImport);
+  const drive = useQuery(api.integrations.oneDrive.forTeam, { organizationId: team.id });
+  const startLink = useMutation(api.integrations.oneDrive.startLink);
+  const disconnect = useMutation(api.integrations.oneDrive.disconnect);
+  const setAutoImport = useMutation(api.integrations.oneDrive.setAutoImport);
   const { busy, run, openSignIn } = useCardActions();
 
   useSignInResult("onedrive", ONEDRIVE_RESULTS);

@@ -32,7 +32,7 @@ async function newTeam() {
 async function connected() {
   const setup = await newTeam();
   vi.useFakeTimers();
-  const result = await setup.maya.as.action(api.toolkitConnections.connect, {
+  const result = await setup.maya.as.action(api.integrations.toolkitConnections.connect, {
     organizationId: setup.team,
     baseUrl: setup.toolkit.baseUrl,
     apiKey: "toolkit-key",

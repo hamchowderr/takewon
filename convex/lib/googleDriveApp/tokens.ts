@@ -25,13 +25,14 @@ export async function accessTokenFor(
   freshFor = RENEW_MS,
 ): Promise<string> {
   const row: Doc<"googleDriveConnections"> | null = await ctx.runQuery(
-    internal.googleDrive.connection,
+    internal.integrations.googleDrive.connection,
     { connectionId },
   );
   if (!row) throw new DriveSignInError("This Google Drive is no longer connected.");
   const token = await renewGoogleToken(row, freshFor, {
-    lost: () => ctx.runMutation(internal.googleDrive.markSignInLost, { connectionId }),
-    save: (tokens) => ctx.runMutation(internal.googleDrive.saveTokens, { connectionId, ...tokens }),
+    lost: () => ctx.runMutation(internal.integrations.googleDrive.markSignInLost, { connectionId }),
+    save: (tokens) =>
+      ctx.runMutation(internal.integrations.googleDrive.saveTokens, { connectionId, ...tokens }),
   });
   if (token === null) {
     throw new DriveSignInError(
@@ -50,7 +51,7 @@ export async function googleDriveDownloadHeaders(
   googleDriveImportId: Id<"googleDriveImports">,
 ): Promise<{ Authorization: string }> {
   const found: Doc<"googleDriveImports"> | null = await ctx.runQuery(
-    internal.googleDrive.importForJob,
+    internal.integrations.googleDrive.importForJob,
     { googleDriveImportId },
   );
   if (!found) throw new DriveSignInError("This file is no longer being brought in.");

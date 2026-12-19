@@ -44,15 +44,15 @@ afterEach(() => {
 
 describe("the Google Meet card", () => {
   test("says when this dashboard has no Google app yet, with nothing to press", () => {
-    answerQuery(api.googleMeet.forTeam, { ...empty, ready: false });
+    answerQuery(api.integrations.googleMeet.forTeam, { ...empty, ready: false });
     renderInApp(<GoogleMeetCard />);
     expect(screen.getByText(/not set up on this dashboard yet/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   test("connecting opens Google", async () => {
-    answerQuery(api.googleMeet.forTeam, empty);
-    const start = mutationOf(api.googleMeet.startLink);
+    answerQuery(api.integrations.googleMeet.forTeam, empty);
+    const start = mutationOf(api.integrations.googleMeet.startLink);
     start.mockResolvedValue("https://accounts.google.test/o/oauth2/v2/auth?state=abc");
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
@@ -73,9 +73,9 @@ describe("the Google Meet card", () => {
   });
 
   test("shows the account, who else is connected, and what came in", async () => {
-    answerQuery(api.googleMeet.forTeam, connected);
-    const setAuto = mutationOf(api.googleMeet.setAutoImport);
-    const disconnect = mutationOf(api.googleMeet.disconnect);
+    answerQuery(api.integrations.googleMeet.forTeam, connected);
+    const setAuto = mutationOf(api.integrations.googleMeet.setAutoImport);
+    const disconnect = mutationOf(api.integrations.googleMeet.disconnect);
     renderInApp(<GoogleMeetCard />);
     expect(screen.getByText("Jordan Lee")).toBeInTheDocument();
     expect(screen.getByText(/Maya Ortiz \(Maya O\)/)).toBeInTheDocument();
@@ -100,8 +100,8 @@ describe("the Google Meet card", () => {
   });
 
   test("finds every recording, says how many are new, and brings the picked ones over at once", async () => {
-    answerQuery(api.googleMeet.forTeam, connected);
-    const scan = actionOf(api.googleMeet.pastRecordings);
+    answerQuery(api.integrations.googleMeet.forTeam, connected);
+    const scan = actionOf(api.integrations.googleMeet.pastRecordings);
     const recording = (driveFileId: string, topic: string, standing: string, year: number) => ({
       driveFileId,
       topic,
@@ -131,7 +131,7 @@ describe("the Google Meet card", () => {
       ],
       complete: true,
     });
-    const bring = actionOf(api.googleMeet.bringIn);
+    const bring = actionOf(api.integrations.googleMeet.bringIn);
     // One of the two was taken by the watcher in the meantime: it is on its way all the same.
     bring.mockResolvedValue({ started: 1, already: 1, duplicate: 0, missing: 0 });
     renderInApp(<GoogleMeetCard />);
@@ -174,9 +174,9 @@ describe("the Google Meet card", () => {
   });
 
   test("picking by year, and unpicking everything, leaves nothing to bring over", async () => {
-    answerQuery(api.googleMeet.forTeam, connected);
+    answerQuery(api.integrations.googleMeet.forTeam, connected);
     const thisYear = new Date().getFullYear();
-    actionOf(api.googleMeet.pastRecordings).mockResolvedValue({
+    actionOf(api.integrations.googleMeet.pastRecordings).mockResolvedValue({
       recordings: [
         {
           driveFileId: "fileOne",
@@ -220,9 +220,9 @@ describe("the Google Meet card", () => {
   });
 
   test("recordings shared with you: a switch to bring them in too, and who shared each", async () => {
-    answerQuery(api.googleMeet.forTeam, connected);
-    const setShared = mutationOf(api.googleMeet.setIncludeShared);
-    actionOf(api.googleMeet.pastRecordings).mockResolvedValue({
+    answerQuery(api.integrations.googleMeet.forTeam, connected);
+    const setShared = mutationOf(api.integrations.googleMeet.setIncludeShared);
+    actionOf(api.integrations.googleMeet.pastRecordings).mockResolvedValue({
       recordings: [
         {
           driveFileId: "sharedFile",
@@ -254,7 +254,7 @@ describe("the Google Meet card", () => {
   });
 
   test("with bringing in switched off, the shared switch is not offered", async () => {
-    answerQuery(api.googleMeet.forTeam, {
+    answerQuery(api.integrations.googleMeet.forTeam, {
       ...connected,
       me: { ...connected.me, autoImport: false },
     });
@@ -264,7 +264,7 @@ describe("the Google Meet card", () => {
 
   test("coming back from Google says how it went, then tidies the address", async () => {
     window.history.replaceState(null, "", "/settings/google-meet?meet=missing_access");
-    answerQuery(api.googleMeet.forTeam, empty);
+    answerQuery(api.integrations.googleMeet.forTeam, empty);
     renderInApp(<GoogleMeetCard />);
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(
@@ -275,11 +275,11 @@ describe("the Google Meet card", () => {
   });
 
   test("when Google stopped accepting the sign-in, says so and offers to connect again", async () => {
-    answerQuery(api.googleMeet.forTeam, {
+    answerQuery(api.integrations.googleMeet.forTeam, {
       ...connected,
       me: { ...connected.me, signInLost: true },
     });
-    const start = mutationOf(api.googleMeet.startLink);
+    const start = mutationOf(api.integrations.googleMeet.startLink);
     start.mockResolvedValue("https://accounts.google.test/o/oauth2/v2/auth?state=again");
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({

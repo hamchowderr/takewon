@@ -240,8 +240,13 @@ describe("the MCP server once nothing new can start", () => {
     const now = Date.now();
     const clock = vi.spyOn(Date, "now").mockReturnValue(now);
     try {
+      for (let i = 0; i < 60; i++) expect((await rpc(t, key, "tools/list")).status).toBe(200);
+      // Calls are counted in the background, so the limit holds once the count lands.
       let last = 0;
-      for (let i = 0; i < 61; i++) last = (await rpc(t, key, "tools/list")).status;
+      for (let i = 0; i < 50 && last !== 429; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        last = (await rpc(t, key, "tools/list")).status;
+      }
       expect(last).toBe(429);
     } finally {
       clock.mockRestore();

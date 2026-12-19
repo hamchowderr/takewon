@@ -28,10 +28,10 @@ const NAMES: Record<ChatLinkApp, string> = {
 export function ChatLinkStart({ app }: { app: ChatLinkApp }) {
   const team = useActiveTeam();
   const wanted = useSearchParams().get("team");
-  const slack = useMutation(api.slackOAuth.start);
-  const discord = useMutation(api.discord.startLink);
-  const telegram = useMutation(api.telegram.startLink);
-  const teams = useMutation(api.microsoftTeams.startLink);
+  const slack = useMutation(api.integrations.slackOAuth.start);
+  const discord = useMutation(api.integrations.discord.startLink);
+  const telegram = useMutation(api.integrations.telegram.startLink);
+  const teams = useMutation(api.integrations.microsoftTeams.startLink);
   const [problem, setProblem] = useState<string | null>(null);
   const started = useRef(false);
   const name = NAMES[app];

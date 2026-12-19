@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { installOf, signedInOf } from "./slackOAuth";
+import { installOf, signedInOf } from "./integrations/slackOAuth";
 
 const added = {
   ok: true,

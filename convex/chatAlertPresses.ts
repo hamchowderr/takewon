@@ -60,7 +60,7 @@ export const takeSlackPress = internalAction({
     const slackTeamId = press.team?.id;
     if (press.type !== "block_actions" || !slackTeamId) return 200;
     const connection: Doc<"slackConnections"> | null = await ctx.runQuery(
-      internal.slack.bySlackTeam,
+      internal.integrations.slack.bySlackTeam,
       { slackTeamId },
     );
     if (!connection) return 404;

@@ -41,15 +41,15 @@ afterEach(() => {
 
 describe("the Microsoft Teams card", () => {
   test("says when this dashboard has no Teams bot yet, with nothing to press", () => {
-    answerQuery(api.microsoftTeams.forTeam, { ...notLinked, ready: false });
+    answerQuery(api.integrations.microsoftTeams.forTeam, { ...notLinked, ready: false });
     renderInApp(<TeamsCard />);
     expect(screen.getByText(/not set up on this dashboard yet/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   test("an owner links the Microsoft organization by signing in with Microsoft", async () => {
-    answerQuery(api.microsoftTeams.forTeam, notLinked);
-    const start = mutationOf(api.microsoftTeams.startLink);
+    answerQuery(api.integrations.microsoftTeams.forTeam, notLinked);
+    const start = mutationOf(api.integrations.microsoftTeams.startLink);
     start.mockResolvedValue("https://login.test/authorize?state=teams.abc");
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
@@ -69,8 +69,8 @@ describe("the Microsoft Teams card", () => {
   });
 
   test("a member sees who can link it, and can link their own account", async () => {
-    answerQuery(api.microsoftTeams.forTeam, { ...notLinked, canEdit: false });
-    const start = mutationOf(api.microsoftTeams.startLink);
+    answerQuery(api.integrations.microsoftTeams.forTeam, { ...notLinked, canEdit: false });
+    const start = mutationOf(api.integrations.microsoftTeams.startLink);
     start.mockResolvedValue("https://login.test/authorize");
     vi.spyOn(window, "location", "get").mockReturnValue({
       ...window.location,
@@ -85,8 +85,8 @@ describe("the Microsoft Teams card", () => {
   });
 
   test("once linked, it offers the Teams app to download and how to add it", () => {
-    answerQuery(api.microsoftTeams.forTeam, linked);
-    actionOf(api.microsoftTeams.channels).mockResolvedValue(channels);
+    answerQuery(api.integrations.microsoftTeams.forTeam, linked);
+    actionOf(api.integrations.microsoftTeams.channels).mockResolvedValue(channels);
     renderInApp(<TeamsCard />);
     expect(screen.getByText("Salt House Media")).toBeInTheDocument();
     expect(screen.getByText(/by Jordan Lee/)).toBeInTheDocument();
@@ -99,11 +99,11 @@ describe("the Microsoft Teams card", () => {
   });
 
   test("on the hosted app it adds from the Teams Store, with no file to download", () => {
-    answerQuery(api.microsoftTeams.forTeam, {
+    answerQuery(api.integrations.microsoftTeams.forTeam, {
       ...linked,
       install: { kind: "store", storeUrl: "https://teams.microsoft.com/l/app/bot-id" },
     });
-    actionOf(api.microsoftTeams.channels).mockResolvedValue(channels);
+    actionOf(api.integrations.microsoftTeams.channels).mockResolvedValue(channels);
     renderInApp(<TeamsCard />);
     expect(screen.getByRole("link", { name: /Add to Teams/ })).toHaveAttribute(
       "href",
@@ -113,11 +113,11 @@ describe("the Microsoft Teams card", () => {
   });
 
   test("on the hosted app before the listing, Add to Teams waits and says why", () => {
-    answerQuery(api.microsoftTeams.forTeam, {
+    answerQuery(api.integrations.microsoftTeams.forTeam, {
       ...linked,
       install: { kind: "store", storeUrl: null },
     });
-    actionOf(api.microsoftTeams.channels).mockResolvedValue(channels);
+    actionOf(api.integrations.microsoftTeams.channels).mockResolvedValue(channels);
     renderInApp(<TeamsCard />);
     expect(screen.getByRole("button", { name: "Add to Teams" })).toBeDisabled();
     expect(screen.getByText(/coming soon to the Microsoft Teams Store/)).toBeInTheDocument();
@@ -125,14 +125,14 @@ describe("the Microsoft Teams card", () => {
   });
 
   test("says where the person's own alerts come, and what to do when Teams has no chat yet", () => {
-    answerQuery(api.microsoftTeams.forTeam, linked);
-    actionOf(api.microsoftTeams.channels).mockResolvedValue(channels);
+    answerQuery(api.integrations.microsoftTeams.forTeam, linked);
+    actionOf(api.integrations.microsoftTeams.channels).mockResolvedValue(channels);
     const { unmount } = renderInApp(<TeamsCard />);
     expect(
       screen.getByText(/If none arrive, open the app in Teams and say hello once/),
     ).toBeInTheDocument();
     unmount();
-    answerQuery(api.microsoftTeams.forTeam, {
+    answerQuery(api.integrations.microsoftTeams.forTeam, {
       ...linked,
       me: { ...linked.me, personalChat: true },
     });
@@ -143,9 +143,9 @@ describe("the Microsoft Teams card", () => {
   });
 
   test("an owner picks the channel alerts go to", async () => {
-    answerQuery(api.microsoftTeams.forTeam, linked);
-    actionOf(api.microsoftTeams.channels).mockResolvedValue(channels);
-    const pick = actionOf(api.microsoftTeams.setAlertChannel);
+    answerQuery(api.integrations.microsoftTeams.forTeam, linked);
+    actionOf(api.integrations.microsoftTeams.channels).mockResolvedValue(channels);
+    const pick = actionOf(api.integrations.microsoftTeams.setAlertChannel);
     pick.mockResolvedValue({ ok: true });
     renderInApp(<TeamsCard />);
     const select = screen.getByRole("combobox", { name: "Alerts" });
@@ -160,14 +160,14 @@ describe("the Microsoft Teams card", () => {
   });
 
   test("before the bot has been in a team, it says how to make channels show", async () => {
-    answerQuery(api.microsoftTeams.forTeam, { ...linked, teamsSeen: [] });
-    actionOf(api.microsoftTeams.channels).mockResolvedValue([]);
+    answerQuery(api.integrations.microsoftTeams.forTeam, { ...linked, teamsSeen: [] });
+    actionOf(api.integrations.microsoftTeams.channels).mockResolvedValue([]);
     renderInApp(<TeamsCard />);
     expect(await screen.findByText(/mention the agent once/)).toBeInTheDocument();
   });
 
   test("someone known from Microsoft 365 needs no separate link", () => {
-    answerQuery(api.microsoftTeams.forTeam, {
+    answerQuery(api.integrations.microsoftTeams.forTeam, {
       ...linked,
       canEdit: false,
       me: { name: "Maya Ortiz", linkedAt: Date.UTC(2026, 10, 19), via: "microsoft" },
@@ -183,7 +183,7 @@ describe("the Microsoft Teams card", () => {
 
   test("says how the Microsoft sign-in went, once", () => {
     window.history.replaceState(null, "", "/settings/teams?teams=personal_account");
-    answerQuery(api.microsoftTeams.forTeam, notLinked);
+    answerQuery(api.integrations.microsoftTeams.forTeam, notLinked);
     renderInApp(<TeamsCard />);
     expect(toastError).toHaveBeenCalledWith(TEAMS_RESULTS.personal_account.text);
     expect(window.location.search).toBe("");

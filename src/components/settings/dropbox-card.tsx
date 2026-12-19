@@ -41,11 +41,11 @@ const DROPBOX_RESULTS: SignInResults = {
  */
 export function DropboxCard() {
   const team = useActiveTeam();
-  const box = useQuery(api.dropbox.forTeam, { organizationId: team.id });
-  const startLink = useMutation(api.dropbox.startLink);
-  const disconnect = useMutation(api.dropbox.disconnect);
-  const setAutoImport = useMutation(api.dropbox.setAutoImport);
-  const sendAgain = useMutation(api.dropbox.sendAgain);
+  const box = useQuery(api.integrations.dropbox.forTeam, { organizationId: team.id });
+  const startLink = useMutation(api.integrations.dropbox.startLink);
+  const disconnect = useMutation(api.integrations.dropbox.disconnect);
+  const setAutoImport = useMutation(api.integrations.dropbox.setAutoImport);
+  const sendAgain = useMutation(api.integrations.dropbox.sendAgain);
   const { busy, run, openSignIn } = useCardActions();
 
   useSignInResult("dropbox", DROPBOX_RESULTS);
@@ -183,9 +183,9 @@ function dropboxRow(one: {
 
 /** The folders in the person's Dropbox with media, to tick and bring in. */
 function MediaFolders({ watched, teamSpace }: { watched: WatchedFolder[]; teamSpace: boolean }) {
-  const scan = useAction(api.dropbox.scan);
-  const pullIn = useAction(api.dropbox.pullIn);
-  const removeFolder = useMutation(api.dropbox.removeFolder);
+  const scan = useAction(api.integrations.dropbox.scan);
+  const pullIn = useAction(api.integrations.dropbox.pullIn);
+  const removeFolder = useMutation(api.integrations.dropbox.removeFolder);
   const keyed = useMemo(
     () => watched.map((one) => ({ ...one, key: one.path.toLowerCase() })),
     [watched],

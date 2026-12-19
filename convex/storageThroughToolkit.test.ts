@@ -37,7 +37,7 @@ describe("connecting a toolkit sets up storage too", () => {
     const { t, team, owner } = await studio({ publicUrl: "https://files.example" });
     expect(await owner.as.query(api.storage.get, { organizationId: team })).toBeNull();
 
-    const result = await owner.as.action(api.toolkitConnections.connect, {
+    const result = await owner.as.action(api.integrations.toolkitConnections.connect, {
       organizationId: team,
       baseUrl: "https://toolkit.example/",
       apiKey: "toolkit-key",
@@ -62,7 +62,7 @@ describe("connecting a toolkit sets up storage too", () => {
 
   test("Stephen's original toolkit is refused with how to switch to the fork", async () => {
     const { t, team, owner } = await studio({ fork: false });
-    const result = await owner.as.action(api.toolkitConnections.connect, {
+    const result = await owner.as.action(api.integrations.toolkitConnections.connect, {
       organizationId: team,
       baseUrl: "https://toolkit.example",
       apiKey: "toolkit-key",
@@ -75,7 +75,7 @@ describe("connecting a toolkit sets up storage too", () => {
     const { t, team, owner } = await studio({
       broken: "The bucket set on this toolkit does not exist.",
     });
-    const result = await owner.as.action(api.toolkitConnections.connect, {
+    const result = await owner.as.action(api.integrations.toolkitConnections.connect, {
       organizationId: team,
       baseUrl: "https://toolkit.example",
       apiKey: "toolkit-key",
@@ -90,7 +90,9 @@ describe("connecting a toolkit sets up storage too", () => {
     const connectionId = await connectToolkit(t, team, owner.id);
     await t.run((ctx) => ctx.db.patch(connectionId, { storage: undefined }));
     expect(await owner.as.query(api.storage.get, { organizationId: team })).toBeNull();
-    const result = await owner.as.action(api.toolkitConnections.recheck, { connectionId });
+    const result = await owner.as.action(api.integrations.toolkitConnections.recheck, {
+      connectionId,
+    });
     expect(result.ok).toBe(true);
     expect(await owner.as.query(api.storage.get, { organizationId: team })).toMatchObject({
       bucket: "test-bucket",

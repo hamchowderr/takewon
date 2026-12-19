@@ -24,7 +24,7 @@ afterEach(() => {
 describe("connecting takewon to a Discord role", () => {
   test("opens Discord's sign-in at once", async () => {
     const url = "https://discord.com/oauth2/authorize?scope=identify+role_connections.write";
-    mutationOf(api.discordLinkedRole.start).mockResolvedValue(url);
+    mutationOf(api.integrations.discordLinkedRole.start).mockResolvedValue(url);
     renderInApp(<LinkedRoleStart />);
     await waitFor(() => expect(assign).toHaveBeenCalledWith(url));
   });
@@ -33,7 +33,7 @@ describe("connecting takewon to a Discord role", () => {
     place.search = "?discord=beta";
     renderInApp(<LinkedRoleStart />);
     expect(await screen.findByRole("status")).toHaveTextContent(/Beta Tester role/);
-    expect(mutationOf(api.discordLinkedRole.start)).not.toHaveBeenCalled();
+    expect(mutationOf(api.integrations.discordLinkedRole.start)).not.toHaveBeenCalled();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
@@ -45,7 +45,9 @@ describe("connecting takewon to a Discord role", () => {
   });
 
   test("shows what went wrong when the sign-in can't start", async () => {
-    mutationOf(api.discordLinkedRole.start).mockRejectedValue(new Error("Discord is not set up"));
+    mutationOf(api.integrations.discordLinkedRole.start).mockRejectedValue(
+      new Error("Discord is not set up"),
+    );
     renderInApp(<LinkedRoleStart />);
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start again" })).toBeInTheDocument();

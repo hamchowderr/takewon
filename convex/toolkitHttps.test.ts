@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { preferHttps } from "./toolkitConnections";
+import { preferHttps } from "./integrations/toolkitConnections";
 
 /**
  * A toolkit saved as http:// behind a proxy that sends http to https costs an extra round

@@ -14,16 +14,20 @@ vi.mock("convex/react", async () => (await import("@/test/convex")).convexReact)
 
 /** Every app answered as "nothing connected yet" on a dashboard that has them all. */
 function nothingConnected() {
-  answerQuery(api.slack.forTeam, { connected: false, canEdit: true });
-  answerQuery(api.discord.forTeam, { ready: true, servers: [], me: null });
-  answerQuery(api.telegram.forTeam, { ready: true, groups: [], me: null });
-  answerQuery(api.microsoftTeams.forTeam, { ready: true, organization: null, me: null });
-  answerQuery(api.zoom.forTeam, { ready: true, wholeAccount: null, me: null });
-  answerQuery(api.googleMeet.forTeam, { ready: true, me: null });
-  answerQuery(api.microsoft.forTeam, { ready: true, me: null });
-  answerQuery(api.dropbox.forTeam, { ready: true, me: null });
-  answerQuery(api.googleDrive.forTeam, { ready: true, me: null });
-  answerQuery(api.oneDrive.forTeam, { ready: true, me: null });
+  answerQuery(api.integrations.slack.forTeam, { connected: false, canEdit: true });
+  answerQuery(api.integrations.discord.forTeam, { ready: true, servers: [], me: null });
+  answerQuery(api.integrations.telegram.forTeam, { ready: true, groups: [], me: null });
+  answerQuery(api.integrations.microsoftTeams.forTeam, {
+    ready: true,
+    organization: null,
+    me: null,
+  });
+  answerQuery(api.integrations.zoom.forTeam, { ready: true, wholeAccount: null, me: null });
+  answerQuery(api.integrations.googleMeet.forTeam, { ready: true, me: null });
+  answerQuery(api.integrations.microsoft.forTeam, { ready: true, me: null });
+  answerQuery(api.integrations.dropbox.forTeam, { ready: true, me: null });
+  answerQuery(api.integrations.googleDrive.forTeam, { ready: true, me: null });
+  answerQuery(api.integrations.oneDrive.forTeam, { ready: true, me: null });
   answerQuery(api.email.get, { configured: false, canEdit: true });
   answerQuery(api.oauth.connections, []);
 }
@@ -92,8 +96,12 @@ describe("the Integrations page", () => {
   });
 
   test("says which apps are connected, and marks their tabs", async () => {
-    answerQuery(api.slack.forTeam, { connected: true, canEdit: true });
-    answerQuery(api.zoom.forTeam, { ready: true, wholeAccount: { zoomName: "Salt" }, me: null });
+    answerQuery(api.integrations.slack.forTeam, { connected: true, canEdit: true });
+    answerQuery(api.integrations.zoom.forTeam, {
+      ready: true,
+      wholeAccount: { zoomName: "Salt" },
+      me: null,
+    });
     answerQuery(api.oauth.connections, [{ grantId: "g1" }]);
     renderInApp(<IntegrationsList />);
     const tab = (label: string) => screen.getByRole("tab", { name: new RegExp(`^${label}`) });
@@ -131,7 +139,7 @@ describe("the Integrations page", () => {
   });
 
   test("an app this dashboard has not set up says so", () => {
-    answerQuery(api.telegram.forTeam, { ready: false, groups: [], me: null });
+    answerQuery(api.integrations.telegram.forTeam, { ready: false, groups: [], me: null });
     renderInApp(<IntegrationsList />);
     expect(row("Telegram")).toHaveTextContent("Not set up on this dashboard yet");
     expect(row("Discord")).not.toHaveTextContent("Not set up");

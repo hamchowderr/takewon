@@ -115,7 +115,7 @@ export async function accessTokenFor(
   connectionId: Id<"dropboxConnections">,
 ): Promise<string> {
   const row: Doc<"dropboxConnections"> | null = await ctx.runQuery(
-    internal.dropboxLink.connection,
+    internal.integrations.dropboxLink.connection,
     {
       connectionId,
     },
@@ -127,7 +127,7 @@ export async function accessTokenFor(
     refresh_token: await decryptSecret(row.refreshTokenCipher),
   });
   if (!token) {
-    await ctx.runMutation(internal.dropboxLink.patchConnection, {
+    await ctx.runMutation(internal.integrations.dropboxLink.patchConnection, {
       connectionId,
       fields: { needsReconnect: true },
     });
@@ -135,7 +135,7 @@ export async function accessTokenFor(
       "Dropbox no longer accepts this account's sign-in. Connect it again in Settings.",
     );
   }
-  await ctx.runMutation(internal.dropboxLink.patchConnection, {
+  await ctx.runMutation(internal.integrations.dropboxLink.patchConnection, {
     connectionId,
     fields: {
       accessTokenCipher: await encryptSecret(token.access_token),
@@ -316,7 +316,7 @@ export async function downloadUrlFor(
   dropboxImportId: Id<"dropboxImports">,
 ): Promise<string> {
   const loaded: { found: Doc<"dropboxImports">; row: Doc<"dropboxConnections"> | null } | null =
-    await ctx.runQuery(internal.dropboxImport.importForJob, { dropboxImportId });
+    await ctx.runQuery(internal.integrations.dropboxImport.importForJob, { dropboxImportId });
   if (!loaded) throw new DropboxSignInError("This file is no longer being brought in.");
   if (!loaded.row) throw new DropboxSignInError("This Dropbox is no longer connected.");
   const token = await accessTokenFor(ctx, loaded.row._id);

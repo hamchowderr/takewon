@@ -43,7 +43,7 @@ async function importChanges(
       ...ALL_DRIVES,
     });
     for (const file of addedTo(watched, body)) {
-      await ctx.runMutation(internal.googleDrive.startImport, {
+      await ctx.runMutation(internal.integrations.googleDrive.startImport, {
         connectionId,
         file: fileArgs(file),
       });
@@ -51,7 +51,7 @@ async function importChanges(
     const next = body.nextPageToken ?? body.newStartPageToken;
     if (next) {
       pageToken = next;
-      await ctx.runMutation(internal.googleDrive.saveChangesToken, {
+      await ctx.runMutation(internal.integrations.googleDrive.saveChangesToken, {
         connectionId,
         changesToken: next,
       });
@@ -62,9 +62,9 @@ async function importChanges(
 
 export async function checkDriveChanges(ctx: ActionCtx, args: ObjectType<typeof checkArgs>) {
   if (!googleReady()) return;
-  const row = await ctx.runQuery(internal.googleDrive.connection, args);
+  const row = await ctx.runQuery(internal.integrations.googleDrive.connection, args);
   if (!row || row.signInLostAt !== undefined || !row.autoImport) return;
-  const folders = await ctx.runQuery(internal.googleDrive.watchedFolders, args);
+  const folders = await ctx.runQuery(internal.integrations.googleDrive.watchedFolders, args);
   if (folders.length === 0) return;
   let token: string;
   try {
@@ -77,7 +77,7 @@ export async function checkDriveChanges(ctx: ActionCtx, args: ObjectType<typeof 
       const watched = new Set(folders.map((one) => one.folderId));
       await importChanges(ctx, row._id, token, row.changesToken, watched);
     } else {
-      await ctx.runMutation(internal.googleDrive.saveChangesToken, {
+      await ctx.runMutation(internal.integrations.googleDrive.saveChangesToken, {
         connectionId: row._id,
         changesToken: await startToken(token),
       });

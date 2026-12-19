@@ -88,7 +88,7 @@ export async function listPastRecordings(
   ctx: ActionCtx,
   args: ObjectType<typeof pastRecordingsArgs>,
 ): Promise<{ recordings: PastRecording[]; complete: boolean }> {
-  const { connectionId } = await ctx.runQuery(internal.googleMeet.mine, {
+  const { connectionId } = await ctx.runQuery(internal.integrations.googleMeet.mine, {
     organizationId: args.organizationId,
   });
   const found: FoundRecording[] = [];
@@ -108,7 +108,7 @@ export async function listPastRecordings(
   // Asked in parts, so one query never reads too much.
   for (let at = 0; at < found.length; at += 200) {
     standings.push(
-      ...(await ctx.runQuery(internal.googleMeet.standing, {
+      ...(await ctx.runQuery(internal.integrations.googleMeet.standing, {
         organizationId: args.organizationId,
         files: found
           .slice(at, at + 200)
@@ -136,7 +136,7 @@ export async function bringInRecordings(
   ctx: ActionCtx,
   args: ObjectType<typeof bringInArgs>,
 ): Promise<BroughtOver> {
-  const { connectionId } = await ctx.runQuery(internal.googleMeet.mine, {
+  const { connectionId } = await ctx.runQuery(internal.integrations.googleMeet.mine, {
     organizationId: args.organizationId,
   });
   if (args.driveFileIds.length > BRING_MAX) {
@@ -178,7 +178,7 @@ export async function bringInRecordings(
   const named = looked.filter((one): one is FoundRecording => one !== null);
   counts.missing += looked.length - named.length;
   for (const recording of named) {
-    const outcome = await ctx.runMutation(internal.googleMeet.startImport, {
+    const outcome = await ctx.runMutation(internal.integrations.googleMeet.startImport, {
       connectionId,
       recording,
     });

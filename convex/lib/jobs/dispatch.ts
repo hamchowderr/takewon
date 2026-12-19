@@ -10,7 +10,7 @@ import { UploadLinkError, withUploadLinks } from "../uploads/links";
 import { GoogleSignInError } from "../googleMeetApp/tokens";
 
 import { DriveSignInError } from "../googleDriveApp/tokens";
-import { OneDriveSignInError } from "../../oneDrive";
+import { OneDriveSignInError } from "../../integrations/oneDrive";
 import { ZoomSignInError } from "../zoomApp/tokens";
 import { DropboxSignInError } from "../dropboxApi";
 import { MicrosoftSignInError } from "../microsoftGraph";
@@ -99,7 +99,8 @@ export async function dispatchJob(ctx: ActionCtx, args: { jobId: Id<"jobs"> }) {
       },
     )) as Answer;
 
-    if (job.sharedToolkit) await ctx.runMutation(internal.toolkitHealth.sharedWentFine, {});
+    if (job.sharedToolkit)
+      await ctx.runMutation(internal.integrations.toolkitHealth.sharedWentFine, {});
     if (answer?.code === 200 && answer.response !== undefined) {
       // Some endpoints answer straight away instead of queueing.
       await ctx.runMutation(internal.jobs.finish, {
@@ -117,7 +118,7 @@ export async function dispatchJob(ctx: ActionCtx, args: { jobId: Id<"jobs"> }) {
     const { message, permanent, toolkitTrouble } = failureOf(error);
     // A shared toolkit that is busy or out of reach gets less sent to it for a while.
     if (job.sharedToolkit && toolkitTrouble) {
-      await ctx.runMutation(internal.toolkitHealth.sharedTrouble, {});
+      await ctx.runMutation(internal.integrations.toolkitHealth.sharedTrouble, {});
     }
     await ctx.runMutation(internal.jobs.finish, {
       jobId: job._id,

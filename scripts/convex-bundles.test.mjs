@@ -14,16 +14,24 @@ const convex = join(root, "convex");
 
 /** The modules Convex deploys from the default runtime. */
 function modules() {
+  // Function files sit at the root, in paid/ and in the feature folders; lib/ and
+  // tables/ hold helpers, and _generated/ and betterAuth/ are not ours to bundle.
+  const helpers = new Set(["lib", "tables", "_generated", "betterAuth"]);
+  const folders = readdirSync(convex, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !helpers.has(entry.name))
+    .map((entry) => entry.name);
   const files = [
     ...readdirSync(convex),
-    ...readdirSync(join(convex, "paid")).map((file) => `paid/${file}`),
+    ...folders.flatMap((folder) =>
+      readdirSync(join(convex, folder)).map((file) => `${folder}/${file}`),
+    ),
   ];
   return files.filter(
     (file) =>
       file.endsWith(".ts") &&
       !file.endsWith(".test.ts") &&
       !file.endsWith(".d.ts") &&
-      !file.startsWith("_") &&
+      !file.split("/").pop().startsWith("_") &&
       file !== "schema.ts" &&
       file !== "test.setup.ts" &&
       !readFileSync(join(convex, file), "utf8").includes('"use node"'),

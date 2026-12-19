@@ -62,8 +62,8 @@ function ReviewActivity({
   canEdit: boolean;
 }) {
   const team = useActiveTeam();
-  const listChannels = useAction(api.discordReview.channels);
-  const setAlertChannel = useAction(api.discordReview.setAlertChannel);
+  const listChannels = useAction(api.integrations.discordReview.channels);
+  const setAlertChannel = useAction(api.integrations.discordReview.setAlertChannel);
   const {
     channels,
     saving,
@@ -147,10 +147,10 @@ function ReviewActivity({
  */
 export function DiscordCard() {
   const team = useActiveTeam();
-  const discord = useQuery(api.discord.forTeam, { organizationId: team.id });
-  const startLink = useMutation(api.discord.startLink);
-  const removeServer = useMutation(api.discord.removeServer);
-  const unlinkMe = useMutation(api.discord.unlinkMe);
+  const discord = useQuery(api.integrations.discord.forTeam, { organizationId: team.id });
+  const startLink = useMutation(api.integrations.discord.startLink);
+  const removeServer = useMutation(api.integrations.discord.removeServer);
+  const unlinkMe = useMutation(api.integrations.discord.unlinkMe);
   const [busy, setBusy] = useState<string | null>(null);
 
   useSignInResult("discord", DISCORD_RESULTS);

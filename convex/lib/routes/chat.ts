@@ -23,7 +23,7 @@ export function chatRoutes(http: HttpRouter): void {
       const asked = await slackQuestion(request);
       if (asked instanceof Response) return asked;
       if (!asked.slackTeamId) return new Response("Missing slackTeamId", { status: 400 });
-      const found = await ctx.runAction(internal.slack.installation, {
+      const found = await ctx.runAction(internal.integrations.slack.installation, {
         slackTeamId: asked.slackTeamId,
       });
       return Response.json(found, { status: found ? 200 : 404 });
@@ -39,7 +39,7 @@ export function chatRoutes(http: HttpRouter): void {
       if (!asked.slackTeamId || !asked.slackUserId) {
         return new Response("Missing slackTeamId or slackUserId", { status: 400 });
       }
-      const found = await ctx.runAction(internal.slack.person, {
+      const found = await ctx.runAction(internal.integrations.slack.person, {
         slackTeamId: asked.slackTeamId,
         slackUserId: asked.slackUserId,
       });
@@ -58,7 +58,7 @@ export function chatRoutes(http: HttpRouter): void {
       if (!asked.slackTeamId || !asked.slackUserId || !asked.code) {
         return new Response("Missing slackTeamId, slackUserId or code", { status: 400 });
       }
-      const answer = await ctx.runMutation(internal.slack.useLinkCode, {
+      const answer = await ctx.runMutation(internal.integrations.slack.useLinkCode, {
         code: asked.code,
         slackTeamId: asked.slackTeamId,
         slackUserId: asked.slackUserId,
@@ -71,11 +71,11 @@ export function chatRoutes(http: HttpRouter): void {
   // is checked with the workspace's own signing secret, not the agent token.
   const fromSlack = [
     // Replies in a review's Slack thread.
-    ["/slack/events", internal.slackReview.takeEvent],
+    ["/slack/events", internal.integrations.slackReview.takeEvent],
     // Someone opened the upload page's card in Slack: what its side panel shows.
     ["/slack/entity-details", internal.chatUploads.takeEntityDetails],
     // A video or recording sent to the Slack app: copied into the team's bucket.
-    ["/slack/files", internal.slackFiles.takeEvent],
+    ["/slack/files", internal.integrations.slackFiles.takeEvent],
     // Approve or Send back pressed on an alert in Slack.
     ["/slack/actions", internal.chatAlertPresses.takeSlackPress],
   ] as const;
@@ -117,7 +117,9 @@ export function chatRoutes(http: HttpRouter): void {
           status: 400,
         });
       }
-      return Response.json(await ctx.runAction(internal.discordReview.takeReply, args));
+      return Response.json(
+        await ctx.runAction(internal.integrations.discordReview.takeReply, args),
+      );
     }),
   });
 
@@ -194,7 +196,7 @@ export function chatRoutes(http: HttpRouter): void {
       if (!asked.guildId || !asked.discordUserId) {
         return new Response("Missing guildId or discordUserId", { status: 400 });
       }
-      const found = await ctx.runAction(internal.discord.person, {
+      const found = await ctx.runAction(internal.integrations.discord.person, {
         guildId: asked.guildId,
         discordUserId: asked.discordUserId,
       });
@@ -214,7 +216,7 @@ export function chatRoutes(http: HttpRouter): void {
       if (!asked.chatId || !asked.telegramUserId) {
         return new Response("Missing chatId or telegramUserId", { status: 400 });
       }
-      const found = await ctx.runAction(internal.telegram.person, {
+      const found = await ctx.runAction(internal.integrations.telegram.person, {
         chatId: asked.chatId,
         telegramUserId: asked.telegramUserId,
         isGroup: asked.isGroup === "true",
@@ -234,7 +236,7 @@ export function chatRoutes(http: HttpRouter): void {
       if (!asked.code || !asked.chatId || !asked.telegramUserId) {
         return new Response("Missing code, chatId or telegramUserId", { status: 400 });
       }
-      const found = await ctx.runMutation(internal.telegram.link, {
+      const found = await ctx.runMutation(internal.integrations.telegram.link, {
         code: asked.code,
         chatId: asked.chatId,
         telegramUserId: asked.telegramUserId,
@@ -263,7 +265,7 @@ export function chatRoutes(http: HttpRouter): void {
       ) {
         return new Response("Missing runStepId, telegramUserId or decision", { status: 400 });
       }
-      const found = await ctx.runMutation(internal.telegram.decide, {
+      const found = await ctx.runMutation(internal.integrations.telegram.decide, {
         runStepId: asked.runStepId,
         telegramUserId: asked.telegramUserId,
         decision,
@@ -295,7 +297,7 @@ export function chatRoutes(http: HttpRouter): void {
           status: 400,
         });
       }
-      const answer = await ctx.runMutation(internal.telegramReview.reply, {
+      const answer = await ctx.runMutation(internal.integrations.telegramReview.reply, {
         chatId: body.chatId.slice(0, 64),
         telegramUserId: body.telegramUserId.slice(0, 64),
         text: body.text.slice(0, 4000),

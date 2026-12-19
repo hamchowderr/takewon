@@ -20,7 +20,7 @@ export function cloudEventRoutes(http: HttpRouter): void {
       }
       const body = await request.text();
       if (body.length > 1_000_000) return new Response("Body too large", { status: 413 });
-      const answer = await ctx.runAction(internal.microsoftEvents.takeEvent, { body });
+      const answer = await ctx.runAction(internal.integrations.microsoftEvents.takeEvent, { body });
       return new Response(null, { status: answer.status });
     }),
   });
@@ -40,7 +40,7 @@ export function cloudEventRoutes(http: HttpRouter): void {
       }
       const body = await request.text();
       if (body.length > 1_000_000) return new Response("Body too large", { status: 413 });
-      const answer = await ctx.runAction(internal.oneDriveWatch.takeEvent, { body });
+      const answer = await ctx.runAction(internal.integrations.oneDriveWatch.takeEvent, { body });
       return new Response(null, { status: answer.status });
     }),
   });
@@ -50,7 +50,8 @@ export function cloudEventRoutes(http: HttpRouter): void {
     path: "/dropbox/callback",
     method: "GET",
     handler: signInReturn(
-      (ctx, code, state) => ctx.runAction(internal.dropboxLink.finishLink, { code, state }),
+      (ctx, code, state) =>
+        ctx.runAction(internal.integrations.dropboxLink.finishLink, { code, state }),
       dropboxSettingsUrl,
     ),
   });
@@ -75,7 +76,7 @@ export function cloudEventRoutes(http: HttpRouter): void {
     handler: httpAction(async (ctx, request) => {
       const body = await request.text();
       if (body.length > 1_000_000) return new Response("Body too large", { status: 413 });
-      const answer = await ctx.runAction(internal.dropboxFolders.takeEvent, {
+      const answer = await ctx.runAction(internal.integrations.dropboxFolders.takeEvent, {
         body,
         signature: request.headers.get("x-dropbox-signature") ?? "",
       });

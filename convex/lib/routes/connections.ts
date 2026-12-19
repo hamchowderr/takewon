@@ -1,17 +1,17 @@
 import { internal } from "../../_generated/api";
 import { httpAction } from "../../_generated/server";
-import { settingsUrl } from "../../discord";
-import { rolePageUrl } from "../../discordLinkedRole";
-import { activityStorageHost, discordUserFromCode } from "../../discordActivity";
+import { settingsUrl } from "../../integrations/discord";
+import { rolePageUrl } from "../../integrations/discordLinkedRole";
+import { activityStorageHost, discordUserFromCode } from "../../integrations/discordActivity";
 import { settingsUrl as googleMeetSettingsUrl } from "../googleMeetApp/app";
-import { settingsUrl as googleDriveSettingsUrl } from "../../googleDrive";
+import { settingsUrl as googleDriveSettingsUrl } from "../../integrations/googleDrive";
 import { DRIVE_STATE_PREFIX } from "../googleDrive";
 import { settingsUrl as teamsSettingsUrl, TEAMS_STATE_PREFIX } from "../microsoftTeamsApp/app";
 import {
   logRefusal,
   ONEDRIVE_STATE_PREFIX,
   settingsUrl as oneDriveSettingsUrl,
-} from "../../oneDrive";
+} from "../../integrations/oneDrive";
 import { settingsUrl as zoomSettingsUrl } from "../zoomApp/app";
 import { slackSettingsUrl } from "../slackApp";
 import { settingsUrl as microsoftSettingsUrl } from "../microsoftGraph";
@@ -48,7 +48,7 @@ export function connectionRoutes(http: HttpRouter): void {
       if (!discordUserId) {
         return Response.json({ message: "Discord did not sign you in. Close this and try again." });
       }
-      const answer = await ctx.runMutation(internal.discordActivity.keyFor, {
+      const answer = await ctx.runMutation(internal.integrations.discordActivity.keyFor, {
         discordUserId,
         channelId: asked.channelId.slice(0, 40),
       });
@@ -63,7 +63,7 @@ export function connectionRoutes(http: HttpRouter): void {
     method: "GET",
     handler: signInReturn((ctx, code, state, url) => {
       const guildId = url.searchParams.get("guild_id");
-      return ctx.runAction(internal.discord.finishLink, {
+      return ctx.runAction(internal.integrations.discord.finishLink, {
         code,
         state,
         ...(guildId ? { guildId } : {}),
@@ -77,7 +77,8 @@ export function connectionRoutes(http: HttpRouter): void {
     path: "/discord/role-callback",
     method: "GET",
     handler: signInReturn(
-      (ctx, code, state) => ctx.runAction(internal.discordLinkedRole.finish, { code, state }),
+      (ctx, code, state) =>
+        ctx.runAction(internal.integrations.discordLinkedRole.finish, { code, state }),
       rolePageUrl,
     ),
   });
@@ -88,7 +89,7 @@ export function connectionRoutes(http: HttpRouter): void {
     path: "/slack/callback",
     method: "GET",
     handler: signInReturn(
-      (ctx, code, state) => ctx.runAction(internal.slackOAuth.finish, { code, state }),
+      (ctx, code, state) => ctx.runAction(internal.integrations.slackOAuth.finish, { code, state }),
       slackSettingsUrl,
     ),
   });
@@ -98,7 +99,7 @@ export function connectionRoutes(http: HttpRouter): void {
     path: "/zoom/callback",
     method: "GET",
     handler: signInReturn(
-      (ctx, code, state) => ctx.runAction(internal.zoom.finishLink, { code, state }),
+      (ctx, code, state) => ctx.runAction(internal.integrations.zoom.finishLink, { code, state }),
       zoomSettingsUrl,
     ),
   });
@@ -116,7 +117,7 @@ export function connectionRoutes(http: HttpRouter): void {
       handler: httpAction(async (ctx, request) => {
         const body = await request.text();
         if (body.length > 1_000_000) return new Response("Body too large", { status: 413 });
-        const answer = await ctx.runAction(internal.zoom.takeEvent, {
+        const answer = await ctx.runAction(internal.integrations.zoom.takeEvent, {
           body,
           timestamp: request.headers.get("x-zm-request-timestamp") ?? "",
           signature: request.headers.get("x-zm-signature") ?? "",
@@ -137,11 +138,11 @@ export function connectionRoutes(http: HttpRouter): void {
       (ctx, code, state) =>
         // A Google Drive sign-in uses the same Google app and comes back here too.
         state.startsWith(DRIVE_STATE_PREFIX)
-          ? ctx.runAction(internal.googleDrive.finishLink, {
+          ? ctx.runAction(internal.integrations.googleDrive.finishLink, {
               code,
               nonce: state.slice(DRIVE_STATE_PREFIX.length),
             })
-          : ctx.runAction(internal.googleMeet.finishLink, { code, state }),
+          : ctx.runAction(internal.integrations.googleMeet.finishLink, { code, state }),
       (failed, url) =>
         url.searchParams.get("state")?.startsWith(DRIVE_STATE_PREFIX)
           ? googleDriveSettingsUrl(failed)
@@ -171,7 +172,7 @@ export function connectionRoutes(http: HttpRouter): void {
           );
         }
         const location = code
-          ? await ctx.runAction(internal.oneDrive.finishLink, {
+          ? await ctx.runAction(internal.integrations.oneDrive.finishLink, {
               code,
               nonce: state!.slice(ONEDRIVE_STATE_PREFIX.length),
             })
@@ -181,11 +182,11 @@ export function connectionRoutes(http: HttpRouter): void {
       const location =
         code && state
           ? forTeams
-            ? await ctx.runAction(internal.microsoftTeams.finishLink, {
+            ? await ctx.runAction(internal.integrations.microsoftTeams.finishLink, {
                 code,
                 nonce: state.slice(TEAMS_STATE_PREFIX.length),
               })
-            : await ctx.runAction(internal.microsoftLink.finishLink, { code, state })
+            : await ctx.runAction(internal.integrations.microsoftLink.finishLink, { code, state })
           : forTeams
             ? teamsSettingsUrl(failed)
             : microsoftSettingsUrl(failed);

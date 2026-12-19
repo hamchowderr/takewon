@@ -28,14 +28,14 @@ function day(at: number) {
  */
 export function TelegramCard() {
   const team = useActiveTeam();
-  const telegram = useQuery(api.telegram.forTeam, { organizationId: team.id });
-  const startLink = useMutation(api.telegram.startLink);
-  const removeGroup = useMutation(api.telegram.removeGroup);
-  const setReviewGroup = useMutation(api.telegram.setReviewGroup);
-  const unlinkMe = useMutation(api.telegram.unlinkMe);
+  const telegram = useQuery(api.integrations.telegram.forTeam, { organizationId: team.id });
+  const startLink = useMutation(api.integrations.telegram.startLink);
+  const removeGroup = useMutation(api.integrations.telegram.removeGroup);
+  const setReviewGroup = useMutation(api.integrations.telegram.setReviewGroup);
+  const unlinkMe = useMutation(api.integrations.telegram.unlinkMe);
   const [busy, setBusy] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<"person" | "group" | null>(null);
-  const groupHearing = useAction(api.telegram.groupHearing);
+  const groupHearing = useAction(api.integrations.telegram.groupHearing);
   const [hearing, setHearing] = useState<Record<string, boolean | null>>({});
   // Asked of Telegram again whenever the team's groups change.
   const groupKey = telegram?.groups.map((group) => group.chatId).join(",") ?? "";

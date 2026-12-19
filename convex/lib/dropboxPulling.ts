@@ -46,7 +46,7 @@ export async function watchFolder(
   if (!cursor) throw gone(asked);
   const already = found.folders.some((one) => one.pathLower === (path || "/").toLowerCase());
   if (already) return;
-  await ctx.runMutation(internal.dropboxFolders.saveFolder, {
+  await ctx.runMutation(internal.integrations.dropboxFolders.saveFolder, {
     connectionId: found.row._id,
     path: path || "/",
     cursor,
@@ -68,7 +68,7 @@ async function bringInPage(
     const file = pickFile(entry);
     if (!file) continue;
     if (started >= MAX_BRING) return { started, more: true };
-    const outcome = await ctx.runMutation(internal.dropboxImport.startImport, {
+    const outcome = await ctx.runMutation(internal.integrations.dropboxImport.startImport, {
       connectionId: found.row._id,
       file,
     });
