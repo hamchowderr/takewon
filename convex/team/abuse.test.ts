@@ -356,9 +356,7 @@ describe("limits a real person never meets", () => {
   test("sign-ups and new teams are not limited on a self-hosted copy", async () => {
     const { t } = await setUp("self-hosted");
     for (let i = 0; i < 8; i++) {
-      expect(
-        await t.mutation(internal.team.access.takeSignUp, {}),
-      ).toBeNull();
+      expect(await t.mutation(internal.team.access.takeSignUp, {})).toBeNull();
       expect(await t.mutation(internal.team.access.takeNewTeam, { userId: "u1" })).toBeNull();
     }
   });
