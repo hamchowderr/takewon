@@ -5,7 +5,7 @@ import { siteName } from "@convex/lib/cookiesTxt";
 import type { Id } from "@convex/_generated/dataModel";
 import { useAction } from "convex/react";
 import { Star } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { cn } from "@/lib/utils";
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
@@ -18,16 +18,36 @@ const BATCH = 25;
 // Links are signed for six hours; ask again a little before that.
 const FRESH_FOR_MS = 5 * 60 * 60 * 1000;
 
+type Link = { url: string; at: number };
+
+/**
+ * Signed links already fetched in this tab, by team and file, shared by every page that
+ * shows library files. A file opened from the Library list plays at once, with no second
+ * signing request; two places asking for one file at once share a single request.
+ */
+const signed = new Map<string, Link>();
+const pending = new Map<string, Promise<void>>();
+const linkKey = (organizationId: string, itemId: string) => `${organizationId}:${itemId}`;
+
+function freshLink(organizationId: string, itemId: string, now: number): Link | undefined {
+  const link = signed.get(linkKey(organizationId, itemId));
+  return link && now - link.at <= FRESH_FOR_MS ? link : undefined;
+}
+
+/** Forgets every signed link, for tests. */
+export function forgetLibraryLinks() {
+  signed.clear();
+  pending.clear();
+}
+
 /** Links to show and play library files, asked for in batches as files appear on screen. */
 export function useLibraryLinks(
   organizationId: string,
   items: { _id: Id<"libraryItems">; kind: LibraryKind }[] | undefined,
 ): Map<Id<"libraryItems">, string> {
   const previewLinks = useAction(api.library.library.previewLinks);
-  const [links, setLinks] = useState<Map<Id<"libraryItems">, { url: string; at: number }>>(
-    new Map(),
-  );
-  const asked = useRef(new Map<Id<"libraryItems">, number>());
+  // Bumped when links this hook waits for arrive, so it reads the shared store again.
+  const [version, setVersion] = useState(0);
   const wantedKey = (items ?? [])
     .filter((item) => item.kind !== "other")
     .map((item) => item._id)
@@ -35,33 +55,50 @@ export function useLibraryLinks(
 
   useEffect(() => {
     const now = Date.now();
-    const missing = wantedKey
-      .split(",")
-      .filter(Boolean)
-      .map((id) => id as Id<"libraryItems">)
-      .filter((id) => {
-        const at = asked.current.get(id);
-        return at === undefined || now - at > FRESH_FOR_MS;
-      });
-    if (missing.length === 0) return;
-    for (const id of missing) asked.current.set(id, now);
+    const wanted = wantedKey.split(",").filter(Boolean) as Id<"libraryItems">[];
+    let live = true;
+    const waits: Promise<void>[] = [];
+    const missing: Id<"libraryItems">[] = [];
+    for (const id of wanted) {
+      if (freshLink(organizationId, id, now)) continue;
+      const asked = pending.get(linkKey(organizationId, id));
+      if (asked) waits.push(asked);
+      else missing.push(id);
+    }
     for (let start = 0; start < missing.length; start += BATCH) {
       const itemIds = missing.slice(start, start + BATCH);
-      previewLinks({ organizationId, itemIds })
-        .then((answer) =>
-          setLinks((current) => {
-            const next = new Map(current);
-            for (const link of answer) next.set(link.itemId, { url: link.url, at: now });
-            return next;
-          }),
-        )
-        .catch(() => {
-          for (const id of itemIds) asked.current.delete(id);
+      const request = previewLinks({ organizationId, itemIds })
+        .then((answer) => {
+          for (const link of answer) {
+            signed.set(linkKey(organizationId, link.itemId), { url: link.url, at: now });
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          for (const id of itemIds) pending.delete(linkKey(organizationId, id));
         });
+      for (const id of itemIds) pending.set(linkKey(organizationId, id), request);
+      waits.push(request);
     }
+    if (waits.length > 0) {
+      void Promise.all(waits).then(() => live && setVersion((count) => count + 1));
+    }
+    return () => {
+      live = false;
+    };
   }, [organizationId, previewLinks, wantedKey]);
 
-  return useMemo(() => new Map([...links].map(([id, link]) => [id, link.url])), [links]);
+  return useMemo(() => {
+    // An older link stays on screen until its fresh one arrives.
+    const links = new Map<Id<"libraryItems">, string>();
+    for (const id of wantedKey.split(",").filter(Boolean) as Id<"libraryItems">[]) {
+      const link = signed.get(linkKey(organizationId, id));
+      if (link) links.set(id, link.url);
+    }
+    return links;
+    // version: read the shared store again once asked-for links arrive.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [organizationId, wantedKey, version]);
 }
 
 export const KIND_LABELS: Record<LibraryKind, string> = {

@@ -63,10 +63,13 @@ export function LibraryItemView({
   const translation =
     language === ORIGINAL ? null : (translations.find((one) => one.language === language) ?? null);
 
-  const self = useMemo(() => (item ? [{ _id: item._id, kind: item.kind }] : undefined), [item]);
+  // Sign the file's link with the id from the address straight away, beside its record,
+  // rather than after it: a plain file ("other") needs none once its kind is known.
+  const kind = item === null ? "other" : (item?.kind ?? "video");
+  const self = useMemo(() => [{ _id: itemId, kind }], [itemId, kind]);
   const links = useLibraryLinks(team.id, self);
   const childLinks = useLibraryLinks(team.id, item?.children);
-  const url = item ? links.get(item._id) : undefined;
+  const url = item ? links.get(itemId) : undefined;
 
   const { media, seek } = usePlayer(url, at);
 
