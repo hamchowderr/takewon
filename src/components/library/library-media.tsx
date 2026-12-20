@@ -5,7 +5,7 @@ import { siteName } from "@convex/lib/cookiesTxt";
 import type { Id } from "@convex/_generated/dataModel";
 import { useAction } from "convex/react";
 import { Star } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { cn } from "@/lib/utils";
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
@@ -18,16 +18,47 @@ const BATCH = 25;
 // Links are signed for six hours; ask again a little before that.
 const FRESH_FOR_MS = 5 * 60 * 60 * 1000;
 
+type Link = { url: string; at: number };
+
+/**
+ * Signed links already fetched in this tab, by team and file, shared by every page that
+ * shows library files. A file opened from the Library list plays at once, with no second
+ * signing request; two places asking for one file at once share a single request. The map
+ * is replaced, never changed, so screens can tell when new links arrive.
+ */
+let signed = new Map<string, Link>();
+const pending = new Map<string, Promise<void>>();
+const listeners = new Set<() => void>();
+const linkKey = (organizationId: string, itemId: string) => `${organizationId}:${itemId}`;
+
+function keepLinks(organizationId: string, answer: { itemId: string; url: string }[], at: number) {
+  if (answer.length === 0) return;
+  signed = new Map(signed);
+  for (const link of answer)
+    signed.set(linkKey(organizationId, link.itemId), { url: link.url, at });
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+const signedNow = () => signed;
+
+/** Forgets every signed link, for tests. */
+export function forgetLibraryLinks() {
+  signed = new Map();
+  pending.clear();
+}
+
 /** Links to show and play library files, asked for in batches as files appear on screen. */
 export function useLibraryLinks(
   organizationId: string,
   items: { _id: Id<"libraryItems">; kind: LibraryKind }[] | undefined,
 ): Map<Id<"libraryItems">, string> {
   const previewLinks = useAction(api.library.library.previewLinks);
-  const [links, setLinks] = useState<Map<Id<"libraryItems">, { url: string; at: number }>>(
-    new Map(),
-  );
-  const asked = useRef(new Map<Id<"libraryItems">, number>());
+  const links = useSyncExternalStore(subscribe, signedNow, signedNow);
   const wantedKey = (items ?? [])
     .filter((item) => item.kind !== "other")
     .map((item) => item._id)
@@ -35,33 +66,32 @@ export function useLibraryLinks(
 
   useEffect(() => {
     const now = Date.now();
-    const missing = wantedKey
-      .split(",")
-      .filter(Boolean)
-      .map((id) => id as Id<"libraryItems">)
-      .filter((id) => {
-        const at = asked.current.get(id);
-        return at === undefined || now - at > FRESH_FOR_MS;
-      });
-    if (missing.length === 0) return;
-    for (const id of missing) asked.current.set(id, now);
+    const missing = (wantedKey.split(",").filter(Boolean) as Id<"libraryItems">[]).filter((id) => {
+      const key = linkKey(organizationId, id);
+      const link = signed.get(key);
+      return !pending.has(key) && !(link && now - link.at <= FRESH_FOR_MS);
+    });
     for (let start = 0; start < missing.length; start += BATCH) {
       const itemIds = missing.slice(start, start + BATCH);
-      previewLinks({ organizationId, itemIds })
-        .then((answer) =>
-          setLinks((current) => {
-            const next = new Map(current);
-            for (const link of answer) next.set(link.itemId, { url: link.url, at: now });
-            return next;
-          }),
-        )
-        .catch(() => {
-          for (const id of itemIds) asked.current.delete(id);
+      const request = previewLinks({ organizationId, itemIds })
+        .then((answer) => keepLinks(organizationId, answer, now))
+        .catch(() => undefined)
+        .finally(() => {
+          for (const id of itemIds) pending.delete(linkKey(organizationId, id));
         });
+      for (const id of itemIds) pending.set(linkKey(organizationId, id), request);
     }
   }, [organizationId, previewLinks, wantedKey]);
 
-  return useMemo(() => new Map([...links].map(([id, link]) => [id, link.url])), [links]);
+  // An older link stays on screen until its fresh one arrives.
+  return useMemo(() => {
+    const shown = new Map<Id<"libraryItems">, string>();
+    for (const id of wantedKey.split(",").filter(Boolean) as Id<"libraryItems">[]) {
+      const link = links.get(linkKey(organizationId, id));
+      if (link) shown.set(id, link.url);
+    }
+    return shown;
+  }, [links, organizationId, wantedKey]);
 }
 
 export const KIND_LABELS: Record<LibraryKind, string> = {

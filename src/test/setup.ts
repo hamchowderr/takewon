@@ -2,11 +2,15 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
+import { forgetLibraryLinks } from "@/components/library/library-media";
+
 import { resetConvex } from "./convex";
 
 afterEach(() => {
   cleanup();
   resetConvex();
+  // Signed library links are kept for the whole tab; each test starts with none.
+  forgetLibraryLinks();
   // A settings tab that a test opened is kept in the address (`?tab=…`); the next test
   // starts on the first tab again.
   if (typeof window !== "undefined" && window.location?.search?.includes("tab=")) {
