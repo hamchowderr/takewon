@@ -22,7 +22,7 @@ import { Thumbnails } from "./thumbnails";
 import { ORIGINAL } from "./translations";
 import { UploadStoryboard } from "@/components/storyboard/storyboard-view";
 
-import { useLibraryLinks } from "./library-media";
+import { type LibraryKind, useLibraryLinks } from "./library-media";
 
 import {
   DeleteItemDialog,
@@ -65,7 +65,7 @@ export function LibraryItemView({
 
   // Sign the file's link with the id from the address straight away, beside its record,
   // rather than after it: a plain file ("other") needs none once its kind is known.
-  const kind = item === null ? "other" : (item?.kind ?? "video");
+  const kind = signableKind(item);
   const self = useMemo(() => [{ _id: itemId, kind }], [itemId, kind]);
   const links = useLibraryLinks(team.id, self);
   const childLinks = useLibraryLinks(team.id, item?.children);
@@ -257,4 +257,10 @@ function useDeleteItem(teamId: string) {
       (caught) => toast.error(errorMessage(caught, `${item.title} could not be deleted.`)),
     );
   };
+}
+
+/** What to sign the file's link as: a video until its record says otherwise. */
+function signableKind(item: { kind: LibraryKind } | null | undefined): LibraryKind {
+  if (item === null) return "other";
+  return item?.kind ?? "video";
 }
