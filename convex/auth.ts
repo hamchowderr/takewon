@@ -276,9 +276,9 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
       user: {
         create: {
           // On the hosted edition, where every new account can start a free trial:
-          // throwaway email services are refused, and so is a burst of sign-ups from one
-          // network or from everywhere at once.
-          before: async (user, endpoint) => {
+          // throwaway email services are refused, and so is a burst of sign-ups from
+          // everywhere at once.
+          before: async (user) => {
             const run = runner(ctx);
             if (!run) return;
             // An invite-only copy (SIGN_UPS=invite-only) takes only its owner and the
@@ -293,10 +293,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
                 message: "Use your own email address. Throwaway email services can't be used here.",
               });
             }
-            const network = await networkKey(endpoint?.headers ?? endpoint?.request?.headers);
-            const refused = await run.runMutation(internal.team.access.takeSignUp, {
-              networkKey: network,
-            });
+            const refused = await run.runMutation(internal.team.access.takeSignUp, {});
             if (refused) throw new APIError("TOO_MANY_REQUESTS", { message: refused });
           },
           after: async (user, endpoint) => {
