@@ -345,35 +345,18 @@ describe("limits a real person never meets", () => {
     });
   });
 
-  test("sign-ups: five an hour from one network, ten shared by unknown ones", async () => {
+  test("sign-ups: a whole room on one Wi-Fi gets through, a flood past 100 waits", async () => {
     const { t } = await setUp();
-    for (let i = 0; i < 5; i++) {
-      expect(
-        await t.mutation(internal.team.access.takeSignUp, { networkKey: "net_home" }),
-      ).toBeNull();
+    for (let i = 0; i < 100; i++) {
+      expect(await t.mutation(internal.team.access.takeSignUp, {})).toBeNull();
     }
-    expect(await t.mutation(internal.team.access.takeSignUp, { networkKey: "net_home" })).toMatch(
-      /Too many accounts/,
-    );
-    expect(
-      await t.mutation(internal.team.access.takeSignUp, { networkKey: "net_other" }),
-    ).toBeNull();
-    for (let i = 0; i < 10; i++) {
-      expect(
-        await t.mutation(internal.team.access.takeSignUp, { networkKey: UNKNOWN_NETWORK }),
-      ).toBeNull();
-    }
-    expect(
-      await t.mutation(internal.team.access.takeSignUp, { networkKey: UNKNOWN_NETWORK }),
-    ).toMatch(/Too many accounts/);
+    expect(await t.mutation(internal.team.access.takeSignUp, {})).toMatch(/Too many accounts/);
   });
 
   test("sign-ups and new teams are not limited on a self-hosted copy", async () => {
     const { t } = await setUp("self-hosted");
     for (let i = 0; i < 8; i++) {
-      expect(
-        await t.mutation(internal.team.access.takeSignUp, { networkKey: "net_home" }),
-      ).toBeNull();
+      expect(await t.mutation(internal.team.access.takeSignUp, {})).toBeNull();
       expect(await t.mutation(internal.team.access.takeNewTeam, { userId: "u1" })).toBeNull();
     }
   });
@@ -453,7 +436,7 @@ describe("signing up on the hosted edition", () => {
     const runMutation = vi.fn();
     const options = await hooks(runMutation);
     await expect(
-      options.databaseHooks.user.create.before({ email: "x@mailinator.com" } as never, null),
+      options.databaseHooks.user.create.before({ email: "x@mailinator.com" } as never),
     ).rejects.toThrow(/Throwaway email/);
     expect(runMutation).not.toHaveBeenCalled();
   });
@@ -461,9 +444,9 @@ describe("signing up on the hosted edition", () => {
   test("a burst of sign-ups is refused with when to try again", async () => {
     process.env.TAKEWON_EDITION = "hosted";
     process.env.TRIAL_DAYS = "3";
-    const options = await hooks(async () => "Too many accounts have been made from here.");
+    const options = await hooks(async () => "Too many accounts have been made in a short time.");
     await expect(
-      options.databaseHooks.user.create.before({ email: "maya@studio.example" } as never, null),
+      options.databaseHooks.user.create.before({ email: "maya@studio.example" } as never),
     ).rejects.toThrow(/Too many accounts/);
   });
 
@@ -471,7 +454,7 @@ describe("signing up on the hosted edition", () => {
     process.env.TAKEWON_EDITION = "self-hosted";
     const runMutation = vi.fn();
     const options = await hooks(runMutation);
-    await options.databaseHooks.user.create.before({ email: "x@mailinator.com" } as never, null);
+    await options.databaseHooks.user.create.before({ email: "x@mailinator.com" } as never);
     expect(runMutation).not.toHaveBeenCalled();
   });
 

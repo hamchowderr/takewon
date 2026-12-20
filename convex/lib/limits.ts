@@ -6,8 +6,8 @@ import { components } from "../_generated/api";
  * How often things that cost money or invite abuse may happen. Generous enough that a
  * real person never meets them; they stop scripts and runaway loops.
  *
- * - Sign-ups (hosted edition only): five an hour from one network, ten an hour shared by
- *   everyone whose network is unknown, and a ceiling for all sign-ups together.
+ * - Sign-ups (hosted edition only): a ceiling for all sign-ups together. Nothing per
+ *   network: sign-up is invite-only, and a room at a talk shares one Wi-Fi address.
  * - New teams: three a day per person, so one account can't mint free trials.
  * - Agent replies: per person and per team, in the dashboard, Slack and Discord alike,
  *   since every reply spends AI tokens.
@@ -27,9 +27,7 @@ import { components } from "../_generated/api";
  *   so nobody can flood an inbox with key emails, and a ceiling for all of them.
  */
 export const limiter = new RateLimiter(components.rateLimiter, {
-  signUpFromNetwork: { kind: "fixed window", rate: 5, period: HOUR },
-  signUpFromUnknown: { kind: "fixed window", rate: 10, period: HOUR },
-  signUps: { kind: "token bucket", rate: 100, period: HOUR, capacity: 30 },
+  signUps: { kind: "token bucket", rate: 300, period: HOUR, capacity: 100 },
   newTeam: { kind: "fixed window", rate: 3, period: DAY },
   agentTurnPerson: { kind: "token bucket", rate: 60, period: HOUR, capacity: 15 },
   agentTurnTeam: { kind: "token bucket", rate: 240, period: HOUR, capacity: 40 },

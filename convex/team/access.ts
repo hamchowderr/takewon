@@ -120,21 +120,17 @@ async function refusalForSignUp(ctx: QueryCtx, address: string): Promise<string 
 }
 
 /**
- * Takes one sign-up from the network's allowance and everyone's, on the hosted edition.
- * Returns what to tell the person when there is none left, or null.
+ * Takes one sign-up from everyone's allowance, on the hosted edition. Returns what to tell
+ * the person when there is none left, or null.
  */
 export const takeSignUp = internalMutation({
-  args: { networkKey: v.string() },
+  args: {},
   returns: v.union(v.null(), v.string()),
-  handler: async (ctx, args) => {
+  handler: async (ctx) => {
     if (getEdition() !== "hosted") return null;
-    const network =
-      args.networkKey === UNKNOWN_NETWORK
-        ? await limiter.limit(ctx, "signUpFromUnknown")
-        : await limiter.limit(ctx, "signUpFromNetwork", { key: args.networkKey });
-    const everyone = network.ok ? await limiter.limit(ctx, "signUps") : network;
+    const everyone = await limiter.limit(ctx, "signUps");
     if (everyone.ok) return null;
-    return `Too many accounts have been made from here in a short time. Try again ${waitLabel(everyone.retryAfter ?? 60_000)}.`;
+    return `Too many accounts have been made in a short time. Try again ${waitLabel(everyone.retryAfter ?? 60_000)}.`;
   },
 });
 
