@@ -520,6 +520,37 @@ export async function jobStatus(
   return { state: "unknown" };
 }
 
+/**
+ * Asks the toolkit to cancel a job it was handed (POST /v1/toolkit/job/cancel, the toolkit
+ * fork): a waiting job never runs, and a running one's worker is stopped and replaced, so
+ * it can take other work at once. Returns false when the toolkit does not know the job or
+ * cannot cancel it (no Redis queue); there is nothing more to do then. Throws ToolkitError
+ * for any other answer, and lets a network error through, so the caller can try again.
+ */
+export async function cancelJob(
+  connection: ToolkitConnection,
+  toolkitJobId: string,
+  options: Pick<CallOptions, "signal" | "fetch"> = {},
+): Promise<boolean> {
+  const doFetch = options.fetch ?? fetch;
+  const res = await doFetch(joinUrl(connection.baseUrl, "/v1/toolkit/job/cancel"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-API-Key": connection.apiKey },
+    body: JSON.stringify({ job_id: toolkitJobId }),
+    signal: options.signal,
+  });
+  const text = await res.text();
+  if (res.status === 404 || res.status === 409) return false;
+  if (!res.ok) {
+    throw new ToolkitError(
+      `Toolkit answered ${res.status} to cancelling its job`,
+      res.status,
+      text,
+    );
+  }
+  return true;
+}
+
 /** How busy the toolkit's server is, from GET /v1/toolkit/health (the toolkit fork). */
 export type ToolkitHealth = {
   buildNumber: string | null;

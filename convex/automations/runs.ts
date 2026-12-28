@@ -12,6 +12,7 @@ import { finishWait } from "../lib/runFinish";
 import { reachedBefore } from "../lib/testFrom";
 import { pickUp as pickUpRun, pickUpCheck, stepsOf } from "../lib/pickUp";
 import { pump, releaseEndedJob } from "../lib/queue";
+import { stopOnToolkit } from "../lib/jobs/stop";
 import {
   EDITORS,
   editorFiles as filesForEditors,
@@ -253,8 +254,8 @@ export const decide = mutation({
 
 /**
  * Stops a run. Steps that have not started are skipped and jobs still waiting for a
- * slot are dropped. A job already on the toolkit finishes there; its result is kept in
- * Jobs but nothing further runs.
+ * slot are dropped. A job already on the toolkit is cancelled there too, so it stops
+ * holding one of the toolkit's workers.
  */
 export const cancel = mutation({
   args: { runId: v.id("runs") },
@@ -289,6 +290,7 @@ export async function cancelRun(ctx: MutationCtx, run: Doc<"runs">): Promise<voi
       // and the team's next runs would wait, until the dashboard gives up on it hours later.
       // Its result, if one ever comes, is not used.
       const sent = job.status === "running" || job.dispatchedAt !== undefined;
+      if (sent) await stopOnToolkit(ctx, job);
       await ctx.db.patch(jobId, {
         status: "failed",
         error: sent

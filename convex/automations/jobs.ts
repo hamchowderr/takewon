@@ -8,7 +8,7 @@ import {
   withBrand,
   wrongKindOfFile,
 } from "@takewon/automation-core";
-import { getStep, jobStatus } from "@takewon/step-catalog";
+import { cancelJob, getStep, jobStatus } from "@takewon/step-catalog";
 import { vOnCompleteArgs } from "@convex-dev/workpool";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
@@ -227,6 +227,17 @@ export const markRunning = internalMutation({
   args: { jobId: v.id("jobs"), toolkitJobId: v.union(v.null(), v.string()) },
   handler: async (ctx, args) => {
     const job = await ctx.db.get(args.jobId);
+    if (job?.stopOnToolkit && args.toolkitJobId && !job.toolkitJobId) {
+      // Its run was stopped while it was being handed over: now it can be cancelled.
+      await ctx.db.patch(args.jobId, { toolkitJobId: args.toolkitJobId });
+      await toolkitPool.enqueueAction(
+        ctx,
+        internal.automations.jobs.cancelOnToolkit,
+        { jobId: args.jobId },
+        { retry: true },
+      );
+      return;
+    }
     // The webhook can arrive before the toolkit's 202 does. Never move a finished job back.
     if (!job || job.status !== "queued") return;
     await ctx.db.patch(args.jobId, {
@@ -514,5 +525,37 @@ export const askToolkit = internalAction({
         error: LOST_JOB_ERROR,
       });
     }
+  },
+});
+
+export const loadForCancelling = internalQuery({
+  args: { jobId: v.id("jobs") },
+  handler: async (ctx, args) => {
+    const job = await ctx.db.get(args.jobId);
+    if (!job?.stopOnToolkit || !job.toolkitJobId) return null;
+    const connection = await ctx.db.get(job.connectionId);
+    if (!connection) return null;
+    return { toolkitJobId: job.toolkitJobId, connection };
+  },
+});
+
+/**
+ * Asks the toolkit to cancel a job whose run was stopped, so its worker takes other work
+ * instead of finishing a result nobody uses. A busy or unreachable toolkit is asked again
+ * (the pool retries it with backoff); cancelling twice changes nothing.
+ */
+export const cancelOnToolkit = internalAction({
+  args: { jobId: v.id("jobs") },
+  handler: async (ctx, args) => {
+    const loaded = await ctx.runQuery(internal.automations.jobs.loadForCancelling, {
+      jobId: args.jobId,
+    });
+    if (!loaded) return;
+    const { toolkitJobId, connection } = loaded;
+    await cancelJob(
+      { baseUrl: connection.baseUrl, apiKey: await decryptSecret(connection.apiKeyCipher) },
+      toolkitJobId,
+      { signal: AbortSignal.timeout(30_000) },
+    );
   },
 });

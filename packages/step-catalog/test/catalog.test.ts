@@ -7,6 +7,7 @@ import {
   steps,
   testConnection,
   jobStatus,
+  cancelJob,
   pictureGivenForVideo,
   StepSetupError,
   ToolkitError,
@@ -317,6 +318,31 @@ describe("jobStatus", () => {
   it("throws on a toolkit error so the caller asks again later", async () => {
     const { fn } = fakeFetch(502, "bad gateway");
     await expect(jobStatus(connection, "tk-1", { fetch: fn })).rejects.toBeInstanceOf(ToolkitError);
+  });
+});
+
+describe("cancelJob", () => {
+  it("asks the toolkit to cancel the job by its id", async () => {
+    const { fn, calls } = fakeFetch(200, {
+      code: 200,
+      response: { job_id: "tk-1", job_status: "cancelled" },
+    });
+    expect(await cancelJob(connection, "tk-1", { fetch: fn })).toBe(true);
+    expect(calls[0].url).toBe("https://toolkit.example.com/v1/toolkit/job/cancel");
+    expect(calls[0].init.method).toBe("POST");
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({ job_id: "tk-1" });
+  });
+
+  it("has nothing to do when the toolkit does not know the job or cannot cancel it", async () => {
+    for (const status of [404, 409]) {
+      const { fn } = fakeFetch(status, { code: status, message: { error: "no" } });
+      expect(await cancelJob(connection, "tk-1", { fetch: fn })).toBe(false);
+    }
+  });
+
+  it("throws on a toolkit error so the caller can try again", async () => {
+    const { fn } = fakeFetch(502, "bad gateway");
+    await expect(cancelJob(connection, "tk-1", { fetch: fn })).rejects.toBeInstanceOf(ToolkitError);
   });
 });
 
