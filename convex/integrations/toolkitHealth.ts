@@ -10,6 +10,7 @@ import {
   internalQuery,
   query,
 } from "../_generated/server";
+import { isOperator } from "../lib/operator";
 import { requireMember } from "../lib/teamAuthz";
 import { decryptSecret } from "../lib/crypto";
 import {
@@ -18,6 +19,7 @@ import {
   sharedToolkitTrouble,
   sharedToolkitWentFine,
 } from "../lib/queue";
+import { canSetRuns } from "./toolkitConnections";
 
 const DAY = 24 * 60 * 60 * 1000;
 // More than this many jobs in flight at once is shown as "and N more".
@@ -218,8 +220,14 @@ export const activity = query({
     };
 
     const inFlight = [...running, ...queued];
+    const connection = await ctx.db
+      .query("toolkitConnections")
+      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
+      .first();
     return {
       limit: await parallelLimit(ctx, args.organizationId),
+      // Whether the page may point to where the limit is changed: a hosted team has no such page.
+      canChangeLimit: canSetRuns(connection, await isOperator(ctx)),
       jobs: await Promise.all(inFlight.slice(0, SHOWN).map(view)),
       more: Math.max(0, inFlight.length - SHOWN),
       counts: {
