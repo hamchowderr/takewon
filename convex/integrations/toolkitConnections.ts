@@ -14,7 +14,7 @@ import {
 } from "../_generated/server";
 import { MANAGER_ROLES, requireMember } from "../lib/authz";
 import { checkStorage } from "../lib/bucket";
-import { sameToolkit } from "../lib/edition";
+import { getEdition, sameToolkit } from "../lib/edition";
 import { decryptSecret, encryptSecret } from "../lib/crypto";
 
 const testResult = v.union(
@@ -155,6 +155,17 @@ function ourToolkit(): { baseUrl: string; apiKey: string } | null {
 export function isOurs(baseUrl: string): boolean {
   const ours = process.env.HOSTED_TOOLKIT_URL?.trim();
   return ours ? sameToolkit(ours, baseUrl) : false;
+}
+
+/**
+ * Whether a team's Runs settings (jobs at once, tries after a failure) are on a page it can
+ * open. They sit in Settings > Toolkit, which a hosted copy leaves out, and a team on the
+ * lent toolkit uses the platform's, except whoever runs it.
+ */
+export function canSetRuns(connection: { baseUrl: string } | null, operator: boolean): boolean {
+  if (getEdition() === "hosted") return false;
+  if (!connection) return ourToolkit() === null;
+  return !isOurs(connection.baseUrl) || operator;
 }
 
 // A new team tries the lent toolkit this many times (1, 2, 4, 8 minutes apart) before it is

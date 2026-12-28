@@ -21,6 +21,7 @@ const HEALTH = {
 const NOW = 1_800_000_000_000;
 const ACTIVITY = {
   limit: 3,
+  canChangeLimit: true,
   jobs: [
     {
       _id: "j1",
@@ -90,10 +91,17 @@ describe("the Toolkit page", () => {
     expect(screen.getByTestId("last-day").textContent).toBe(
       "Last 24 hours: 12 finished, 1 failed, usually 1m 20s each",
     );
-    expect(screen.getByRole("link", { name: "Settings, under Runs" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Settings > Toolkit, under Runs" })).toHaveAttribute(
       "href",
       "/settings/toolkit",
     );
+  });
+
+  test("leaves out the Settings link when the team has no page to change the limit on", () => {
+    renderInApp(<TeamJobs activity={{ ...ACTIVITY, canChangeLimit: false } as never} now={NOW} />);
+    expect(screen.getByText("Up to 3 go to the toolkit at once.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Settings/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Change it in/)).not.toBeInTheDocument();
   });
 
   test("reads the toolkit when opened and again every few seconds", async () => {
