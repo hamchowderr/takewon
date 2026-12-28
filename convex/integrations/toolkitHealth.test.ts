@@ -264,3 +264,29 @@ describe("what the toolkit is working on for the team", () => {
     expect(activity.lastDay).toEqual({ done: 1, failed: 0, typicalMs: 60_000 });
   });
 });
+
+describe("where the team's limit on jobs at once is changed", () => {
+  type Setup = Awaited<ReturnType<typeof setUp>>;
+  const canChange = async (maya: Setup["maya"], team: string) =>
+    (await maya.as.query(api.integrations.toolkitHealth.activity, { organizationId: team }))
+      .canChangeLimit;
+
+  test("a self-hosted team on its own toolkit is pointed to Settings", async () => {
+    const { team, maya } = await setUp();
+    expect(await canChange(maya, team)).toBe(true);
+  });
+
+  test("a hosted team is not, since Settings has no Toolkit page there", async () => {
+    const { team, maya } = await setUp();
+    process.env.TAKEWON_EDITION = "hosted";
+    expect(await canChange(maya, team)).toBe(false);
+  });
+
+  test("a team on the lent toolkit is not; whoever runs it is", async () => {
+    const { team, maya } = await setUp();
+    process.env.HOSTED_TOOLKIT_URL = "https://toolkit.example";
+    expect(await canChange(maya, team)).toBe(false);
+    process.env.OPERATOR_EMAILS = "maya.ortiz@example.test";
+    expect(await canChange(maya, team)).toBe(true);
+  });
+});
