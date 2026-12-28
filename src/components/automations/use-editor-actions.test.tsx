@@ -11,7 +11,8 @@ vi.mock("next/navigation", async () => (await import("@/test/convex")).nextNavig
 import { mutationOf, pushed, resetConvex, toastError, toastWarning } from "@/test/convex";
 
 import type { Loaded } from "./use-automation-editor";
-import { AUTOSAVE_AFTER_MS, useEditorActions } from "./use-editor-actions";
+import { AUTOSAVE_AFTER_MS } from "./use-autosave";
+import { useEditorActions } from "./use-editor-actions";
 
 const automationId = "auto_1" as Id<"automations">;
 const draft = {

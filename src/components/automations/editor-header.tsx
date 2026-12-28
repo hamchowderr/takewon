@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-import type { SaveStatus } from "./use-editor-actions";
+import type { SaveStatus } from "./use-autosave";
 
 const STATUS_WORDS: Record<SaveStatus, string> = {
   saving: "Saving…",

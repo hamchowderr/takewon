@@ -4,7 +4,7 @@ import { type AutomationDraft, canonical, triggersOf } from "@takewon/automation
 import { TRIGGER_LABELS } from "@/lib/automations";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "@/lib/catalog";
@@ -12,12 +12,7 @@ import { errorMessage } from "@/lib/catalog";
 import { type TriggerSet } from "./editor-triggers";
 import type { Loaded } from "./use-automation-editor";
 import { TRIGGER_ID } from "./node-look";
-
-/** How long after the last change the editor saves by itself. */
-export const AUTOSAVE_AFTER_MS = 1000;
-
-/** What the editor shows beside the name: whether its changes are kept yet. */
-export type SaveStatus = "saving" | "saved" | "draft-saved" | "failed";
+import { saveStatus, useAutosave } from "./use-autosave";
 
 /**
  * What the editor's saving, Publish, Discard, the on/off switch and Run now do. Changes
@@ -64,17 +59,7 @@ export function useEditorActions({
       const result = await save({ automationId: automation._id, ...draft });
       setSavedJson(canonical(draft));
       setFailed(false);
-      // A loop or a deleted automation shows nowhere on this canvas, so it is said here.
-      const warning = result.links ?? null;
-      if (warning && warning !== warned.current) {
-        toast.warning(
-          result.draft ? "Draft saved, but it cannot run yet" : "Saved, but it cannot run yet",
-          { description: warning },
-        );
-      } else if (automation.enabled && !result.enabled) {
-        toast.warning(`Saved and switched off. ${result.problem ?? ""}`);
-      }
-      warned.current = warning;
+      warned.current = sayWhatSavingChanged(result, automation.enabled, warned.current);
       return true;
     } catch (caught) {
       setFailed(true);
@@ -90,31 +75,8 @@ export function useEditorActions({
     }
   }
 
-  // Saves a moment after the last change. Each change starts the wait again, so dragging a
-  // step or typing a name saves once, when it stops; a save under way is let finish first.
-  const latest = useRef(persist);
-  const dirtyNow = useRef(dirty);
-  useEffect(() => {
-    latest.current = persist;
-    dirtyNow.current = dirty;
-  });
-  const draftJson = canonical(draft);
-  useEffect(() => {
-    if (!dirty || saving) return;
-    const timer = setTimeout(() => void latest.current(), AUTOSAVE_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [draftJson, dirty, saving]);
-
-  // Leaving the editor (a link, the back arrow, the browser's Back) saves what is left.
-  useEffect(
-    () => () => {
-      if (dirtyNow.current) void latest.current();
-    },
-    [],
-  );
-
-  const status: SaveStatus =
-    failed && dirty ? "failed" : dirty || saving ? "saving" : hasDraft ? "draft-saved" : "saved";
+  useAutosave({ changeKey: canonical(draft), dirty, saving, persist });
+  const status = saveStatus({ dirty, saving, failed, hasDraft });
 
   async function withBusy(work: () => Promise<void>) {
     setBusy(true);
@@ -211,4 +173,25 @@ export function useEditorActions({
     startsOnUpload,
     runChoice,
   };
+}
+
+/**
+ * A loop or a deleted automation shows nowhere on the canvas, so saving says it, once per
+ * message; so does a save that switched a live automation off. Returns what was said.
+ */
+function sayWhatSavingChanged(
+  result: { links?: string | null; draft?: boolean; enabled: boolean; problem?: string | null },
+  wasEnabled: boolean,
+  warnedBefore: string | null,
+): string | null {
+  const warning = result.links ?? null;
+  if (warning && warning !== warnedBefore) {
+    toast.warning(
+      result.draft ? "Draft saved, but it cannot run yet" : "Saved, but it cannot run yet",
+      { description: warning },
+    );
+  } else if (wasEnabled && !result.enabled) {
+    toast.warning(`Saved and switched off. ${result.problem ?? ""}`);
+  }
+  return warning;
 }
