@@ -92,7 +92,8 @@ describe("the toolkit teams share", () => {
         return job._id;
       });
       // As jobs.finish has it done: the ended job's place is freed, then the team pumps.
-      await t.mutation(internal.automations.jobs.pumpTeam, { organizationId, endedJobId });
+      await t.mutation(internal.automations.jobs.releasePlace, { jobId: endedJobId });
+      await t.mutation(internal.automations.jobs.pumpTeam, { organizationId });
     }
     return { t, team, wait, pump, sent, finishOne };
   }

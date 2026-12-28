@@ -37,6 +37,19 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         string,
         Name
       >;
+      listItems: FunctionReference<
+        "query",
+        "internal",
+        { after?: number; limit: number },
+        Array<{
+          context: any;
+          createdAt: number;
+          itemId: string;
+          key: string;
+          running: boolean;
+        }>,
+        Name
+      >;
       release: FunctionReference<
         "mutation",
         "internal",

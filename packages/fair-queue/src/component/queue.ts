@@ -198,6 +198,40 @@ export const setGlobalLimit = mutation({
   },
 });
 
+/**
+ * Every item, waiting or running, oldest first, a page at a time: pass the last item's
+ * `createdAt` as `after` for the next page. For an app to check that each item's work
+ * still exists and is still going, and to release the ones that ended without a release.
+ */
+export const listItems = query({
+  args: { after: v.optional(v.number()), limit: v.number() },
+  returns: v.array(
+    v.object({
+      itemId: v.string(),
+      key: v.string(),
+      running: v.boolean(),
+      context: v.any(),
+      createdAt: v.number(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    checkLimit(args.limit, "A page's size");
+    const items = await ctx.db
+      .query("items")
+      .withIndex("by_creation_time", (q) =>
+        args.after === undefined ? q : q.gt("_creationTime", args.after),
+      )
+      .take(args.limit);
+    return items.map((item) => ({
+      itemId: item._id,
+      key: item.key,
+      running: item.running,
+      context: item.context,
+      createdAt: item._creationTime,
+    }));
+  },
+});
+
 export const status = query({
   args: { key: v.string() },
   returns: v.object({
