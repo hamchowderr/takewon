@@ -22,7 +22,8 @@ export const outboundPool = new Workpool(components.outboundPool, {
  * Calls to a team's toolkit: sending a job and asking about a late one. The toolkit's own
  * queue, and each team's limit on jobs at once (lib/queue.ts), decide how much it runs;
  * this only keeps the calls from piling up. Not tried again here: a job the toolkit could
- * not take is failed, and its step's own retries (Settings) send it again.
+ * not take is failed, and its step's own retries (Settings) send it again. Only asking
+ * the toolkit to cancel a job is tried again, since cancelling twice is harmless.
  */
 export const toolkitPool = new Workpool(components.toolkitPool, {
   maxParallelism: 20,
