@@ -184,6 +184,8 @@ describe("a caption step in a run", () => {
     expect(captioning.jobs[0].stepId).toBe("media-generate-ass");
     expect(captioning.jobs[0].input).toEqual({
       media_url: FILE,
+      // The language spoken in the team's videos: English, as nothing else was picked.
+      language: "en",
       // "Tall" for a vertical video, its text scaled for 4K.
       settings: { style: "highlight", font_size: 200, word_color: "#FF0000" },
       replace: CAPTIONS.fixes,
@@ -279,6 +281,7 @@ describe("a caption step in a run", () => {
     expect(step.stage).toBe("listen");
     expect(jobs[0].input).toEqual({
       media_url: FILE,
+      language: "en",
       settings: { style: "underline" },
       replace: CAPTIONS.fixes,
     });
@@ -297,7 +300,7 @@ describe("a caption step in a run", () => {
     expect(step.status).toBe("running");
     expect(jobs[0].stepId).toBe("media-generate-ass");
     // Shapes get different styles, so with no shape the toolkit's own look is used.
-    expect(jobs[0].input).toEqual({ media_url: FILE, replace: CAPTIONS.fixes });
+    expect(jobs[0].input).toEqual({ media_url: FILE, language: "en", replace: CAPTIONS.fixes });
   });
 
   test("captions the team typed itself still go to the caption route, the only one that takes text", async () => {
@@ -338,6 +341,7 @@ describe("a caption step in a run", () => {
     const { jobs } = await caption();
     expect(jobs[0].input).toEqual({
       media_url: FILE,
+      language: "en",
       settings: { style: "classic", font_size: 50 },
       replace: CAPTIONS.fixes,
     });

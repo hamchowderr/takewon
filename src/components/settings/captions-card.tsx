@@ -3,6 +3,9 @@
 import { api } from "@convex/_generated/api";
 import {
   CAPTION_SHAPES,
+  DEFAULT_SPOKEN_LANGUAGE,
+  DETECT_LANGUAGE,
+  SPOKEN_LANGUAGES,
   type CaptionLook,
   type CaptionSetup,
   type CaptionShape,
@@ -18,7 +21,14 @@ import { CaptionStyleGroups } from "@/components/automations/caption-style-picke
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TabsContent } from "@/components/ui/tabs";
-import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
@@ -84,8 +94,9 @@ function CaptionExample({
 }
 
 /**
- * Captions in Settings: words the transcript gets wrong, saved caption looks, and the
- * look each video shape gets. Every caption step uses them without being told.
+ * Captions in Settings: words the transcript gets wrong, saved caption looks, the look
+ * each video shape gets, and the language spoken in the team's videos. Every caption and
+ * transcribe step uses them without being told.
  */
 export function CaptionsCard({
   captions,
@@ -199,6 +210,7 @@ export function CaptionsCard({
           { id: "styles", label: "Styles" },
           { id: "shapes", label: "Style For Each Shape" },
           { id: "words", label: "Word Fixes" },
+          { id: "language", label: "Spoken Language" },
         ]}
       >
         <TabsContent value="styles">
@@ -375,6 +387,37 @@ export function CaptionsCard({
                 </Button>
               </div>
             )}
+          </SettingsSection>
+        </TabsContent>
+        <TabsContent value="language">
+          <SettingsSection
+            description="Transcripts and captions listen for this language. A step can still set its own."
+            aria-label="Spoken Language"
+          >
+            <SettingRow
+              label="Language spoken in your videos"
+              htmlFor="spoken-language"
+              description="Detecting it guesses from the first 30 seconds, so a video that opens on music can be heard as the wrong language."
+            >
+              <Select
+                value={shown.language ?? DEFAULT_SPOKEN_LANGUAGE}
+                disabled={!canEdit}
+                onValueChange={(language) => change({ language })}
+              >
+                <SelectTrigger id="spoken-language" className="w-56">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={DETECT_LANGUAGE}>Detect in each video</SelectItem>
+                  <SelectSeparator />
+                  {SPOKEN_LANGUAGES.map((language) => (
+                    <SelectItem key={language.code} value={language.code}>
+                      {language.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </SettingRow>
           </SettingsSection>
         </TabsContent>
       </SettingsTabs>

@@ -12,6 +12,7 @@
  * What a step sets on its own always wins over all of this.
  */
 import type { FileDetails } from "./details";
+import { isSpokenLanguage, spokenLanguageName, spokenLanguageOf } from "./spoken-language";
 
 /** The caption steps these apply to. */
 export const CAPTION_STEPS = ["video-caption", "media-generate-ass"] as const;
@@ -121,6 +122,11 @@ export interface CaptionSetup {
   styles: CaptionStyle[];
   /** Which style each shape gets, by name. A shape left out gets the built-in choice. */
   byShape: Partial<Record<CaptionShape, string>>;
+  /**
+   * The language spoken in the team's videos, which transcripts and captions listen for
+   * (spoken-language.ts): a code, or "auto" to detect it each time. Left out: English.
+   */
+  language?: string;
 }
 
 export const NO_CAPTION_SETUP: CaptionSetup = { fixes: [], styles: [], byShape: {} };
@@ -434,7 +440,9 @@ export function tidyCaptionSetup(
     if (!style) return fail(`There is no style called "${picked}".`);
     byShape[shape] = style.name;
   }
-  return { ok: true, setup: tidied };
+  if (setup.language === undefined) return { ok: true, setup: tidied };
+  if (!isSpokenLanguage(setup.language)) return fail("Pick the language spoken from the list.");
+  return { ok: true, setup: { ...tidied, language: setup.language } };
 }
 
 /** One line for the agent: what the team's captions do by themselves. */
@@ -449,5 +457,9 @@ export function captionSetupText(setup: CaptionSetup): string {
     setup.fixes.length > 0
       ? ` ${setup.fixes.length} word fixes from Settings are applied to every caption.`
       : "";
-  return `Caption steps style themselves from Settings: ${shapes}. To use another look, set ${CAPTION_STYLE_SETTING} to one of ${styles}; leave settings blank.${fixes}`;
+  const language = spokenLanguageOf(setup.language);
+  const hears = language
+    ? ` Videos are heard as ${spokenLanguageName(language)} unless a step sets its own language.`
+    : " The language spoken is detected in each video.";
+  return `Caption steps style themselves from Settings: ${shapes}. To use another look, set ${CAPTION_STYLE_SETTING} to one of ${styles}; leave settings blank.${fixes}${hears}`;
 }

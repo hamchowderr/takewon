@@ -142,6 +142,7 @@ test("the settings menu is short, and every app lives under Integrations", async
     "Styles",
     "Style For Each Shape",
     "Word Fixes",
+    "Spoken Language",
   ]);
   await slow(page, 1200);
   await page.getByRole("tab", { name: "Style For Each Shape" }).click();

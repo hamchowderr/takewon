@@ -1,9 +1,16 @@
-import { type Brand, unusableShareLink, withDownloadLinks } from "@takewon/automation-core";
+import {
+  type Brand,
+  HEARING_STEPS,
+  unusableShareLink,
+  withDownloadLinks,
+  withSpokenLanguage,
+} from "@takewon/automation-core";
 import { getStep, isTeamStepId, SAVED_LOOK_STEP, userInputSchema } from "@takewon/step-catalog";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { brandOfKit, resolveBrandKit } from "./brandKits";
+import { captionSetupOf } from "./captions";
 import { onOperatorToolkit } from "./edition";
 import { lookSettingFor, teamLooksOf } from "./looks";
 import { finishFromEarlier, reuseFor } from "./knownResults";
@@ -139,12 +146,18 @@ export async function enqueueJob(
   if (!connection) return { ok: false, code: "no_toolkit", message: "Connect a toolkit first." };
 
   // The speaker's cut-out made before for this video, so it is not made again.
-  const input = await withKeptMask(
+  const masked = await withKeptMask(
     ctx,
     args.organizationId,
     step.id,
     parsed.data as Record<string, unknown>,
   );
+  // A step that hears the video is told the language spoken in the team's videos: left to
+  // guess from the first 30 seconds, the speech model once heard an English talk with a
+  // music intro as Welsh, and the transcript never finished (spoken-language.ts).
+  const input = HEARING_STEPS.has(step.id)
+    ? withSpokenLanguage(step.id, masked, (await captionSetupOf(ctx, args.organizationId)).language)
+    : masked;
   // A file transcribed before with the same settings takes that result, not the toolkit's
   // time: the job starts as sent and its result is recorded at once (lib/knownResults.ts).
   const reuse = await reuseFor(ctx, args.organizationId, step.id, input);
