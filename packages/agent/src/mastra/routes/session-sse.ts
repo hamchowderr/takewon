@@ -8,7 +8,8 @@ import type { AgentControllerEvent, Session } from "@mastra/core/agent-controlle
  *
  * `decorate` lets a route enrich an event before it's sent; it may be async (an approval
  * preview fetched from a host service), and events still go out in the order they came.
- * `prelude` events go out before `run` starts. On client disconnect the run is aborted and forwarding stops.
+ * `prelude` events go out before `run` starts. On client disconnect forwarding stops and the run
+ * is aborted, unless it waits on an approval.
  *
  * `untilRunEnds` keeps the stream open after `run` resolves while the session's run is
  * still going, until it emits `agent_end` or `error`. Core 1.77's
@@ -68,11 +69,14 @@ export function sessionEventStream({
           }
         });
       });
-      // On client disconnect: stop forwarding, drop the subscription, abort the run.
+      // On client disconnect: stop forwarding, drop the subscription, abort the run. A run
+      // waiting on an approval is left waiting: the page went away (a reload), not the
+      // person's choice, and the reopened chat shows the card again (parked.ts) and answers
+      // it over /agent-controller/approve. Stop aborts it by its own route.
       signal?.addEventListener("abort", () => {
         closed = true;
         unsubscribe();
-        session.abort();
+        if (session.displayState.get().pendingApprovals.size === 0) session.abort();
       });
 
       for (const event of prelude) {

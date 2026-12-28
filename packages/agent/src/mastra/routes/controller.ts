@@ -19,6 +19,7 @@ import { TURN_USER_KEY } from "../lib/turn-user";
 import { resourceIdOf } from "./resource";
 import { sessionEventStream } from "./session-sse";
 import { streamBodyLimit, streamBodySchema, timeZone } from "./stream-body";
+import { parkedEvents, parkedQuestion, typedAnswer } from "./parked";
 import { sessionForRequest } from "./thread-session";
 import type { ScheduleRow } from "../tools/schedule";
 import { parseTry, TRY_KEY, type Trying } from "../lib/try-it";
@@ -159,12 +160,34 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
         if (!(await session.thread.list()).some((t) => t.id === threadId)) {
           return c.json({ error: "thread not found" }, 404);
         }
-        await session.thread.switch({ threadId });
+        // Switching to the thread the Session already holds would drop the question its
+        // run is parked on, which the message below may answer.
+        if (session.thread.getId() !== threadId) await session.thread.switch({ threadId });
       } else {
         await session.thread.create();
       }
       const activeThreadId = session.thread.requireId();
       const agentController = await deps.getAgentController();
+
+      // A run parked on a question takes no new message: core starts a run that ends at
+      // once, and the chat looks dead. A typed message is the answer to the waiting
+      // question instead (parked.ts), and the resumed run streams back here.
+      const waiting = messageFiles ? undefined : parkedQuestion(session, activeThreadId);
+      if (waiting) {
+        return sessionEventStream({
+          session,
+          signal: c.req.raw.signal,
+          decorate: approvalDecorator(deps, async () => agentController, resourceIdOf(c)),
+          prelude: [{ type: "__thread__", threadId: activeThreadId }],
+          untilRunEnds: true,
+          run: () =>
+            session.respondToToolSuspension({
+              resumeData: typedAnswer(waiting.toolName, text),
+              toolCallId: waiting.toolCallId,
+              requestContext,
+            }),
+        });
+      }
 
       return sessionEventStream({
         session,
@@ -219,7 +242,7 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
   // Agent Controller HITL: POST /agent-controller/approve resolves a parked tool-approval
   // gate. The matching /agent-controller/stream call is suspended at the gate; responding
   // here resumes it and the continuation events flow on that still-open SSE.
-  // Body: { decision, toolCallId }. `toolCallId` (from the `tool_approval_required`
+  // Body: { decision, toolCallId, stream? }. `toolCallId` (from the `tool_approval_required`
   // event) names the gate: core answers only the gate it names, so a missing or stale id
   // resolves nothing. Such an answer is a 409 carrying core's reason ('not_pending' |
   // 'stale_tool_call' | 'aborting'), never a silent `ok`.
@@ -227,7 +250,13 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
     method: "POST",
     handler: async (c) => {
       const body = await c.req
-        .json<{ decision?: unknown; toolCallId?: unknown; threadId?: unknown; try?: unknown }>()
+        .json<{
+          decision?: unknown;
+          toolCallId?: unknown;
+          threadId?: unknown;
+          try?: unknown;
+          stream?: unknown;
+        }>()
         .catch(() => undefined);
       const decision = body?.decision;
       if (
@@ -244,6 +273,21 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
       // A gate parked in a work thread is answered on that thread's Session.
       const target = await sessionForRequest(deps, resourceIdOf(c), body?.threadId, body?.try);
       if (!target) return c.json({ error: "thread not found" }, 404);
+      // A card shown again after a reload has no open stream for the rest of the run to
+      // travel on, so the client asks for it on this response (`stream: true`).
+      if (body?.stream === true) {
+        const { session } = target;
+        return sessionEventStream({
+          session,
+          signal: c.req.raw.signal,
+          decorate: approvalDecorator(deps, deps.getAgentController, resourceIdOf(c)),
+          untilRunEnds: true,
+          run: async () => {
+            const result = session.respondToToolApproval({ decision, toolCallId });
+            if (!result.accepted) throw new Error(`approval not accepted: ${result.reason}`);
+          },
+        });
+      }
       const result = target.session.respondToToolApproval({ decision, toolCallId });
       if (!result.accepted) {
         return c.json(
@@ -339,40 +383,24 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
     },
   }),
 
-  // What a work thread waits on, for a skin opening it: whether its run is going, and the
+  // What a thread waits on, for a skin opening it: whether its run is going, and the
   // approvals and questions it is parked on, as the same events the stream would have sent
-  // (so the engine folds them like live ones). An ordinary thread waits on nothing here.
+  // (so the engine folds them like live ones). A work thread has a Session of its own; any
+  // other thread's are on the user's Session while it holds that thread, so a reloaded
+  // chat gets its waiting question back (parked.ts).
   registerApiRoute("/agent-controller/threads/:id/pending", {
     method: "GET",
     handler: async (c) => {
       const threadId = c.req.param("id");
       const target = await sessionForRequest(deps, resourceIdOf(c), threadId, undefined);
       if (!target) return c.json({ error: "not found" }, 404);
-      if (!target.work) return c.json({ running: false, events: [] });
-      const state = target.session.displayState.get();
+      const { session } = target;
+      if (!target.work && session.thread.getId() !== threadId) {
+        return c.json({ running: false, events: [] });
+      }
       const decorate = approvalDecorator(deps, deps.getAgentController, resourceIdOf(c));
-      const events: unknown[] = [];
-      for (const a of state.pendingApprovals.values()) {
-        if (a.threadId && a.threadId !== threadId) continue;
-        events.push(
-          await decorate({
-            type: "tool_approval_required",
-            toolCallId: a.toolCallId,
-            toolName: a.toolName,
-            args: a.args,
-          }),
-        );
-      }
-      for (const s of state.pendingSuspensions.values()) {
-        events.push({
-          type: "tool_suspended",
-          toolCallId: s.toolCallId,
-          toolName: s.toolName,
-          args: s.args,
-          suspendPayload: s.suspendPayload,
-        });
-      }
-      return c.json({ running: state.isRunning, events });
+      const events = await parkedEvents(session, threadId, decorate);
+      return c.json({ running: session.displayState.get().isRunning, events });
     },
   }),
 
