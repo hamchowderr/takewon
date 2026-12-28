@@ -10,7 +10,7 @@
 // calling the built-in submit_plan.
 // ──────────────────────────────────────────────────────────────────────────
 
-import type { AgentControllerEvent } from "@mastra/core/agent-controller";
+import type { AgentControllerEvent, Session as AgentSession } from "@mastra/core/agent-controller";
 import { RequestContext } from "@mastra/core/request-context";
 import { registerApiRoute } from "@mastra/core/server";
 import { CONNECTORS_OFF_KEY, readConnectorsOff } from "../lib/connectors-off";
@@ -144,28 +144,8 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
       const target = await sessionForRequest(deps, resourceIdOf(c), threadId, trying);
       if (!target) return c.json({ error: "thread not found" }, 404);
       const { session } = target;
-      // Resume the given thread, or start a fresh thread when none is sent. No
-      // placeholder title — the sidebar derives the display title from the first
-      // user message (chat-app convention) until AI titling lands (see 698.11).
-      if (target.work) {
-        // Its run belongs to the thread; a second message would cut in on it.
-        if (session.displayState.get().isRunning) {
-          return c.json({ error: "this thread is still working" }, 409);
-        }
-        if (session.thread.getId() !== threadId && threadId) {
-          await session.thread.switch({ threadId });
-        }
-      } else if (threadId) {
-        // Only this user's own threads can be resumed.
-        if (!(await session.thread.list()).some((t) => t.id === threadId)) {
-          return c.json({ error: "thread not found" }, 404);
-        }
-        // Switching to the thread the Session already holds would drop the question its
-        // run is parked on, which the message below may answer.
-        if (session.thread.getId() !== threadId) await session.thread.switch({ threadId });
-      } else {
-        await session.thread.create();
-      }
+      const refused = await bindThread(session, target.work, threadId);
+      if (refused) return c.json({ error: refused.error }, refused.status);
       const activeThreadId = session.thread.requireId();
       const agentController = await deps.getAgentController();
 
@@ -180,12 +160,7 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
           decorate: approvalDecorator(deps, async () => agentController, resourceIdOf(c)),
           prelude: [{ type: "__thread__", threadId: activeThreadId }],
           untilRunEnds: true,
-          run: () =>
-            session.respondToToolSuspension({
-              resumeData: typedAnswer(waiting.toolName, text),
-              toolCallId: waiting.toolCallId,
-              requestContext,
-            }),
+          run: () => answerWithText(session, waiting, text, requestContext),
         });
       }
 
@@ -490,3 +465,51 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
     },
   }),
 ];
+
+/**
+ * Point the Session at the thread a message is for: the given thread, or a fresh one when
+ * none is sent (no placeholder title: the sidebar derives it from the first message).
+ * Returns why it can't, or nothing when the Session is ready.
+ */
+async function bindThread(
+  session: AgentSession,
+  work: boolean,
+  threadId: string | undefined,
+): Promise<{ error: string; status: 404 | 409 } | undefined> {
+  if (work) {
+    // Its run belongs to the thread; a second message would cut in on it.
+    if (session.displayState.get().isRunning) {
+      return { error: "this thread is still working", status: 409 };
+    }
+    if (threadId && session.thread.getId() !== threadId) {
+      await session.thread.switch({ threadId });
+    }
+    return undefined;
+  }
+  if (!threadId) {
+    await session.thread.create();
+    return undefined;
+  }
+  // Only this user's own threads can be resumed.
+  if (!(await session.thread.list()).some((t) => t.id === threadId)) {
+    return { error: "thread not found", status: 404 };
+  }
+  // Switching to the thread the Session already holds would drop the question its run is
+  // parked on, which the message may answer.
+  if (session.thread.getId() !== threadId) await session.thread.switch({ threadId });
+  return undefined;
+}
+
+/** A typed message answers the question its run is parked on (parked.ts). */
+function answerWithText(
+  session: AgentSession,
+  waiting: { toolCallId: string; toolName: string },
+  text: string,
+  requestContext: Parameters<AgentSession["respondToToolSuspension"]>[0]["requestContext"],
+) {
+  return session.respondToToolSuspension({
+    resumeData: typedAnswer(waiting.toolName, text),
+    toolCallId: waiting.toolCallId,
+    requestContext,
+  });
+}
