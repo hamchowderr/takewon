@@ -7,7 +7,7 @@ import { workingAutomationOf } from "./session-store";
 export const listUploads = createTool({
   id: "list_uploads",
   description:
-    "The team's uploaded files, newest first: name, kind of file and length. Use it to pick a file to try an automation on.",
+    "The team's uploaded files, newest first: name, kind of file and length. Use it to offer the person their files as ask_user options when they need to pick which to use, and to find the file to try an automation on.",
   inputSchema: z.object({}),
   outputSchema: z.object({
     uploads: z.array(

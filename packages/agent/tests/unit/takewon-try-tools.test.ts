@@ -7,6 +7,7 @@ import { checkRun } from "../../src/mastra/takewon/run-tools";
 import { runReport } from "../../src/mastra/takewon/run-tools";
 import { tryAutomation } from "../../src/mastra/takewon/run-tools";
 import { listUploads } from "../../src/mastra/takewon/run-tools";
+import { TAKEWON_INSTRUCTIONS } from "../../src/mastra/takewon/tools";
 
 /**
  * The tools the agent uses to try an automation before it offers to switch it on. Convex
@@ -104,6 +105,18 @@ describe("list_uploads", () => {
       ],
     });
     expect(calls[0]?.args).toEqual({ organizationId: "team_1" });
+  });
+
+  it("is what the agent offers as choices when it asks which file to use", () => {
+    // Asking "which file?" must show the team's own files, not a blank text box.
+    const rule = TAKEWON_INSTRUCTIONS.split("\n").find((line) =>
+      line.includes("which of the team's files to use"),
+    );
+    expect(rule).toContain("call list_uploads first and ask with ask_user");
+    expect(rule).toContain("selectionMode multi_select");
+    // The try no longer quietly takes the newest file when there is a choice to make.
+    expect(TAKEWON_INSTRUCTIONS).not.toContain("the newest it would take");
+    expect(TAKEWON_INSTRUCTIONS).toContain("the team has more than one upload, ask which");
   });
 });
 

@@ -233,6 +233,36 @@ export function AskUserPrompt({
   const toggle = (label: string) =>
     setPicked((cur) => (cur.includes(label) ? cur.filter((l) => l !== label) : [...cur, label]));
 
+  // Typing is always possible, also under choices (like an "Other" row), so the
+  // person is never limited to the options the agent thought of.
+  const typedAnswer = (
+    <div className="flex items-end gap-2">
+      <Textarea
+        ref={inputRef}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            submitText();
+          }
+        }}
+        rows={1}
+        placeholder={hasOptions ? 'Or type your own answer…' : 'Type your answer…'}
+        className="min-h-9 flex-1 resize-none bg-background"
+      />
+      <button
+        type="button"
+        onClick={submitText}
+        disabled={!text.trim()}
+        aria-label={hasOptions ? 'Send typed answer' : undefined}
+        className="shrink-0 rounded-lg bg-primary px-3 py-2 font-medium text-primary-foreground text-sm transition-[opacity,scale] active:scale-[0.96] disabled:opacity-50"
+      >
+        Send
+      </button>
+    </div>
+  );
+
   return (
     // Concentric radii: outer rounded-xl (12px), inner controls rounded-lg (8px) — matches GoalCard.
     <div className="my-3 rounded-xl border border-border bg-card p-4 text-pretty shadow-[var(--shadow-float)]">
@@ -301,32 +331,9 @@ export function AskUserPrompt({
             </div>
           )
         ) : (
-          // free-text: Enter sends, Shift+Enter for a newline.
-          <div className="flex items-end gap-2">
-            <Textarea
-              ref={inputRef}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  submitText();
-                }
-              }}
-              rows={1}
-              placeholder="Type your answer…"
-              className="min-h-9 flex-1 resize-none bg-background"
-            />
-            <button
-              type="button"
-              onClick={submitText}
-              disabled={!text.trim()}
-              className="shrink-0 rounded-lg bg-primary px-3 py-2 font-medium text-primary-foreground text-sm transition-[opacity,scale] active:scale-[0.96] disabled:opacity-50"
-            >
-              Send
-            </button>
-          </div>
+          typedAnswer
         )}
+        {hasOptions && <div className="mt-3">{typedAnswer}</div>}
       </div>
     </div>
   );

@@ -70,6 +70,50 @@ describe("a question the agent asks", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send (2)" }));
     expect(onAnswer).toHaveBeenCalledWith(["TikTok", "Instagram"], "c3");
   });
+
+  test("with choices still takes a typed answer, for a file that isn't offered", async () => {
+    const onAnswer = vi.fn();
+    render(
+      <AskUserPrompt
+        suspension={{
+          toolCallId: "c4",
+          toolName: "ask_user",
+          question: "Which recordings should I use?",
+          selectionMode: "multi_select",
+          options: [
+            { label: "lesson-12.mp4", description: "video, 41 min" },
+            { label: "lesson-11.mp4", description: "video, 38 min" },
+          ],
+        }}
+        onAnswer={onAnswer}
+      />,
+    );
+    // The choices are there, and so is a box to type into.
+    expect(screen.getByRole("button", { name: "lesson-12.mp4" })).toBeTruthy();
+    const box = screen.getByPlaceholderText("Or type your own answer…");
+    const sendTyped = screen.getByRole("button", { name: "Send typed answer" });
+    expect(sendTyped.hasAttribute("disabled")).toBe(true);
+    await userEvent.type(box, "the one from last Tuesday{Enter}");
+    expect(onAnswer).toHaveBeenCalledWith("the one from last Tuesday", "c4");
+  });
+
+  test("a single-choice question also has the box, and a click still answers", async () => {
+    const onAnswer = vi.fn();
+    render(
+      <AskUserPrompt
+        suspension={{
+          toolCallId: "c5",
+          toolName: "ask_user",
+          question: "Which file?",
+          options: [{ label: "talk.mp4" }],
+        }}
+        onAnswer={onAnswer}
+      />,
+    );
+    expect(screen.getByPlaceholderText("Or type your own answer…")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "talk.mp4" }));
+    expect(onAnswer).toHaveBeenCalledWith("talk.mp4", "c5");
+  });
 });
 
 describe("the goal card", () => {
