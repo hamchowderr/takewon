@@ -412,6 +412,8 @@ export const captionSetupValidator = v.object({
     wide: v.optional(v.string()),
     square: v.optional(v.string()),
   }),
+  // The language spoken in the team's videos, or "auto" (automation-core spoken-language.ts).
+  language: v.optional(v.string()),
 });
 
 /** A team's Motion settings: the preset picked, its style as changed, and the names shown. */

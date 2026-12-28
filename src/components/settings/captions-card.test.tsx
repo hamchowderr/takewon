@@ -6,12 +6,13 @@ import {
   NO_CAPTION_SETUP,
 } from "@takewon/automation-core";
 import { fireEvent, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { type TeamCaptions } from "@/components/automations/caption-style-picker";
 import { NodePanel } from "@/components/automations/node-panel";
 import { mutationOf, resetConvex } from "@/test/convex";
-import { openTab, renderInApp, TEAM } from "@/test/render";
+import { openTab, pick, renderInApp, TEAM } from "@/test/render";
 
 import { CaptionPreview } from "./caption-preview";
 import { CaptionsCard } from "./captions-card";
@@ -50,6 +51,7 @@ describe("Captions in Settings", () => {
       "Styles",
       "Style For Each Shape",
       "Word Fixes",
+      "Spoken Language",
     ]);
     expect(screen.getByRole("tab", { name: "Styles" })).toHaveAttribute("aria-selected", "true");
     // Only the open tab's settings are on screen; Save stays below whichever is open.
@@ -189,6 +191,34 @@ describe("Captions in Settings", () => {
     const editor = screen.getByRole("group", { name: "Change Night Shift" });
     fireEvent.change(within(editor).getByLabelText("Name"), { target: { value: "clean" } });
     expect(screen.getByText("Another style has this name.")).toBeInTheDocument();
+  });
+
+  test("hears videos in English until another spoken language is picked, and saves it", async () => {
+    const user = userEvent.setup();
+    const save = mutationOf(api.team.teamSettings.setCaptions);
+    card();
+    await openTab("Spoken Language");
+    expect(window.location.search).toBe("?tab=language");
+    const language = screen.getByRole("combobox", { name: "Language spoken in your videos" });
+    expect(language).toHaveTextContent("English");
+    await pick(user, language, "Spanish");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(save).toHaveBeenCalledWith({
+      organizationId: TEAM.id,
+      captions: { ...NO_CAPTION_SETUP, language: "es" },
+    });
+  });
+
+  test("a team with videos in many languages can have it detected in each one", async () => {
+    const user = userEvent.setup();
+    const save = mutationOf(api.team.teamSettings.setCaptions);
+    card({ ...OURS, language: "de" });
+    await openTab("Spoken Language");
+    const language = screen.getByRole("combobox", { name: "Language spoken in your videos" });
+    expect(language).toHaveTextContent("German");
+    await pick(user, language, "Detect in each video");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(save.mock.calls[0][0].captions).toEqual({ ...OURS, language: "auto" });
   });
 
   test("someone who cannot change them sees them and is told why", async () => {

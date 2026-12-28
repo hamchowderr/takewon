@@ -46,7 +46,15 @@ test("an owner sets word fixes, a style and a style per shape, and caption steps
   await page.getByLabel("Word 2 heard as").fill("otaku");
   await page.getByLabel("Word 2 written as").fill("Otaku Solutions");
 
-  // A style of the team's own, started from Karaoke. The words typed on the other tab wait.
+  // The language spoken in the team's videos, which every transcript and caption is told:
+  // English until another is picked, so a music intro is never heard as another language.
+  await tab(page, "Spoken Language");
+  const spoken = page.getByRole("combobox", { name: "Language spoken in your videos" });
+  await expect(spoken).toHaveText("English");
+  await spoken.click();
+  await page.getByRole("option", { name: "Spanish", exact: true }).click();
+
+  // A style of the team's own, started from Karaoke. The words typed on the other tabs wait.
   await tab(page, "Styles");
   // Pointing at a style plays it beside the styles, the clip the toolkit made with it.
   const example = page.locator("figure[data-example]");
@@ -88,6 +96,10 @@ test("an owner sets word fixes, a style and a style per shape, and caption steps
   await expect(page.getByRole("combobox", { name: "Vertical videos" })).toHaveText("Night Shift");
   await tab(page, "Word Fixes");
   await expect(page.getByLabel("Word 2 written as")).toHaveValue("Otaku Solutions");
+  await tab(page, "Spoken Language");
+  await expect(page.getByRole("combobox", { name: "Language spoken in your videos" })).toHaveText(
+    "Spanish",
+  );
   await tab(page, "Styles");
   await expect(page.getByRole("button", { name: "Night Shift", exact: true })).toBeVisible();
   if (process.env.RECORD === "1") {

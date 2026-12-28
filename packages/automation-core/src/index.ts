@@ -58,6 +58,7 @@ export * from "./moments-reply";
 export * from "./screens";
 export * from "./subtitles";
 export * from "./translation";
+export * from "./spoken-language";
 export * from "./translated-captions";
 export * from "./plans";
 export * from "./content-goals";
