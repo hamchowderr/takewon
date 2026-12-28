@@ -55,7 +55,7 @@ import {
   triggerSetOf,
 } from "./editor-triggers";
 import { shownEdgesOf, shownNodesOf } from "./editor-shown";
-import { addOperation, connectEndFrom, type Shortcut, shortcutOf } from "./editor-keys";
+import { addOperation, connectEndFrom, lastStepOf, type Shortcut, shortcutOf } from "./editor-keys";
 import { useEditorActions } from "./use-editor-actions";
 import { FIT_VIEW } from "./flow-edge";
 import { canvasEdge } from "./flow-layout";
@@ -418,7 +418,8 @@ export function useAutomationEditor(automation: Loaded) {
     const onLine =
       insertOn && draft.nodes.some((node) => node.id === insertOn.target) ? insertOn : null;
     const chosen = chosenSteps();
-    change([addOperation({ type, id, onLine, selected, several, onWay, chosen })], {
+    const last = lastStepOf(draft.nodes, draft.edges);
+    change([addOperation({ type, id, onLine, selected, several, onWay, chosen, last })], {
       select: id,
     });
     setInsertOn(null);
