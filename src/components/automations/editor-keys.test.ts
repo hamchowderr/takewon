@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addOperation, connectEndFrom, shortcutOf } from "./editor-keys";
+import { addOperation, connectEndFrom, lastStepOf, shortcutOf } from "./editor-keys";
 
 const press = (key: string, more: Partial<KeyboardEvent> = {}) => ({
   key,
@@ -94,5 +94,46 @@ describe("addOperation", () => {
     expect(
       addOperation({ ...base, selected: { id: "a", type: "step" }, chosen: ["a", "b", "c"] }),
     ).toEqual({ op: "add", type: "cut", id: "cut_2", after: "a", join: ["b", "c"] });
+  });
+
+  it("goes after the step the flow ends on when nothing is chosen", () => {
+    expect(addOperation({ ...base, last: "caption" }).after).toBe("caption");
+  });
+
+  it("follows the chosen step or trigger over the last step", () => {
+    expect(
+      addOperation({ ...base, selected: { id: "a", type: "step" }, chosen: ["a"], last: "z" })
+        .after,
+    ).toBe("a");
+    const trigger = { id: "__trigger_1", type: "trigger" };
+    expect(addOperation({ ...base, selected: trigger, last: "z" }).after).toBeUndefined();
+  });
+});
+
+describe("lastStepOf", () => {
+  const at = (id: string, x: number, y = 0) => ({ id, position: { x, y } });
+
+  it("finds nothing on an empty canvas", () => {
+    expect(lastStepOf([], [])).toBeUndefined();
+  });
+
+  it("is the step nothing runs after", () => {
+    const nodes = [at("clean", 220), at("caption", 440)];
+    expect(lastStepOf(nodes, [{ source: "clean" }])).toBe("caption");
+  });
+
+  it("doesn't count a line taken only when a step fails", () => {
+    const nodes = [at("clean", 220), at("caption", 440), at("alert", 440, 160)];
+    const edges = [{ source: "clean" }, { source: "caption", branch: "failed" }];
+    expect(lastStepOf(nodes, edges)).toBe("caption");
+  });
+
+  it("takes the end furthest along when the flow splits", () => {
+    const nodes = [at("if", 220), at("yes", 440, -80), at("no", 660, 80)];
+    const edges = [
+      { source: "if", branch: "yes" },
+      { source: "if", branch: "no" },
+    ];
+    expect(lastStepOf(nodes, edges)).toBe("no");
   });
 });
