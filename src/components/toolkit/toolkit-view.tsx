@@ -319,11 +319,17 @@ export function TeamJobs({ activity, now }: { activity: Activity | undefined; no
         <div className="grid gap-0.5">
           <h2 className="text-base font-semibold">Your team&apos;s jobs now</h2>
           <p className="text-muted-foreground text-sm">
-            Up to {activity.limit} go to the toolkit at once. Change it in{" "}
-            <Link href="/settings/toolkit" className="underline underline-offset-2">
-              Settings, under Runs
-            </Link>
-            .
+            Up to {activity.limit} go to the toolkit at once.
+            {activity.canChangeLimit && (
+              <>
+                {" "}
+                Change it in{" "}
+                <Link href="/settings/toolkit" className="underline underline-offset-2">
+                  Settings &gt; Toolkit, under Runs
+                </Link>
+                .
+              </>
+            )}
           </p>
         </div>
         <p className="text-muted-foreground text-sm" data-testid="last-day">
