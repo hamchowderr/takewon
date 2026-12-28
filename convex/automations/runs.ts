@@ -282,24 +282,7 @@ export async function cancelRun(ctx: MutationCtx, run: Doc<"runs">): Promise<voi
   for (const step of steps) {
     if (step.status === "running" && step.childRunId) waitedOn.push(step.childRunId);
     if (step.status === "done" || step.status === "failed" || step.status === "skipped") continue;
-    for (const jobId of step.jobIds) {
-      const job = await ctx.db.get(jobId);
-      if (!job || job.status === "done" || job.status === "failed") continue;
-      // A job the toolkit already has ends here too, so it stops counting toward the
-      // team's jobs at once. Otherwise a job that hangs on the toolkit would hold its slot,
-      // and the team's next runs would wait, until the dashboard gives up on it hours later.
-      // Its result, if one ever comes, is not used.
-      const sent = job.status === "running" || job.dispatchedAt !== undefined;
-      if (sent) await stopOnToolkit(ctx, job);
-      await ctx.db.patch(jobId, {
-        status: "failed",
-        error: sent
-          ? "The run was stopped while the toolkit worked on this job, so its result is not used."
-          : "The run was cancelled before this job was sent.",
-        finishedAt: now,
-      });
-      await releaseEndedJob(ctx, jobId);
-    }
+    await endJobsOf(ctx, step, now);
     await ctx.db.patch(step._id, { status: "skipped", finishedAt: now });
   }
   await ctx.db.patch(run._id, { status: "cancelled", finishedAt: now });
@@ -309,6 +292,28 @@ export async function cancelRun(ctx: MutationCtx, run: Doc<"runs">): Promise<voi
   }
   await runEnded(ctx, run, "cancelled", null, advance);
   await pump(ctx, run.organizationId);
+}
+
+/** Ends a stopped run step's jobs that are still waiting or on the toolkit. */
+async function endJobsOf(ctx: MutationCtx, step: Doc<"runSteps">, now: number): Promise<void> {
+  for (const jobId of step.jobIds) {
+    const job = await ctx.db.get(jobId);
+    if (!job || job.status === "done" || job.status === "failed") continue;
+    // A job the toolkit already has ends here too, so it stops counting toward the
+    // team's jobs at once. Otherwise a job that hangs on the toolkit would hold its slot,
+    // and the team's next runs would wait, until the dashboard gives up on it hours later.
+    // Its result, if one ever comes, is not used.
+    const sent = job.status === "running" || job.dispatchedAt !== undefined;
+    if (sent) await stopOnToolkit(ctx, job);
+    await ctx.db.patch(jobId, {
+      status: "failed",
+      error: sent
+        ? "The run was stopped while the toolkit worked on this job, so its result is not used."
+        : "The run was cancelled before this job was sent.",
+      finishedAt: now,
+    });
+    await releaseEndedJob(ctx, jobId);
+  }
 }
 
 /** Fires when a Wait step's time is up, and lets the run carry on. */
