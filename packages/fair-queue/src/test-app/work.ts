@@ -77,3 +77,8 @@ export const status = queryGeneric({
   args: { key: v.string() },
   handler: async (ctx, args) => await queue.status(ctx, args.key),
 });
+
+export const items = queryGeneric({
+  args: { after: v.optional(v.number()), limit: v.number() },
+  handler: async (ctx, args) => await queue.listItems(ctx, args),
+});

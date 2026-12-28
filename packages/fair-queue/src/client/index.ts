@@ -18,6 +18,8 @@ export type QueueStatus = FunctionReturnType<Api["queue"]["status"]>;
 
 /** The id of one piece of work in the queue, to release when it is done. */
 export type ItemId = string;
+/** One item as `listItems` gives it. */
+export type QueueItem = FunctionReturnType<Api["queue"]["listItems"]>[number];
 
 /**
  * The arguments the queue calls your start mutation with: the item's id, to release it
@@ -103,6 +105,17 @@ export class FairQueue {
   /** Sets the most all keys together may have running at once, or null for no total. */
   async setGlobalLimit(ctx: RunMutation, limit: number | null): Promise<void> {
     await ctx.runMutation(this.component.queue.setGlobalLimit, { limit });
+  }
+
+  /**
+   * Every item, waiting or running, oldest first, up to `limit` at a time. Pass the last
+   * item's `createdAt` as `after` for the next page.
+   */
+  async listItems(ctx: RunQuery, options: { after?: number; limit: number }): Promise<QueueItem[]> {
+    return await ctx.runQuery(this.component.queue.listItems, {
+      limit: options.limit,
+      ...(options.after !== undefined ? { after: options.after } : {}),
+    });
   }
 
   /** How much a key has running and waiting, and the shared total. */

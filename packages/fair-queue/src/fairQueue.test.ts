@@ -104,6 +104,22 @@ describe("fair queue", () => {
     expect(await t.query(work.started, {})).toEqual(["old-1", "new-1", "other-1"]);
   });
 
+  test("lists every item, waiting or running, oldest first, a page at a time", async () => {
+    const t = backend();
+    for (const label of ["a", "b", "c"]) await t.mutation(work.add, { key: "k", label });
+    type Item = { key: string; running: boolean; context: { label: string }; createdAt: number };
+    const first: Item[] = await t.query(work.items, { limit: 2 });
+    expect(first.map((item) => [item.context.label, item.running])).toEqual([
+      ["a", true],
+      ["b", false],
+    ]);
+    const rest: Item[] = await t.query(work.items, { after: first[1]!.createdAt, limit: 2 });
+    expect(rest.map((item) => item.context.label)).toEqual(["c"]);
+    await t.mutation(work.done, { label: "a" });
+    const left: Item[] = await t.query(work.items, { limit: 10 });
+    expect(left.map((item) => item.key)).toEqual(["k", "k"]);
+  });
+
   test("a limit below 1 is refused", async () => {
     const t = backend();
     await expect(t.mutation(work.add, { key: "k", label: "x", limit: 0 })).rejects.toThrow(/limit/);

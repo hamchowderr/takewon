@@ -16,6 +16,14 @@ crons.interval(
   internal.automations.jobs.checkLate,
   {},
 );
+// Frees places in the toolkit queues held by jobs that ended or are gone, in case a job's
+// own release was lost, so a team is never left waiting at its limit for nothing.
+crons.interval(
+  "free places of ended toolkit jobs",
+  { minutes: 1 },
+  internal.automations.jobs.freePlaces,
+  {},
+);
 crons.interval(
   "stop jobs that waited too long",
   { minutes: 10 },

@@ -320,6 +320,33 @@ export async function releaseEndedJob(ctx: MutationCtx, jobId: Id<"jobs">): Prom
   await ctx.db.patch(job._id, { queueItemId: undefined });
 }
 
+// Queue items looked at in one pass of the check below; a full page goes on in the next.
+const PLACES_PER_PASS = 200;
+
+/**
+ * Frees every place in a toolkit queue whose job is done, failed or gone. A job's place is
+ * freed when it ends (jobs.releasePlace), but if that is lost the place stays taken and the
+ * team's other jobs wait for ever, so this runs every minute as the back-up. Returns where
+ * the next page starts, or null when the whole queue was looked at.
+ */
+export async function freeEndedPlaces(
+  ctx: MutationCtx,
+  shared: boolean,
+  after?: number,
+): Promise<number | null> {
+  const queue = queueOf(shared);
+  const items = await queue.listItems(ctx, { after, limit: PLACES_PER_PASS });
+  for (const item of items) {
+    const jobId = (item.context as { jobId?: string } | null)?.jobId;
+    const id = jobId ? ctx.db.normalizeId("jobs", jobId) : null;
+    const job = id ? await ctx.db.get(id) : null;
+    if (job && job.status !== "done" && job.status !== "failed") continue;
+    await queue.release(ctx, item.itemId);
+    if (job?.queueItemId === item.itemId) await ctx.db.patch(job._id, { queueItemId: undefined });
+  }
+  return items.length < PLACES_PER_PASS ? null : items[items.length - 1]!.createdAt;
+}
+
 /**
  * Puts the team's new jobs in line. The queue sends each job once the team is under its
  * limit on jobs at once and, on the operator's toolkit, once it is the team's turn among
