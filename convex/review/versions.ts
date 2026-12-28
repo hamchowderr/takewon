@@ -64,7 +64,7 @@ export const list = query({
         return {
           _id: version._id,
           number: version.number,
-          at: version._creationTime,
+          at: version.updatedAt ?? version._creationTime,
           source: version.source,
           restoredFrom: version.restoredFrom ?? null,
           byName: version.byName,

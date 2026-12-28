@@ -47,8 +47,8 @@ test("a clip cut for TikTok says so everywhere it shows", async ({ page }) => {
   await page.locator(".react-flow__node-trigger").click();
   await page.getByRole("combobox", { name: "What starts it" }).click();
   await page.getByRole("option", { name: "New upload", exact: true }).click();
-  await page.getByRole("button", { name: /^Save/ }).click();
-  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  // The editor saves by itself a moment after each change.
+  await expect(page.locator("[data-save-status]")).toHaveText("Saved");
   await page.locator("#automation-on").click();
   await expect(page.getByText("On", { exact: true })).toBeVisible();
   const automation = page.url();

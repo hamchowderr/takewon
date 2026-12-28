@@ -4,7 +4,7 @@ import { type AutomationDraft, canonical, triggersOf } from "@takewon/automation
 import { TRIGGER_LABELS } from "@/lib/automations";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "@/lib/catalog";
@@ -13,7 +13,17 @@ import { type TriggerSet } from "./editor-triggers";
 import type { Loaded } from "./use-automation-editor";
 import { TRIGGER_ID } from "./node-look";
 
-/** What the editor's Save, Publish, Discard, the on/off switch and Run now do. */
+/** How long after the last change the editor saves by itself. */
+export const AUTOSAVE_AFTER_MS = 1000;
+
+/** What the editor shows beside the name: whether its changes are kept yet. */
+export type SaveStatus = "saving" | "saved" | "draft-saved" | "failed";
+
+/**
+ * What the editor's saving, Publish, Discard, the on/off switch and Run now do. Changes
+ * save by themselves a moment after the last one, the way n8n's editor does: into the
+ * draft while the automation is on, so nothing live changes until Publish.
+ */
 export function useEditorActions({
   automation,
   draft,
@@ -42,38 +52,69 @@ export function useEditorActions({
   const publish = useMutation(api.automations.automations.publish);
   const discardDraft = useMutation(api.automations.automations.discardDraft);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // The last "cannot run yet" said, so saving by itself does not say it again each time.
+  const warned = useRef<string | null>(null);
 
-  async function persist(quiet = false): Promise<boolean> {
+  async function persist(): Promise<boolean> {
     if (!dirty) return true;
+    setSaving(true);
     try {
       const result = await save({ automationId: automation._id, ...draft });
       setSavedJson(canonical(draft));
-      if (quiet) return true;
-      if (result.links) {
-        // A loop or a deleted automation shows nowhere on this canvas, so it is said here.
+      setFailed(false);
+      // A loop or a deleted automation shows nowhere on this canvas, so it is said here.
+      const warning = result.links ?? null;
+      if (warning && warning !== warned.current) {
         toast.warning(
           result.draft ? "Draft saved, but it cannot run yet" : "Saved, but it cannot run yet",
-          {
-            description: result.links,
-          },
-        );
-      } else if (result.draft) {
-        toast.success(
-          automation.enabled
-            ? "Draft saved. The live version keeps running until you publish."
-            : "Draft saved.",
+          { description: warning },
         );
       } else if (automation.enabled && !result.enabled) {
         toast.warning(`Saved and switched off. ${result.problem ?? ""}`);
-      } else {
-        toast.success("Saved");
       }
+      warned.current = warning;
       return true;
     } catch (caught) {
-      toast.error(errorMessage(caught, "The automation could not be saved. Try again."));
+      setFailed(true);
+      toast.error(
+        errorMessage(
+          caught,
+          "Your changes could not be saved. They are tried again on your next change.",
+        ),
+      );
       return false;
+    } finally {
+      setSaving(false);
     }
   }
+
+  // Saves a moment after the last change. Each change starts the wait again, so dragging a
+  // step or typing a name saves once, when it stops; a save under way is let finish first.
+  const latest = useRef(persist);
+  const dirtyNow = useRef(dirty);
+  useEffect(() => {
+    latest.current = persist;
+    dirtyNow.current = dirty;
+  });
+  const draftJson = canonical(draft);
+  useEffect(() => {
+    if (!dirty || saving) return;
+    const timer = setTimeout(() => void latest.current(), AUTOSAVE_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [draftJson, dirty, saving]);
+
+  // Leaving the editor (a link, the back arrow, the browser's Back) saves what is left.
+  useEffect(
+    () => () => {
+      if (dirtyNow.current) void latest.current();
+    },
+    [],
+  );
+
+  const status: SaveStatus =
+    failed && dirty ? "failed" : dirty || saving ? "saving" : hasDraft ? "draft-saved" : "saved";
 
   async function withBusy(work: () => Promise<void>) {
     setBusy(true);
@@ -84,16 +125,12 @@ export function useEditorActions({
     }
   }
 
-  const onSave = () => withBusy(async () => void (await persist()));
-  /** Saves, then does `after` only if the save went through. */
-  const onSaveThen = (after: () => void) =>
-    withBusy(async () => {
-      if (await persist()) after();
-    });
+  /** Saves straight away instead of waiting: Enter in the name, or trying again. */
+  const onSaveNow = () => void persist();
 
   const onPublish = () =>
     withBusy(async () => {
-      if (!(await persist(true))) return;
+      if (!(await persist())) return;
       try {
         await publish({ automationId: automation._id });
         toast.success(automation.enabled ? "Published. This version is live now." : "Published.");
@@ -117,7 +154,7 @@ export function useEditorActions({
 
   const onToggle = (enabled: boolean) =>
     withBusy(async () => {
-      if (!(await persist(true))) return;
+      if (!(await persist())) return;
       try {
         await setEnabled({ automationId: automation._id, enabled });
       } catch (caught) {
@@ -128,7 +165,7 @@ export function useEditorActions({
   // With several triggers, which one's steps Run now runs.
   const [runTrigger, setRunTrigger] = useState<string>(TRIGGER_ID);
   async function onRun(fileUrl?: string, uploadId?: Id<"uploads">) {
-    if (!(await persist(true))) return;
+    if (!(await persist())) return;
     const triggerId = several && runTrigger !== TRIGGER_ID ? runTrigger : undefined;
     const runId = await runNow({
       automationId: automation._id,
@@ -164,8 +201,9 @@ export function useEditorActions({
 
   return {
     busy,
-    onSave,
-    onSaveThen,
+    saving,
+    status,
+    onSaveNow,
     onPublish,
     onDiscard,
     onToggle,

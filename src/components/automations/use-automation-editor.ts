@@ -185,8 +185,6 @@ export function useAutomationEditor(automation: Loaded) {
   // The version triggers run. It differs from the canvas while there is a draft.
   const live = (automation.live as AutomationDraft | null) ?? null;
   const hasDraft = live !== null;
-  // Saving goes to a draft while the automation is on, or once it has one.
-  const drafting = hasDraft || automation.enabled;
   const draftShown = hasDraft || (automation.enabled && dirty);
 
   const [tab, setTab] = useState("editor");
@@ -460,8 +458,9 @@ export function useAutomationEditor(automation: Loaded) {
 
   const {
     busy,
-    onSave,
-    onSaveThen,
+    saving,
+    status,
+    onSaveNow,
     onPublish,
     onDiscard,
     onToggle,
@@ -504,7 +503,9 @@ export function useAutomationEditor(automation: Loaded) {
     search,
     setSearch,
     busy,
-    onSaveThen,
+    saving,
+    status,
+    onSaveNow,
     runOpen,
     setRunOpen,
     stepNodes,
@@ -521,7 +522,6 @@ export function useAutomationEditor(automation: Loaded) {
     dirty,
     live,
     hasDraft,
-    drafting,
     draftShown,
     tab,
     setTab,
@@ -556,7 +556,6 @@ export function useAutomationEditor(automation: Loaded) {
     isValidConnection,
     onReconnect,
     onExport,
-    onSave,
     onPublish,
     onDiscard,
     onToggle,

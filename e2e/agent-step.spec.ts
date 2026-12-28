@@ -135,8 +135,8 @@ test("sets up an Agent step that answers in fields", async ({ page }) => {
   await panel.getByRole("switch", { name: "Ask a Person First" }).scrollIntoViewIfNeeded();
   await shot(page, "agent-step-ask-first");
 
-  await page.getByRole("button", { name: /^Save/ }).click();
-  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  // The editor saves by itself a moment after each change.
+  await expect(page.locator("[data-save-status]")).toHaveText("Saved");
   await page.reload();
   await expect(box).toContainText("Answers in 2 fields", { timeout: 30_000 });
   await box.click();
@@ -247,8 +247,8 @@ test("tests an Agent step with what a past run made before it", async ({ page })
   await steps.getByRole("button", { name: "Agent", exact: true }).click();
   const panel = page.getByRole("complementary", { name: "Settings for this step" });
   await panel.getByRole("textbox", { name: "Prompt" }).fill("Write a post for the captioned clip.");
-  await page.getByRole("button", { name: /^Save/ }).click();
-  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  // The editor saves by itself a moment after each change.
+  await expect(page.locator("[data-save-status]")).toHaveText("Saved");
 
   await page.getByRole("button", { name: "Run now" }).click();
   await page.getByRole("button", { name: "Run without a file" }).click();

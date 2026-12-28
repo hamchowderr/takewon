@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Play, Save } from "lucide-react";
+import { ArrowLeft, Check, CircleAlert, LoaderCircle, Play } from "lucide-react";
 import Link from "next/link";
 
 import { StartPageTour } from "@/components/tours/page-tour";
@@ -10,24 +10,56 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-/** What the Save button says: whether there is anything to save, and where it goes. */
-export function saveLabel(dirty: boolean, drafting: boolean, hasDraft: boolean): string {
-  if (dirty) return drafting ? "Save draft" : "Save";
-  return hasDraft ? "Draft saved" : "Saved";
+import type { SaveStatus } from "./use-editor-actions";
+
+const STATUS_WORDS: Record<SaveStatus, string> = {
+  saving: "Saving…",
+  saved: "Saved",
+  "draft-saved": "Draft saved",
+  failed: "Not saved",
+};
+
+/** Whether the changes are kept yet. Saving happens by itself; this only says how it went. */
+function SaveState({ status, onRetry }: { status: SaveStatus; onRetry: () => void }) {
+  return (
+    <div className="flex items-center gap-1.5 text-sm">
+      <span
+        role="status"
+        data-save-status={status}
+        className={
+          status === "failed"
+            ? "text-destructive flex items-center gap-1.5"
+            : "text-muted-foreground flex items-center gap-1.5"
+        }
+      >
+        {status === "saving" ? (
+          <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />
+        ) : status === "failed" ? (
+          <CircleAlert className="size-4" aria-hidden="true" />
+        ) : (
+          <Check className="size-4" aria-hidden="true" />
+        )}
+        {STATUS_WORDS[status]}
+      </span>
+      {status === "failed" && (
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          Try again
+        </Button>
+      )}
+    </div>
+  );
 }
 
-/** The editor's top row: back, the name, the tabs, the on/off switch, Save and Run now. */
+/** The editor's top row: back, the name, the tabs, the on/off switch, saving and Run now. */
 export function EditorHeader({
   name,
   onName,
   chainSize,
   enabled,
   busy,
-  dirty,
-  drafting,
-  hasDraft,
+  status,
   onToggle,
-  onSave,
+  onSaveNow,
   onRunOpen,
 }: {
   name: string;
@@ -35,11 +67,9 @@ export function EditorHeader({
   chainSize: number;
   enabled: boolean;
   busy: boolean;
-  dirty: boolean;
-  drafting: boolean;
-  hasDraft: boolean;
+  status: SaveStatus;
   onToggle: (enabled: boolean) => void;
-  onSave: () => void;
+  onSaveNow: () => void;
   onRunOpen: () => void;
 }) {
   return (
@@ -55,11 +85,11 @@ export function EditorHeader({
         value={name}
         maxLength={80}
         onChange={(event) => onName(event.target.value)}
-        // Enter keeps the new name, as it would in any name field.
+        // Enter keeps the new name straight away, as it would in any name field.
         onKeyDown={(event) => {
           if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
           event.preventDefault();
-          if (dirty && !busy) onSave();
+          if (status !== "saved" && status !== "draft-saved") onSaveNow();
           event.currentTarget.blur();
         }}
         // On a phone the name takes the rest of the row beside the back arrow.
@@ -85,10 +115,7 @@ export function EditorHeader({
           <Switch id="automation-on" checked={enabled} disabled={busy} onCheckedChange={onToggle} />
           <Label htmlFor="automation-on">{enabled ? "On" : "Off"}</Label>
         </div>
-        <Button variant="outline" size="sm" disabled={busy || !dirty} onClick={onSave}>
-          <Save />
-          {saveLabel(dirty, drafting, hasDraft)}
-        </Button>
+        <SaveState status={status} onRetry={onSaveNow} />
         <Button size="sm" disabled={busy} data-tour-step-id="tour-editor-run" onClick={onRunOpen}>
           <Play />
           Run now

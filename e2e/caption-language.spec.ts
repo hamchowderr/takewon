@@ -48,8 +48,8 @@ test("a Caption video step captions in a language picked from the list, kept acr
   const overflow = await panel.evaluate((element) => element.scrollWidth - element.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 
-  await page.getByRole("button", { name: /^Save/ }).click();
-  await expect(page.getByText(/^Saved/).first()).toBeVisible();
+  // The editor saves by itself a moment after each change.
+  await expect(page.locator("[data-save-status]")).toHaveText("Saved");
 
   await page.reload();
   await page.locator(".react-flow__node-step").first().click();

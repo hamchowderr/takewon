@@ -44,8 +44,8 @@ async function quickAutomation(page: Page, name: string) {
     .getByRole("button", { name: "Caption video", exact: true })
     .click();
   await page.getByRole("switch", { name: "Turn this step off" }).click();
-  await page.getByRole("button", { name: /^Save/ }).click();
-  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  // The editor saves by itself a moment after each change.
+  await expect(page.locator("[data-save-status]")).toHaveText("Saved");
 }
 
 async function runIt(page: Page) {

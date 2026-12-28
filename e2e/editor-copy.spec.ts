@@ -95,8 +95,8 @@ test("steps can be duplicated, copied, pasted and joined, here and in another au
   await key(page, "z");
   await expect(steps(page)).toHaveCount(3);
 
-  await page.getByRole("button", { name: /^Save/ }).click();
-  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  // The editor saves by itself a moment after each change.
+  await expect(page.locator("[data-save-status]")).toHaveText("Saved");
 
   // The copy is still there in another automation.
   await newAutomation(page, "Second");

@@ -8,10 +8,10 @@ vi.mock("convex/react", async () => (await import("@/test/convex")).convexReact)
 vi.mock("sonner", async () => (await import("@/test/convex")).sonner);
 vi.mock("next/navigation", async () => (await import("@/test/convex")).nextNavigation);
 
-import { mutationOf, pushed, resetConvex, toastError, toastSuccess } from "@/test/convex";
+import { mutationOf, pushed, resetConvex, toastError, toastWarning } from "@/test/convex";
 
 import type { Loaded } from "./use-automation-editor";
-import { useEditorActions } from "./use-editor-actions";
+import { AUTOSAVE_AFTER_MS, useEditorActions } from "./use-editor-actions";
 
 const automationId = "auto_1" as Id<"automations">;
 const draft = {
@@ -37,24 +37,87 @@ function renderActions(overrides: Partial<Parameters<typeof useEditorActions>[0]
   return { props, hook: renderHook(() => useEditorActions(props)) };
 }
 
-afterEach(resetConvex);
+afterEach(() => {
+  resetConvex();
+  vi.useRealTimers();
+});
 
-describe("the editor's actions", () => {
-  test("Save keeps the canvas and says so", async () => {
-    mutationOf(api.automations.automations.save).mockResolvedValue({
-      draft: false,
-      enabled: false,
-    });
+const saved = () => mutationOf(api.automations.automations.save);
+
+describe("saving by itself", () => {
+  test("saves a moment after a change, without a toast, and says so", async () => {
+    vi.useFakeTimers();
+    saved().mockResolvedValue({ draft: false, enabled: false });
     const { props, hook } = renderActions();
-    await act(() => hook.result.current.onSave());
-    expect(mutationOf(api.automations.automations.save)).toHaveBeenCalledWith(
-      expect.objectContaining({ automationId, name: "Clips" }),
-    );
+    expect(hook.result.current.status).toBe("saving");
+    expect(saved()).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_AFTER_MS));
+    expect(saved()).toHaveBeenCalledWith(expect.objectContaining({ automationId, name: "Clips" }));
     expect(props.setSavedJson).toHaveBeenCalled();
-    expect(toastSuccess).toHaveBeenCalledWith("Saved");
-    expect(hook.result.current.busy).toBe(false);
+    expect(toastWarning).not.toHaveBeenCalled();
   });
 
+  test("waits for the changes to stop, then saves once", async () => {
+    vi.useFakeTimers();
+    saved().mockResolvedValue({ draft: false, enabled: false });
+    const { props, hook } = renderActions();
+    for (const name of ["Cl", "Cli", "Clips 2"]) {
+      await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_AFTER_MS / 2));
+      props.draft = { ...draft, name };
+      hook.rerender();
+    }
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_AFTER_MS));
+    expect(saved()).toHaveBeenCalledTimes(1);
+    expect(saved()).toHaveBeenCalledWith(expect.objectContaining({ name: "Clips 2" }));
+  });
+
+  test("does nothing when there is nothing new", async () => {
+    vi.useFakeTimers();
+    const { hook } = renderActions({ dirty: false });
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_AFTER_MS * 3));
+    expect(saved()).not.toHaveBeenCalled();
+    expect(hook.result.current.status).toBe("saved");
+    expect(renderActions({ dirty: false, hasDraft: true }).hook.result.current.status).toBe(
+      "draft-saved",
+    );
+  });
+
+  test("a failed save says so, and Try again saves", async () => {
+    vi.useFakeTimers();
+    saved().mockRejectedValueOnce(new Error("offline"));
+    const { hook } = renderActions();
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_AFTER_MS));
+    expect(toastError).toHaveBeenCalledOnce();
+    expect(hook.result.current.status).toBe("failed");
+    saved().mockResolvedValue({ draft: false, enabled: false });
+    await act(async () => hook.result.current.onSaveNow());
+    expect(saved()).toHaveBeenCalledTimes(2);
+  });
+
+  test("says a link that cannot run once, not on every save", async () => {
+    vi.useFakeTimers();
+    saved().mockResolvedValue({ draft: true, enabled: true, links: "It starts itself." });
+    const { props, hook } = renderActions();
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_AFTER_MS));
+    props.draft = { ...draft, name: "Clips again" };
+    hook.rerender();
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_AFTER_MS));
+    expect(saved()).toHaveBeenCalledTimes(2);
+    expect(toastWarning).toHaveBeenCalledOnce();
+    expect(toastWarning).toHaveBeenCalledWith("Draft saved, but it cannot run yet", {
+      description: "It starts itself.",
+    });
+  });
+
+  test("leaving the editor saves what is left", () => {
+    saved().mockResolvedValue({ draft: false, enabled: false });
+    const { hook } = renderActions();
+    hook.unmount();
+    expect(saved()).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the editor's actions", () => {
   test("a failed save says why and does not run", async () => {
     mutationOf(api.automations.automations.save).mockRejectedValue(new Error("offline"));
     const { hook } = renderActions();
