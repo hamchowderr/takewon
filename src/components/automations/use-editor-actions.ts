@@ -85,6 +85,11 @@ export function useEditorActions({
   }
 
   const onSave = () => withBusy(async () => void (await persist()));
+  /** Saves, then does `after` only if the save went through. */
+  const onSaveThen = (after: () => void) =>
+    withBusy(async () => {
+      if (await persist()) after();
+    });
 
   const onPublish = () =>
     withBusy(async () => {
@@ -157,5 +162,15 @@ export function useEditorActions({
       }
     : {};
 
-  return { busy, onSave, onPublish, onDiscard, onToggle, onRun, startsOnUpload, runChoice };
+  return {
+    busy,
+    onSave,
+    onSaveThen,
+    onPublish,
+    onDiscard,
+    onToggle,
+    onRun,
+    startsOnUpload,
+    runChoice,
+  };
 }

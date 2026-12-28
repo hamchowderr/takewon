@@ -7,6 +7,7 @@ import type { Id } from "@convex/_generated/dataModel";
 import { type AutomationDraft } from "@takewon/automation-core";
 import { ReactFlowProvider } from "@xyflow/react";
 import { useQuery } from "convex/react";
+import { useRouter } from "next/navigation";
 
 import Link from "next/link";
 import { type CSSProperties } from "react";
@@ -32,6 +33,8 @@ import { EditorTools } from "./editor-tools";
 import { SelectedPanel } from "./selected-panel";
 import { StepPalette } from "./step-palette";
 import { EditorHeader } from "./editor-header";
+import { LeaveDialog } from "./leave-dialog";
+import { useLeaveGuard } from "./use-leave-guard";
 
 export function AutomationEditor({ automationId }: { automationId: Id<"automations"> }) {
   const automation = useQuery(api.automations.automations.get, { automationId });
@@ -81,6 +84,13 @@ function EditorSkeleton() {
 function Editor({ automation }: { automation: Loaded }) {
   const editor = useAutomationEditor(automation);
   const { selected, searchRef, canvasRef, movingRef } = editor;
+  const router = useRouter();
+  // Leaving with unsaved changes asks first, instead of dropping them.
+  const leave = useLeaveGuard(editor.dirty);
+  const goTo = (href: string) => {
+    leave.stay();
+    router.push(href);
+  };
 
   return (
     <>
@@ -190,6 +200,18 @@ function Editor({ automation }: { automation: Loaded }) {
           />
         </TabsContent>
       </Tabs>
+
+      <LeaveDialog
+        open={leave.leavingTo !== null}
+        drafting={editor.drafting}
+        busy={editor.busy}
+        onStay={leave.stay}
+        onDiscard={() => leave.leavingTo && goTo(leave.leavingTo)}
+        onSave={() => {
+          const to = leave.leavingTo;
+          if (to) void editor.onSaveThen(() => goTo(to));
+        }}
+      />
 
       <RunDialog
         open={editor.runOpen}

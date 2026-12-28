@@ -458,18 +458,27 @@ export function useAutomationEditor(automation: Loaded) {
     toast.success("Saved as a file", { description: notes[0] });
   }
 
-  const { busy, onSave, onPublish, onDiscard, onToggle, onRun, startsOnUpload, runChoice } =
-    useEditorActions({
-      automation,
-      draft,
-      dirty,
-      hasDraft,
-      savedJson,
-      setSavedJson,
-      show,
-      several,
-      triggers,
-    });
+  const {
+    busy,
+    onSave,
+    onSaveThen,
+    onPublish,
+    onDiscard,
+    onToggle,
+    onRun,
+    startsOnUpload,
+    runChoice,
+  } = useEditorActions({
+    automation,
+    draft,
+    dirty,
+    hasDraft,
+    savedJson,
+    setSavedJson,
+    show,
+    several,
+    triggers,
+  });
 
   const query = search.trim().toLowerCase();
 
@@ -495,6 +504,7 @@ export function useAutomationEditor(automation: Loaded) {
     search,
     setSearch,
     busy,
+    onSaveThen,
     runOpen,
     setRunOpen,
     stepNodes,

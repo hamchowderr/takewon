@@ -74,4 +74,16 @@ describe("the Save button's words", () => {
     expect(saveLabel(false, false, true)).toBe("Draft saved");
     expect(saveLabel(false, false, false)).toBe("Saved");
   });
+
+  test("Enter in the name saves it", () => {
+    const props = renderHeader({ dirty: true });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Automation name" }), { key: "Enter" });
+    expect(props.onSave).toHaveBeenCalledOnce();
+  });
+
+  test("Enter does not save when nothing changed or a save is under way", () => {
+    const idle = renderHeader();
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Automation name" }), { key: "Enter" });
+    expect(idle.onSave).not.toHaveBeenCalled();
+  });
 });

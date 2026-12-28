@@ -55,6 +55,13 @@ export function EditorHeader({
         value={name}
         maxLength={80}
         onChange={(event) => onName(event.target.value)}
+        // Enter keeps the new name, as it would in any name field.
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          if (dirty && !busy) onSave();
+          event.currentTarget.blur();
+        }}
         // On a phone the name takes the rest of the row beside the back arrow.
         className="h-9 max-w-xs text-base font-semibold pointer-coarse:h-11 max-sm:max-w-none max-sm:min-w-0 max-sm:flex-1 max-sm:basis-48"
       />

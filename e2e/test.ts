@@ -21,9 +21,27 @@ async function closeToursOn(page: Page) {
   });
 }
 
+/**
+ * Says yes to the browser's "Leave site?" question, which the editor asks on a reload or a
+ * new address while it has unsaved changes. Playwright would otherwise say no and the spec's
+ * next page would never load. Any other dialog is dismissed, as Playwright does by itself.
+ */
+function leaveFreely(page: Page) {
+  page.on(
+    "dialog",
+    (dialog) =>
+      void (dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss()).catch(() => {}),
+  );
+}
+
+function onEachPage(page: Page) {
+  leaveFreely(page);
+  return closeToursOn(page);
+}
+
 function watch(context: BrowserContext) {
-  context.on("page", (page) => void closeToursOn(page));
-  return Promise.all(context.pages().map(closeToursOn));
+  context.on("page", (page) => void onEachPage(page));
+  return Promise.all(context.pages().map(onEachPage));
 }
 
 /** Whether the spec running now walks a tour. Outside a test or hook, it does not. */
