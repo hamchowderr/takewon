@@ -1,20 +1,19 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import { type Starter, STARTERS, suggestedStarters } from "@takewon/automation-core";
-import { useMutation, useQuery } from "convex/react";
+import { STARTERS, suggestedStarters } from "@takewon/automation-core";
+import { useQuery } from "convex/react";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { StartPageTour } from "@/components/tours/page-tour";
-import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
 import { TemplateGallery } from "./template-gallery";
+import { useCreateAutomation } from "./use-create-automation";
 
 /**
  * Starting an automation: every template on a page of its own, rather than squeezed into a
@@ -23,29 +22,12 @@ import { TemplateGallery } from "./template-gallery";
  */
 export function NewAutomationView() {
   const team = useActiveTeam();
-  const router = useRouter();
-  const create = useMutation(api.automations.automations.create);
   const goals = useQuery(api.storyboards.contentGoals.get, { organizationId: team.id });
   // ?template= opens that ready-made's preview, as the Automations page links to it.
   const templateId = useSearchParams().get("template");
   const initial = STARTERS.find((starter) => starter.id === templateId);
-  const [pending, setPending] = useState(false);
+  const { pending, onCreate } = useCreateAutomation("replace");
   const [previewing, setPreviewing] = useState(initial !== undefined);
-
-  async function onCreate(starter: Starter | null, name: string) {
-    setPending(true);
-    try {
-      const id = await create({
-        organizationId: team.id,
-        name,
-        starterId: starter?.id,
-      });
-      router.replace(`/automations/${id}`, { transitionTypes: ["nav-forward"] });
-    } catch (caught) {
-      toast.error(errorMessage(caught, "The automation could not be created. Try again."));
-      setPending(false);
-    }
-  }
 
   return (
     <>
