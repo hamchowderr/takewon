@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { FreeKeyUnlock } from "@/components/plan/free-key-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 import { SettingRow, SettingsLoading, SettingsSection } from "./settings-shell";
 

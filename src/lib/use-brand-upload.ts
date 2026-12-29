@@ -7,7 +7,7 @@ import { useAction, useMutation } from "convex/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { useActiveTeam } from "@/lib/team-context";
 import { useSendFile } from "@/lib/send-file";
 

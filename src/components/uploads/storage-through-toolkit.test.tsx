@@ -100,6 +100,8 @@ describe("once connected", () => {
     });
     answerQuery(api.library.storage.listUploads, []);
     answerQuery(api.library.files.detailsIn, []);
+    // Nothing read yet, so the folder is read from the bucket.
+    answerQuery(api.library.files.savedListing, null);
     actionOf(api.library.files.list).mockResolvedValue({
       bucket: "takewon",
       folders: [{ key: "Finished/", name: "Finished" }],

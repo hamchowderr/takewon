@@ -10,7 +10,7 @@ import { useFileName } from "@/components/jobs/media-preview";
 import { FailureText } from "@/components/failure-text";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Spinner } from "@/components/ui/spinner";
-import { formatDuration } from "@/lib/catalog";
+import { formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { RunStatusBadge } from "./run-status";
