@@ -1,4 +1,5 @@
 import { CUSTOMER_TYPES, setUpAs, tagsFor } from "./customer-types";
+import { makeFromTemplate } from "./templates";
 import { expect, type Page, pick, test } from "./test";
 
 // An automation builder checks what each step will do before trusting it with a client's
@@ -21,6 +22,7 @@ test(
     await setUpAs(page, builder);
     await page.goto("/automations/new");
     await page.getByRole("button", { name: "Empty canvas" }).first().click();
+    await makeFromTemplate(page);
     await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
 
     const palette = page.getByRole("complementary", { name: "Steps you can add" });

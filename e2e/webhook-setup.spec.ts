@@ -1,4 +1,5 @@
 import { CUSTOMER_TYPES, setUpAs, tagsFor } from "./customer-types";
+import { makeFromTemplate } from "./templates";
 import { expect, type Page, test } from "./test";
 
 // An automation builder finds how to call an automation from another app: the Webhook
@@ -29,6 +30,7 @@ test(
     await page.goto("/automations");
     await page.getByRole("link", { name: "New automation", exact: true }).click();
     await page.getByRole("button", { name: "Empty canvas" }).first().click();
+    await makeFromTemplate(page, "From n8n");
     await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
     await page.getByLabel("Automation name").fill("From n8n");
     await page.getByRole("button", { name: "Add step" }).click();
