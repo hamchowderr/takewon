@@ -21,7 +21,9 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { ItemBadge, ItemList, ItemRow, MetaLine, Pager, usePages } from "@/components/ui/item-list";
-import { errorMessage, formatDuration, stepHref, stepTitle } from "@/lib/catalog";
+import { stepHref, stepTitle } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
+import { formatDuration } from "@/lib/format";
 import { useActiveTeam } from "@/lib/team-context";
 import { dayAndTime, exactly } from "@/lib/when";
 

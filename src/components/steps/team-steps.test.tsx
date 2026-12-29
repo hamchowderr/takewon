@@ -1,7 +1,7 @@
 import { api } from "@convex/_generated/api";
 import { actionTypesByGroup } from "@takewon/automation-core";
 import { getStep, setTeamSteps } from "@takewon/step-catalog";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vitest";
 
 import { pickerGroups } from "@/lib/step-picker";
@@ -37,15 +37,15 @@ function Picker() {
 }
 
 describe("the team's steps in the browser's catalog", () => {
-  test("are known to the catalog the canvas draws from", () => {
+  test("are known to the catalog the canvas draws from", async () => {
     answerQuery(api.automations.teamSteps.list, [BLUR]);
     renderInApp(
       <TeamStepsSync organizationId={TEAM.id}>
         <Picker />
       </TeamStepsSync>,
     );
+    await waitFor(() => expect(screen.getByTestId("picker").textContent).toBe(BLUR.title));
     expect(getStep("team-abc")?.title).toBe(BLUR.title);
-    expect(screen.getByTestId("picker").textContent).toBe(BLUR.title);
   });
 
   test("stay out of the canvas's list of steps to add", () => {

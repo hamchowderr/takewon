@@ -20,7 +20,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { ItemBadge, ItemList, ItemRow, MetaLine, Pager, usePages } from "@/components/ui/item-list";
 import { RUN_TRIGGER_LABELS } from "@/lib/automations";
-import { errorMessage, formatDuration } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
+import { formatDuration } from "@/lib/format";
 import { useActiveTeam } from "@/lib/team-context";
 import { dayAndTime, exactly } from "@/lib/when";
 
