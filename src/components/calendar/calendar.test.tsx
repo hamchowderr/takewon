@@ -22,6 +22,7 @@ const post = (over: Record<string, unknown>) => ({
   at: local(20, 15, 30),
   queued: false,
   status: "planned",
+  postedAt: null,
   fromSlot: false,
   file: null,
   client: null,
@@ -215,16 +216,24 @@ describe("the Calendar", () => {
     });
   });
 
-  test("clicking a post opens it beside the calendar, where it can be marked posted or queued", async () => {
+  test("clicking a post opens it beside the calendar, where it can be approved, marked posted or queued", async () => {
     answer();
     renderInApp(<CalendarView now={NOW} />);
+    expect(screen.getByText(/takewon does not post for you/)).toBeInTheDocument();
     await userEvent.click(within(day(20)).getByRole("button", { name: /Episode 12 teaser/ }));
     const side = screen.getByRole("complementary", { name: "Side list" });
     expect(within(side).getByLabelText("Title")).toHaveValue("Episode 12 teaser");
-    await userEvent.click(within(side).getByRole("button", { name: "Mark Posted" }));
+    const status = within(side).getByRole("radiogroup", { name: "Status" });
+    expect(within(status).getByRole("radio", { name: "Planned" })).toBeChecked();
+    await userEvent.click(within(status).getByRole("radio", { name: "Approved" }));
     expect(mutationOf(api.storyboards.calendar.updatePost)).toHaveBeenCalledWith({
       postId: "post1",
-      posted: true,
+      status: "approved",
+    });
+    await userEvent.click(within(status).getByRole("radio", { name: "Posted" }));
+    expect(mutationOf(api.storyboards.calendar.updatePost)).toHaveBeenCalledWith({
+      postId: "post1",
+      status: "posted",
     });
     mutationOf(api.storyboards.calendar.queuePost).mockResolvedValue({ placed: true });
     await userEvent.click(within(side).getByRole("button", { name: "Add To Queue" }));
@@ -236,6 +245,41 @@ describe("the Calendar", () => {
       "aria-pressed",
       "true",
     );
+  });
+
+  test("an approved post says so on its day, and What Went Out lists the posted ones", async () => {
+    answer({ range: { posts: [post({ status: "approved" })] } });
+    answerQuery(api.storyboards.calendar.wentOut, [
+      post({
+        _id: "post2",
+        title: "Episode 11 recap",
+        at: local(12, 10),
+        status: "posted",
+        postedAt: local(12, 10, 5),
+        client: { _id: "c1", name: "Salt House" },
+      }),
+    ]);
+    renderInApp(<CalendarView now={NOW} />);
+    expect(
+      within(day(20)).getByRole("button", { name: /Episode 12 teaser.*approved/ }),
+    ).toHaveTextContent("Approved");
+
+    await userEvent.click(screen.getByRole("button", { name: "What Went Out" }));
+    const side = screen.getByRole("complementary", { name: "Side list" });
+    const list = within(side).getByRole("list", { name: "Posted" });
+    expect(list).toHaveTextContent("Episode 11 recap");
+    expect(list).toHaveTextContent("Salt House");
+    await userEvent.click(within(list).getByRole("button", { name: /Episode 11 recap/ }));
+    expect(within(side).getByLabelText("Title")).toHaveValue("Episode 11 recap");
+    expect(within(side).getByText(/^Marked posted /)).toBeInTheDocument();
+  });
+
+  test("What Went Out says when nothing is marked posted", async () => {
+    answer();
+    answerQuery(api.storyboards.calendar.wentOut, []);
+    renderInApp(<CalendarView now={NOW} />);
+    await userEvent.click(screen.getByRole("button", { name: "What Went Out" }));
+    expect(screen.getByText(/Nothing marked posted yet/)).toBeInTheDocument();
   });
 
   test("adds a post to the queue, or at the time of an open slot that was clicked", async () => {

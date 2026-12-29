@@ -81,10 +81,14 @@ describe("planned posts", () => {
 
     await ana.as.mutation(api.storyboards.calendar.updatePost, {
       postId,
-      posted: true,
+      status: "posted",
       title: "Weekly recap",
     });
-    expect((await range()).posts[0]).toMatchObject({ status: "posted", title: "Weekly recap" });
+    expect((await range()).posts[0]).toMatchObject({
+      status: "posted",
+      postedAt: expect.any(Number),
+      title: "Weekly recap",
+    });
 
     await ana.as.mutation(api.storyboards.calendar.movePost, { postId, at: null });
     expect((await range()).posts).toEqual([]);
@@ -92,6 +96,50 @@ describe("planned posts", () => {
 
     await ana.as.mutation(api.storyboards.calendar.removePost, { postId });
     expect((await waiting()).posts).toEqual([]);
+  });
+
+  test("go from planned to approved to posted, and what went out lists the posted ones", async () => {
+    const { org, ana, outsider } = await team();
+    const add = (title: string) =>
+      ana.as.mutation(api.storyboards.calendar.addPost, {
+        organizationId: org,
+        title,
+        platform: "instagram",
+        at: at("2026-11-05T17:00:00Z"),
+      });
+    const first = await add("First");
+    const second = await add("Second");
+    const third = await add("Third");
+    const wentOut = () => ana.as.query(api.storyboards.calendar.wentOut, { organizationId: org });
+
+    await ana.as.mutation(api.storyboards.calendar.updatePost, {
+      postId: first,
+      status: "approved",
+    });
+    expect(await wentOut()).toEqual([]);
+
+    await ana.as.mutation(api.storyboards.calendar.updatePost, { postId: first, status: "posted" });
+    vi.setSystemTime(NOW + 60_000);
+    await ana.as.mutation(api.storyboards.calendar.updatePost, {
+      postId: second,
+      status: "posted",
+    });
+    // Marking it posted again keeps when it was first marked.
+    vi.setSystemTime(NOW + 120_000);
+    await ana.as.mutation(api.storyboards.calendar.updatePost, { postId: first, status: "posted" });
+    const listed = await wentOut();
+    expect(listed.map((post) => post._id)).toEqual([second, first]);
+    expect(listed[1].postedAt).toBeLessThan(NOW + 60_000);
+    expect(listed.map((post) => post._id)).not.toContain(third);
+
+    await ana.as.mutation(api.storyboards.calendar.updatePost, {
+      postId: second,
+      status: "planned",
+    });
+    expect((await wentOut()).map((post) => post._id)).toEqual([first]);
+    await expect(
+      outsider.as.query(api.storyboards.calendar.wentOut, { organizationId: org }),
+    ).rejects.toThrow();
   });
 
   test("need a title and a known platform", async () => {
