@@ -56,12 +56,12 @@ export function AutomationsView() {
   const [pending, setPending] = useState(false);
   const [removing, setRemoving] = useState<{ id: Id<"automations">; name: string } | null>(null);
 
-  async function onPick(starter: Starter | null) {
+  async function onCreate(starter: Starter | null, name: string) {
     setPending(true);
     try {
       const id = await create({
         organizationId: team.id,
-        name: starter?.name ?? "New automation",
+        name,
         starterId: starter?.id,
       });
       router.push(`/automations/${id}`, { transitionTypes: ["nav-forward"] });
@@ -137,12 +137,12 @@ export function AutomationsView() {
             <div className="grid gap-0.5">
               <h2 className="font-medium">Start from a template</h2>
               <p className="text-muted-foreground text-sm">
-                Pick one to open it on the canvas. Change it there, switch it on, and it runs by
-                itself.
+                Pick one to see what it does and name it. Change it on the canvas, switch it on, and
+                it runs by itself.
               </p>
             </div>
           </div>
-          <TemplateGallery disabled={pending} emptyCanvas={false} onPick={onPick} />
+          <TemplateGallery disabled={pending} emptyCanvas={false} onCreate={onCreate} />
         </div>
       ) : (
         <div className="flex flex-col gap-4">
