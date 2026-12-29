@@ -38,7 +38,7 @@ import {
   parallelLimit,
   pump,
 } from "../lib/queue";
-import { captionSetupOf } from "../lib/captions";
+import { captionSetupForWork, moveTeamCaptionKit, saveCaptionSetup } from "../lib/kitPicks";
 import { PLAN_PREFIX, planModelId } from "../lib/chatgptPlan";
 import { getEdition } from "../lib/edition";
 import { teamLooksOf } from "../lib/looks";
@@ -94,7 +94,8 @@ export const get = query({
           : null,
       // The sites the team has cookies for (Site Sign-Ins), never the cookies (videoCookies.ts).
       siteSignIns: siteSignIns(settings),
-      captions: await captionSetupOf(ctx, args.organizationId),
+      // The team's caption look, as every caption step without a client uses it.
+      captions: await captionSetupForWork(ctx, { organizationId: args.organizationId }),
       builtInCaptionStyles: BUILT_IN_STYLES,
       builtInByShape: BUILT_IN_BY_SHAPE,
       motion: await motionSetupOf(ctx, args.organizationId),
@@ -286,22 +287,13 @@ export const setAiLimit = mutation({
 export const setCaptions = mutation({
   args: { organizationId: v.string(), captions: captionSetupValidator },
   handler: async (ctx, args) => {
-    await requireMember(ctx, args.organizationId, MANAGER_ROLES);
+    const { userId } = await requireMember(ctx, args.organizationId, MANAGER_ROLES);
     const tidied = tidyCaptionSetup(args.captions as CaptionSetup);
     if (!tidied.ok) throw new ConvexError({ code: "invalid_input", message: tidied.message });
-    const captions = tidied.setup;
-    const existing = await ctx.db
-      .query("teamSettings")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .first();
-    if (existing) await ctx.db.patch(existing._id, { captions });
-    else {
-      await ctx.db.insert("teamSettings", {
-        organizationId: args.organizationId,
-        maxParallelJobs: DEFAULT_PARALLEL_JOBS,
-        captions,
-      });
-    }
+    // Settings showed the look with any kit on the team's brand kit laid on, so that kit
+    // is taken off before this one is saved over it.
+    await moveTeamCaptionKit(ctx, args.organizationId, userId);
+    await saveCaptionSetup(ctx, args.organizationId, tidied.setup);
   },
 });
 
