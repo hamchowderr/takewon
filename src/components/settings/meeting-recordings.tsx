@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
-import { formatBytes } from "@/lib/catalog";
+import { formatBytes } from "@/lib/format";
 
 /** When a meeting took place; the year only when it is not this year. */
 export function when(at: number) {

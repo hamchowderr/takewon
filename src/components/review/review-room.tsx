@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { useNarrow } from "@/hooks/use-narrow";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";

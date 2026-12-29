@@ -16,7 +16,7 @@ import { ItemList, Pager, usePages } from "@/components/ui/item-list";
 
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 import { switchedSentence } from "@/lib/automations";
 import { useActiveTeam } from "@/lib/team-context";

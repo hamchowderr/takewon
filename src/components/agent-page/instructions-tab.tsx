@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { showAgent } from "@/lib/agent-open";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { useActiveTeam } from "@/lib/team-context";
 
 import type { LoadedAgent } from "./types";

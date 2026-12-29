@@ -5,7 +5,7 @@ import { useMutation } from "convex/react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 import { dayKey, DEFAULT_HOUR, DUE_HOUR, landing } from "./dates";
 import type { Dragged } from "./entries";
