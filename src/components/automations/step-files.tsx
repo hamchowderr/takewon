@@ -1,11 +1,12 @@
 "use client";
 
-import { FileText, Music, Play } from "lucide-react";
+import { ChevronRight, FileText, Music, Play } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 import { MediaPreview, useFileName, useFilePlatform } from "@/components/jobs/media-preview";
 import { PlatformTag } from "@/components/platform-tag";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
@@ -132,5 +133,29 @@ export function StepFiles({
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/**
+ * Files a step handed on to the next step, folded away: they are on their way to the
+ * finished files further down, not files anyone takes. Opened on request.
+ */
+export function HandedOnFiles({ label, files }: { label: string; files: string[] }) {
+  const [open, setOpen] = useState(false);
+  if (files.length === 0) return null;
+  const count = files.length === 1 ? "the file" : `the ${files.length} files`;
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <CollapsibleTrigger className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs">
+        <ChevronRight
+          className={cn("size-3.5 transition-transform", open && "rotate-90")}
+          aria-hidden="true"
+        />
+        {open ? `Hide ${count} it handed on` : `Show ${count} it handed on`}
+      </CollapsibleTrigger>
+      <CollapsibleContent className="pt-2">
+        <StepFiles label={label} files={files} />
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
