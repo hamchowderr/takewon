@@ -57,6 +57,9 @@ function show(automations: unknown[], search = "") {
   answerQuery(api.automations.automations.list, automations);
   answerQuery(api.team.clients.list, CLIENTS);
   answerQuery(api.automations.automationFolders.list, FOLDERS);
+  answerQuery(api.automations.workflows.list, [
+    { workflowId: "w1", name: "Clip Package", automations: [{ automationId: "a1" }] },
+  ]);
   answerQuery(api.automations.runs.waitingApprovals, []);
   return renderInApp(<AutomationsView />);
 }
@@ -125,6 +128,8 @@ describe("the Automations page", () => {
     expect(reel).toHaveTextContent("Starts when you press Run now");
     // The client it works for shows as a badge; clients are not folders.
     expect(within(reel).getByText("Clio")).toBeInTheDocument();
+    // So is the workflow it is part of, by name.
+    expect(within(reel).getByText("Clip Package workflow")).toBeInTheDocument();
     expect(within(reel).getByText("Draft")).toBeInTheDocument();
     expect(within(reel).getByRole("switch", { name: "Daily reel is on" })).toBeChecked();
   });

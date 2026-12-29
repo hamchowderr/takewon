@@ -319,25 +319,67 @@ describe("a project's page", () => {
 });
 
 describe("running an automation on a slot", () => {
-  test("starts the picked automation on the slot's file, once it has one", async () => {
+  test("starts the picked automation on the slot's own file, once it has one", async () => {
     const user = userEvent.setup();
     answerQuery(api.storyboards.projects.get, project());
     answerQuery(api.team.clients.list, []);
     answerQuery(api.automations.jobs.outputs, []);
     answerQuery(api.automations.automations.list, [{ _id: "a1", name: "Make the shorts" }]);
+    answerQuery(api.automations.workflows.list, []);
     const runOnSlot = mutationOf(api.storyboards.projects.runOnSlot);
     renderInApp(<ProjectView projectId={"p1" as never} />);
 
-    // An empty slot has nothing to run on.
-    await user.click(screen.getByRole("button", { name: /Full episode/ }));
-    expect(screen.queryByRole("region", { name: "Run an automation" })).not.toBeInTheDocument();
-
     await user.click(screen.getByRole("button", { name: /Episode thumbnail/ }));
     const run = screen.getByRole("region", { name: "Run an automation" });
+    expect(within(run).queryByLabelText("Start from")).not.toBeInTheDocument();
     expect(within(run).getByRole("button", { name: "Run" })).toBeDisabled();
     await pick(user, within(run).getByLabelText("Automation"), "Make the shorts");
     await user.click(within(run).getByRole("button", { name: "Run" }));
     expect(runOnSlot).toHaveBeenCalledWith({ deliverableId: "s2", automationId: "a1" });
+  });
+
+  test("fills an empty slot from another of the project's files, by automation or workflow", async () => {
+    const user = userEvent.setup();
+    answerQuery(api.storyboards.projects.get, project());
+    answerQuery(api.team.clients.list, []);
+    answerQuery(api.automations.jobs.outputs, []);
+    answerQuery(api.automations.automations.list, [
+      { _id: "a1", name: "Make the shorts" },
+      { _id: "a2", name: "Brand the shorts" },
+    ]);
+    answerQuery(api.automations.workflows.list, [
+      { workflowId: "w1", name: "Clip Package", automations: [{ automationId: "a1" }] },
+    ]);
+    const runOnSlot = mutationOf(api.storyboards.projects.runOnSlot);
+    renderInApp(<ProjectView projectId={"p1" as never} />);
+
+    await user.click(screen.getByRole("button", { name: /Short 1/ }));
+    const run = screen.getByRole("region", { name: "Run an automation" });
+    expect(within(run).getByText("Run an automation to fill it")).toBeInTheDocument();
+    expect(within(run).getByLabelText("Start from")).toHaveTextContent("Episode thumbnail");
+    await pick(user, within(run).getByLabelText("Automation"), "Clip Package (workflow)");
+    await user.click(within(run).getByRole("button", { name: "Run" }));
+    expect(runOnSlot).toHaveBeenCalledWith({ deliverableId: "s3", automationId: "a1", from: "s2" });
+  });
+
+  test("an empty slot in a project with no files yet says to put one in first", async () => {
+    const user = userEvent.setup();
+    answerQuery(
+      api.storyboards.projects.get,
+      project({
+        slots: [slot({ _id: "s1" }), slot({ _id: "s3", kind: "short", label: "Short 1" })],
+      }),
+    );
+    answerQuery(api.team.clients.list, []);
+    answerQuery(api.automations.jobs.outputs, []);
+    answerQuery(api.automations.automations.list, [{ _id: "a1", name: "Make the shorts" }]);
+    answerQuery(api.automations.workflows.list, []);
+    renderInApp(<ProjectView projectId={"p1" as never} />);
+
+    await user.click(screen.getByRole("button", { name: /Short 1/ }));
+    const run = screen.getByRole("region", { name: "Run an automation" });
+    expect(run).toHaveTextContent(/Put a file in one of this project's slots first/);
+    expect(within(run).queryByRole("button", { name: "Run" })).not.toBeInTheDocument();
   });
 });
 

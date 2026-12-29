@@ -36,6 +36,7 @@ export function AutomationsView() {
   const setEnabled = useMutation(api.automations.automations.setEnabled);
   const clients = useQuery(api.team.clients.list, { organizationId: team.id });
   const teamFolders = useQuery(api.automations.automationFolders.list, { organizationId: team.id });
+  const workflows = useQuery(api.automations.workflows.list, { organizationId: team.id });
   const moveTo = useMutation(api.automations.automationFolders.moveAutomation);
   const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
   const [folderName, setFolderName] = useState("");
@@ -185,6 +186,11 @@ export function AutomationsView() {
                   automation={automation}
                   folders={folders}
                   client={clients?.find((client) => client._id === automation.clientId) ?? null}
+                  workflow={
+                    workflows?.find((each) =>
+                      each.automations.some((one) => one.automationId === automation._id),
+                    )?.name ?? null
+                  }
                   onSwitch={async (enabled) => {
                     try {
                       await setEnabled({ automationId: automation._id, enabled });
