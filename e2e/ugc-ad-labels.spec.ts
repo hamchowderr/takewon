@@ -1,4 +1,5 @@
 import { CUSTOMER_TYPES, setUpAs, tagsFor } from "./customer-types";
+import { makeFromTemplate } from "./templates";
 import { expect, type Page, pick, test } from "./test";
 
 // A UGC team's ad variants from creator folders: the three shape rows are named for their
@@ -22,6 +23,7 @@ test(
     await page.goto("/automations/new");
     await page.getByLabel("Find a ready-made automation").fill("creator folders");
     await page.getByText("UGC Ad Variants From Creator Folders", { exact: true }).click();
+    await makeFromTemplate(page);
     await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
 
     const node = (name: string) =>
