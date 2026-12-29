@@ -7,7 +7,7 @@ import { CheckIcon } from 'lucide-react';
 import { useContext, useEffect, useMemo, useState } from 'react';
 
 import { UploadFrame } from '@/components/uploads/upload-media';
-import { formatDuration } from '@/lib/catalog';
+import { formatDuration } from "@/lib/format";
 import { TeamContext } from '@/lib/team-context';
 import { cn } from '@/lib/utils';
 
