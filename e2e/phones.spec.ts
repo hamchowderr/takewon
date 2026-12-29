@@ -97,6 +97,10 @@ test("the review room fits the phone, with the decision along the bottom", async
     body: JSON.stringify({ file_url: `${FILES}/station-interview.webm` }),
   });
   expect(started.status).toBe(202);
+  // On a phone the trigger's settings come up in a sheet: put it away first.
+  const sheet = owner.getByRole("dialog", { name: "Trigger settings" });
+  await sheet.getByRole("button", { name: "Done" }).tap();
+  await expect(sheet).toBeHidden();
 
   // The menu slides in over the page, and picking a page in it puts it away again.
   await owner.getByRole("button", { name: "Toggle Sidebar" }).tap();
