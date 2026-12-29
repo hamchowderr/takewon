@@ -149,6 +149,7 @@ describe("the Discord card", () => {
     renderInApp(<DiscordCard />);
     expect(screen.queryByRole("combobox", { name: "Review activity" })).not.toBeInTheDocument();
     expect(screen.getByText(/posted to #reviews in Salt House Crew/)).toBeInTheDocument();
+    expect(screen.getByText(/once someone links their Discord account/)).toBeInTheDocument();
   });
 
   test("no picker before the agent is in a server", () => {

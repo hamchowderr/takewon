@@ -16,6 +16,7 @@ import {
   readSite,
   readYaml,
   stylesheetLinks,
+  proposalFromKit,
   teamChangesOf,
 } from "../src";
 
@@ -400,13 +401,28 @@ describe("the proposal", () => {
       "website",
     );
     const changes = teamChangesOf(proposal);
-    expect(changes.brand).toEqual({
+    expect(changes.brand).toMatchObject({
       logo: "https://takewon.com/icon.svg?abc",
       color: "#5B3DF5",
-      font: "Geist",
+      heading: proposal.fonts.heading,
+      body: "Geist",
+      background: proposal.colors.background.toUpperCase(),
+      text: proposal.colors.text.toUpperCase(),
     });
     expect(changes.captionStyle.name).toBe("Takewon brand");
     expect(changes.motion.handle).toBe("@takewon.app");
+  });
+
+  it("starts the four questions from what the brand kit already holds", () => {
+    const base = proposalFromKit({
+      name: "UX Podcast",
+      colors: { primary: "#1b3a6b", accent: "#ffcc00" },
+      fonts: { heading: "Oswald" },
+    });
+    expect(base.name).toBe("UX Podcast");
+    expect(base.colors).toMatchObject({ primary: "#1b3a6b", accent: "#ffcc00" });
+    expect(base.sources).toMatchObject({ colors: "kit", fonts: "kit", name: "kit" });
+    expect(proposalFromKit({}).sources).toMatchObject({ colors: "default", fonts: "default" });
   });
 
   it("keeps caption style names within the limit", () => {
