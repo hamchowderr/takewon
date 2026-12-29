@@ -79,6 +79,8 @@ export interface Starter {
    * is made to follow, best fit first. Setting it up after one of them wires the two.
    */
   follows?: string[];
+  /** Other words people search for it by, such as "zoom" or "lesson", when its name and description do not say them. */
+  keywords?: string[];
 }
 
 /** Ready-made automations a team can start from and then change. */

@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 
 import { expect, type Page, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // Edit In A Style in a real browser against a real backend: the ready-made starts with a
 // style, the step's panel picks one of takewon's styles and a strength and says what the
@@ -37,6 +38,7 @@ async function openStyledAutomation(page: Page) {
   await expect(page.getByText(/edited in it: the pauses cut/)).toBeVisible();
   await pause(1500);
   await page.getByText("Edit In A Style", { exact: true }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const node = page.locator(".react-flow__node-step").filter({ hasText: "Edit In A Style" });
   await expect(node).toContainText("Keynote, Normal");

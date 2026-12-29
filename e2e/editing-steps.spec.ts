@@ -1,4 +1,5 @@
 import { expect, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // The layout and editing steps, in a real browser: the card template, intro and outro are
 // set once in Settings, and the ready-mades built on them say those come from there.
@@ -56,6 +57,7 @@ test("brand files are set once, and the editing ready-mades take them from the b
   await expect(page.getByText("Podcast Package", { exact: true })).toBeVisible();
   await slow(1500);
   await page.getByText("Podcast Package", { exact: true }).click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const steps = page.locator(".react-flow__node-step");
   await expect(steps).toHaveCount(4);
@@ -73,6 +75,7 @@ test("brand files are set once, and the editing ready-mades take them from the b
   await page.getByLabel("Find a ready-made automation").fill("thumbnail choices");
   await slow(1200);
   await page.getByText("Thumbnail Choices With Your Title", { exact: true }).click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await expect(steps).toHaveCount(2);
   await slow(1200);

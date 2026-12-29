@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // Captions in Settings, in a real browser against a real backend: word fixes, a saved
 // style made from a built-in one, the style each shape gets, kept across a reload; then a
@@ -110,6 +111,7 @@ test("an owner sets word fixes, a style and a style per shape, and caption steps
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.getByRole("button", { name: "Add step" }).click();
   await page.getByLabel("Search steps").fill("Caption video");

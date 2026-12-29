@@ -291,7 +291,7 @@ export function CaptionsCard({
         </TabsContent>
         <TabsContent value="shapes">
           <SettingsSection
-            description="Used by a caption step that does not pick its own style."
+            description="Your team's caption look, the same one your brand kit and Style Setup set. A client's brand kit can pick its own."
             aria-label="Style for Each Shape"
           >
             <div className="flex flex-col gap-4">

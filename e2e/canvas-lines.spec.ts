@@ -1,6 +1,7 @@
 import type { Locator } from "@playwright/test";
 
 import { expect, type Page, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // The lines between steps on the automation canvas, in a real browser: pointing at one
 // offers to put a step there or to remove it, and a line back to a step on the left goes
@@ -71,6 +72,7 @@ test("a line offers to add a step on it or to remove it, and goes around steps",
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.getByLabel("Automation name").fill("Lines");
 
@@ -183,6 +185,7 @@ test("the canvas moves like n8n's: snapping lines, line ends that move, no loops
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.getByRole("button", { name: "Add step" }).click();
   await pickStep(page, "Caption video");
@@ -289,6 +292,7 @@ test("on a run, lines show where files went and which step is working", async ({
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.getByLabel("Automation name").fill("Run Lines");
   await page.getByRole("button", { name: "Add step" }).click();

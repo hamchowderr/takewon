@@ -25,7 +25,9 @@ describe("approval settings", () => {
       limit: null,
       whenTimeUp: "reject",
       fixWords: false,
+      client: false,
     });
+    expect(approvalSettings({ client: true }).client).toBe(true);
   });
 
   test("odd values are read as the defaults", () => {
@@ -36,7 +38,13 @@ describe("approval settings", () => {
         timeLimitUnit: "weeks",
         whenTimeUp: "maybe",
       }),
-    ).toEqual({ reviewers: ["ana"], limit: null, whenTimeUp: "reject", fixWords: false });
+    ).toEqual({
+      reviewers: ["ana"],
+      limit: null,
+      whenTimeUp: "reject",
+      fixWords: false,
+      client: false,
+    });
     expect(approvalSettings({ timeLimit: 3, timeLimitUnit: "weeks" }).limit).toEqual({
       amount: 3,
       unit: "hours",

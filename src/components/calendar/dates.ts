@@ -117,6 +117,17 @@ export function timeLabel(at: number): string {
 }
 
 /** A local date and time as a datetime-local input writes it. */
+const longDate = new Intl.DateTimeFormat(undefined, {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+});
+
+/** A day and its time, such as "Thu, Nov 19 at 3:30 PM". */
+export function dayAndTime(at: number): string {
+  return `${longDate.format(at)} at ${timeLabel(at)}`;
+}
+
 export function toInputValue(at: number): string {
   const date = new Date(at);
   return `${dayKey(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
