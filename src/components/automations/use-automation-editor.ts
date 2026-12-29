@@ -31,9 +31,10 @@ import {
 } from "@xyflow/react";
 import { useQuery } from "convex/react";
 import { useTheme } from "next-themes";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { useNarrow } from "@/hooks/use-narrow";
 import { nodeTitle, type Trigger } from "@/lib/automations";
 import { downloadJson } from "@/lib/download";
 import { copiedSteps, holdSteps } from "@/lib/step-clipboard";
@@ -58,7 +59,7 @@ import { shownEdgesOf, shownNodesOf } from "./editor-shown";
 import { addOperation, connectEndFrom, lastStepOf, type Shortcut, shortcutOf } from "./editor-keys";
 import { useEditorActions } from "./use-editor-actions";
 import { FIT_VIEW } from "./flow-edge";
-import { canvasEdge } from "./flow-layout";
+import { canvasEdge, canvasFit } from "./flow-layout";
 import { savedEdge } from "./flow-layout";
 
 const EMPTY_BRAND: Brand = {};
@@ -194,10 +195,17 @@ export function useAutomationEditor(automation: Loaded) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const chainSize = useChainView(automation._id)?.automations.length ?? 1;
 
-  // Keep the whole automation in view when it opens and whenever a step is added or removed.
-  const { fitView, screenToFlowPosition } = useReactFlow();
+  // Keep the whole automation in view when it opens and whenever a step is added or removed
+  // (on a phone, its first steps at a size that can be read).
+  const { fitView: fitAll, getNodes, screenToFlowPosition } = useReactFlow();
+  const phone = useNarrow();
+  const fitView = useCallback(
+    (options: typeof FIT) => fitAll(canvasFit(options, phone, getNodes())),
+    [fitAll, getNodes, phone],
+  );
   const nodeCount = nodes.length + notes.noteNodes.length;
-  const panelShown = nodes.some((node) => node.selected);
+  // A phone's settings rise over the canvas instead of narrowing it, so nothing moves there.
+  const panelShown = !phone && nodes.some((node) => node.selected);
   useEffect(() => {
     if (tab !== "editor") return;
     // Twice: once straight away, once after the settings panel has taken its space.

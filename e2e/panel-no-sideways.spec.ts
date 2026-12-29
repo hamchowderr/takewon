@@ -41,6 +41,20 @@ async function sideways(page: Page) {
   });
 }
 
+/**
+ * On a narrow window a step's settings come up in a sheet over the canvas, and the canvas
+ * shows the first steps near full size: closes the sheet and fits every step in view.
+ */
+async function closeSheet(page: Page) {
+  const sheet = page.getByRole("dialog");
+  if (await sheet.isVisible()) {
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+  }
+  await page.getByRole("button", { name: "Fit to screen" }).click();
+  await page.waitForTimeout(300);
+}
+
 async function openSettings(page: Page) {
   const more = page.getByRole("button", { name: "More options" });
   if ((await more.count()) > 0 && (await more.getAttribute("aria-expanded")) !== "true")
@@ -118,6 +132,7 @@ test("no part of the automation editor scrolls sideways, for any step, at any wi
   for (const size of sizes) {
     await page.setViewportSize(size);
     for (const title of ["Fit with a blurred background", "Clips for a platform"]) {
+      await closeSheet(page);
       await page.locator(".react-flow__node-step", { hasText: title }).click();
       await expect(panel).toBeVisible();
       await openSettings(page);
@@ -126,12 +141,14 @@ test("no part of the automation editor scrolls sideways, for any step, at any wi
         problems.push(`${size.width}x${size.height} ${title}: ${problem}`);
     }
     // The trigger's settings too.
+    await closeSheet(page);
     await page.locator(".react-flow__node-trigger").click();
     await expect(panel).toBeVisible();
     await page.waitForTimeout(350);
     for (const problem of await sideways(page))
       problems.push(`${size.width}x${size.height} trigger: ${problem}`);
     // With the list of steps open beside the settings as well.
+    await closeSheet(page);
     await openList();
     await page.waitForTimeout(350);
     for (const problem of await sideways(page))

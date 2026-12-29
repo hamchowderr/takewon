@@ -101,9 +101,7 @@ function StepHeader({
         <span className="bg-muted flex size-9 shrink-0 items-center justify-center rounded-lg">
           <look.icon className={`size-5 ${look.tint}`} aria-hidden="true" />
         </span>
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold" title={nodeTitle(node)}>
-          {nodeTitle(node)}
-        </h2>
+        <h2 className="min-w-0 flex-1 text-sm font-semibold break-words">{nodeTitle(node)}</h2>
         {node.kind !== "if" && (
           <Switch
             className="shrink-0"
