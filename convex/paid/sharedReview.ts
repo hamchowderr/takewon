@@ -133,6 +133,11 @@ export const room = query({
       status: review.status,
       allowVerdict: share.allowVerdict,
       verdict: review.clientVerdict ?? null,
+      // An approval step's room is closed by the client's own verdict, not the team's.
+      decidedByClient:
+        review.status !== "open" &&
+        review.forClientId !== undefined &&
+        review.clientVerdict !== undefined,
       clips: clips.map((clip) => ({
         _id: clip._id,
         title: clip.title,

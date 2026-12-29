@@ -93,6 +93,12 @@ describe("an approval the client decides", () => {
       decidedByClient: "Riley Chen",
       outputs: [FILE],
     });
+    // The room says the client decided, not the team.
+    expect(await t.query(api.paid.sharedReview.room, { token: share })).toMatchObject({
+      status: "approved",
+      decidedByClient: true,
+      verdict: { name: "Riley Chen", approved: true },
+    });
     expect((await t.query(api.paid.portal.view, { token: acmeToken }))!.approvals).toEqual([]);
   });
 

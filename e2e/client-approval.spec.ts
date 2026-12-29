@@ -84,7 +84,8 @@ test("the client approves from their portal and the run carries on", async ({ pa
   await portal.getByLabel("Your name").fill("Riley Client");
   await portal.getByRole("button", { name: "Continue" }).click();
   await portal.getByRole("button", { name: "Approve" }).click();
-  await expect(portal.getByText("Riley Client approved")).toBeVisible();
+  await expect(portal.getByText("Approved by Riley Client")).toBeVisible();
+  if (SHOTS) await portal.screenshot({ path: `${SHOTS}/Client Approved In Their Portal.png` });
 
   // The run carried on, approved by the client.
   await page.goto(runPage);
