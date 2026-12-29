@@ -3,7 +3,7 @@
 import { api } from "@convex/_generated/api";
 import { baseName, isFolderKey, parentOf } from "@takewon/automation-core";
 import { useAction, useQuery } from "convex/react";
-import { FolderInput, FolderPlus, Search, Trash2, Upload, X } from "lucide-react";
+import { FolderInput, FolderPlus, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type DragEvent, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/table";
 import { errorMessage } from "@/lib/format";
 import { useActiveTeam } from "@/lib/team-context";
+import { cn } from "@/lib/utils";
 
 import { FilePreview } from "./file-preview";
 import { DeleteDialog, FolderPath, UploadProgress } from "./files-parts";
@@ -231,6 +232,16 @@ export function FilesView() {
                 className="pl-8"
               />
             </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Refresh"
+              title="Refresh"
+              disabled={refreshing}
+              onClick={refresh}
+            >
+              <RefreshCw className={cn(refreshing && "animate-spin")} />
+            </Button>
             <Button variant="outline" onClick={() => setNaming("folder")}>
               <FolderPlus />
               New folder
