@@ -101,7 +101,15 @@ test("no part of the automation editor scrolls sideways, for any step, at any wi
     await page.waitForTimeout(350); // the column finishes opening
     for (const problem of await sideways(page)) problems.push(`${name}: ${problem}`);
     await panel.getByRole("button", { name: "Remove step" }).click();
-    await expect(page.locator(".react-flow__node-step")).toHaveCount(0);
+    // A pair such as "Recap post for LinkedIn" adds two steps: remove the one left too.
+    const left = page.locator(".react-flow__node-step");
+    await expect(async () => {
+      if ((await left.count()) > 0) {
+        await left.first().click({ timeout: 2_000 });
+        await panel.getByRole("button", { name: "Remove step" }).click({ timeout: 2_000 });
+      }
+      await expect(left).toHaveCount(0, { timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
   }
   expect(problems).toEqual([]);
 
