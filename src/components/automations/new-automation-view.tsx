@@ -11,7 +11,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { StartPageTour } from "@/components/tours/page-tour";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { useActiveTeam } from "@/lib/team-context";
 
 import { TemplateGallery } from "./template-gallery";

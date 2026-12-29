@@ -6,7 +6,7 @@ import { useMutation } from "convex/react";
 import { type KeyboardEvent, useState } from "react";
 import { toast } from "sonner";
 
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 import { followedMessage } from "./followed";
 

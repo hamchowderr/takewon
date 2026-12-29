@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWakeLock } from "@/hooks/use-wake-lock";
-import { errorMessage, formatBytes } from "@/lib/catalog";
+import { errorMessage, formatBytes } from "@/lib/format";
 import { sendStartedUpload } from "@/lib/send-file";
 import { cn } from "@/lib/utils";
 

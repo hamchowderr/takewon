@@ -1,9 +1,8 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import { setTeamSteps, TEAM_STEP_PREFIX } from "@takewon/step-catalog";
 import { useQuery } from "convex/react";
-import { createContext, type ReactNode, useContext, useMemo } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 
 const TeamStepsVersion = createContext("");
 
@@ -12,6 +11,9 @@ const TeamStepsVersion = createContext("");
  * wrote), so the canvas, the step picker and the step panel know them like any other.
  * Nothing is drawn afresh: what reads the catalog calls `useTeamStepsVersion` and is
  * drawn again when the list changes, keeping anything not yet saved.
+ *
+ * The catalog (every step and its input rules, about 600 KB of script) is fetched only
+ * when the list arrives, so pages that never read it, like Home, don't download it first.
  */
 export function TeamStepsSync({
   organizationId,
@@ -21,17 +23,27 @@ export function TeamStepsSync({
   children: ReactNode;
 }) {
   const list = useQuery(api.automations.teamSteps.list, { organizationId });
-  const version = useMemo(() => {
-    const saved = (list ?? []).map((step) => ({
-      id: step.stepId.slice(TEAM_STEP_PREFIX.length),
-      title: step.title,
-      description: step.description,
-      blanks: step.blanks,
-      primary: step.primary,
-      request: step.request,
-    }));
-    setTeamSteps(saved);
-    return (list ?? []).map((step) => `${step.stepId}:${step.updatedAt}`).join(",");
+  const [version, setVersion] = useState("");
+  useEffect(() => {
+    if (list === undefined) return;
+    let current = true;
+    void import("@takewon/step-catalog").then(({ setTeamSteps, TEAM_STEP_PREFIX }) => {
+      if (!current) return;
+      setTeamSteps(
+        list.map((step) => ({
+          id: step.stepId.slice(TEAM_STEP_PREFIX.length),
+          title: step.title,
+          description: step.description,
+          blanks: step.blanks,
+          primary: step.primary,
+          request: step.request,
+        })),
+      );
+      setVersion(list.map((step) => `${step.stepId}:${step.updatedAt}`).join(","));
+    });
+    return () => {
+      current = false;
+    };
   }, [list]);
   return <TeamStepsVersion.Provider value={version}>{children}</TeamStepsVersion.Provider>;
 }

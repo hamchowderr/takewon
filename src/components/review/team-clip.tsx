@@ -18,7 +18,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { errorMessage, stepTitle } from "@/lib/catalog";
+import { stepTitle } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 import { ClipWorkspace } from "./clip-workspace";
 import type { Person } from "./person";

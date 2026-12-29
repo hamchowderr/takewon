@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FileFacts, fileFacts } from "@/components/library/file-facts";
-import { formatBytes } from "@/lib/catalog";
+import { formatBytes } from "@/lib/format";
 
 import type { FileEntry } from "./files-entries";
 

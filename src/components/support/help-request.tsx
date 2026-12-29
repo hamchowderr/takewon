@@ -20,7 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { showAgent } from "@/lib/agent-open";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 import { CategoryLabel, CategoryPicker, ViaLabel } from "./categories";
 import { Composer, MessageList } from "./conversation";
