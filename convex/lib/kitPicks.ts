@@ -1,4 +1,4 @@
-import type { CaptionSetup, MotionSetup } from "@takewon/automation-core";
+import { type CaptionSetup, type MotionSetup, tidyCaptionSetup } from "@takewon/automation-core";
 import {
   builtinEntry,
   captionStyleEntry,
@@ -10,10 +10,11 @@ import {
 import { ConvexError } from "convex/values";
 
 import type { Id } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { savedEntry } from "../style/styleLibrary";
-import { type BrandKit, resolveBrandKit } from "./brandKits";
+import { type BrandKit, resolveBrandKit, TEAM_OWNER, teamKit, writeKit } from "./brandKits";
 import { captionSetupOf } from "./captions";
+import { DEFAULT_PARALLEL_JOBS } from "./queue";
 
 /**
  * A brand kit's picks from the library: the caption kit (a caption look for each shape) and
@@ -135,4 +136,61 @@ export async function withKitTitles(
   });
   const picked = await pickedKit(ctx, work.organizationId, "titles", finished.kit.kits?.titles);
   return picked ? withTitlesKit(setup, picked.kit, picked.parts) : setup;
+}
+
+/** Saves the team's caption setup, already tidied. */
+export async function saveCaptionSetup(
+  ctx: MutationCtx,
+  organizationId: string,
+  captions: CaptionSetup,
+): Promise<void> {
+  const existing = await ctx.db
+    .query("teamSettings")
+    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+    .first();
+  if (existing) await ctx.db.patch(existing._id, { captions });
+  else {
+    await ctx.db.insert("teamSettings", {
+      organizationId,
+      maxParallelJobs: DEFAULT_PARALLEL_JOBS,
+      captions,
+    });
+  }
+}
+
+/**
+ * Keeps the team's caption look in one place. A caption kit picked on the team's own brand
+ * kit is written into the team's caption setup (the style for each shape, as Settings >
+ * Captions shows it) and taken off the kit, so the brand kit, Settings, Style Setup and the
+ * caption step all read the same thing. Clients' and people's kits keep their own pick.
+ */
+export async function moveTeamCaptionKit(
+  ctx: MutationCtx,
+  organizationId: string,
+  userId: string,
+): Promise<void> {
+  const kit = await teamKit(ctx, organizationId);
+  const id = kit.kits?.captions;
+  if (!id) return;
+  const picked = await pickedKit(ctx, organizationId, "captions", id);
+  if (picked) {
+    const setup = withCaptionKit(
+      await captionSetupOf(ctx, organizationId),
+      picked.kit,
+      picked.parts,
+    );
+    const tidied = tidyCaptionSetup(setup);
+    if (!tidied.ok) throw new ConvexError({ code: "invalid_input", message: tidied.message });
+    await saveCaptionSetup(ctx, organizationId, tidied.setup);
+  }
+  const kits = { ...kit.kits };
+  delete kits.captions;
+  const { kits: _old, ...rest } = kit;
+  await writeKit(
+    ctx,
+    organizationId,
+    TEAM_OWNER,
+    Object.keys(kits).length > 0 ? { ...rest, kits } : rest,
+    userId,
+  );
 }

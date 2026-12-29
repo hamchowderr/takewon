@@ -12,6 +12,7 @@ import { errorMessage } from "@/lib/catalog";
 export type Panel =
   | { mode: "waiting" }
   | { mode: "slots" }
+  | { mode: "out" }
   | { mode: "add"; at?: number; platform?: string }
   | { mode: "post"; id: Id<"calendarPosts"> }
   | { mode: "due"; id: Id<"deliverables"> };

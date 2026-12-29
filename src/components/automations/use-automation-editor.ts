@@ -82,17 +82,12 @@ export function useAutomationEditor(automation: Loaded) {
   const settings = useQuery(api.team.teamSettings.get, { organizationId: team.id });
   const brand = settings?.brand ?? EMPTY_BRAND;
   const music = settings?.music ?? EMPTY_MUSIC;
-  const captions = useMemo(
-    () =>
-      settings
-        ? {
-            setup: settings.captions,
-            builtIn: settings.builtInCaptionStyles,
-            builtInByShape: settings.builtInByShape,
-          }
-        : undefined,
-    [settings],
-  );
+  // The caption look its runs get: the team's, or that of the client it is for.
+  const captions =
+    useQuery(api.style.brandKits.captionsFor, {
+      organizationId: team.id,
+      automationId: automation._id,
+    }) ?? undefined;
 
   const [name, setName] = useState(automation.name);
   const [triggers, setTriggers] = useState<TriggerSet>(() => triggerSetOf(automation));
