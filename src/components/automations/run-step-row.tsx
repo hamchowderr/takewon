@@ -19,7 +19,7 @@ import { useFileName } from "@/components/jobs/media-preview";
 import { FailureText } from "@/components/failure-text";
 import { Button } from "@/components/ui/button";
 
-import { formatDuration } from "@/lib/catalog";
+import { formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { RunStatusBadge, shownStatus } from "./run-status";

@@ -13,7 +13,7 @@ import { ProjectsList } from "@/components/projects/projects-view";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 import { ClientMark } from "./clients-view";
 import { PortalSettings } from "./portal-settings.paid";

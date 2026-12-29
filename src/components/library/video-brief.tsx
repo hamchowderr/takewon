@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Textarea } from "@/components/ui/textarea";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 /** The longest brief kept, in letters (MAX_BRIEF in convex/lib/library.ts). */
 const MAX_BRIEF = 2000;

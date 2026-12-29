@@ -12,6 +12,7 @@ import {
 } from './events';
 import { reduceAgentControllerEvent, reduceAgentControllerEvents } from './reduce';
 import { myTimeZone } from "@/lib/time-zone";
+import { readPart } from './opening';
 
 export type AgentControllerStatus = 'ready' | 'streaming' | 'error';
 
@@ -168,15 +169,14 @@ export function useAgentControllerChat(options: string | UseAgentControllerChatO
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch('/api/agent-controller/goal', { cache: 'no-store' });
-        const data = (await res.json()) as {
+        const data = await readPart<{
           objective?: {
             objective?: string;
             maxRuns?: number;
             runsUsed?: number;
             status?: AgentControllerGoal['status'];
           } | null;
-        };
+        }>('goal', '/api/agent-controller/goal');
         if (cancelled || !data.objective?.objective) return;
         const o = data.objective;
         setTranscript((s) => ({
@@ -201,10 +201,14 @@ export function useAgentControllerChat(options: string | UseAgentControllerChatO
   // so they apply across all of this user's chats). Called on mount and after switching/
   // resetting threads, so the panel shows learned memory on load instead of a bare empty
   // state — the live token windows still fill in from `om_status` on the next run.
-  const refreshMemory = useCallback(async () => {
+  const refreshMemory = useCallback(async (opening = false) => {
     try {
-      const res = await fetch('/api/agent-controller/om', { cache: 'no-store' });
-      const data = (await res.json()) as { observations?: string | null };
+      const path = '/api/agent-controller/om';
+      const data = opening === true
+        ? await readPart<{ observations?: string | null }>('om', path)
+        : ((await (await fetch(path, { cache: 'no-store' })).json()) as {
+            observations?: string | null;
+          });
       if (!data.observations) return;
       setTranscript((s) => ({
         ...s,
@@ -221,15 +225,19 @@ export function useAgentControllerChat(options: string | UseAgentControllerChatO
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only hydration
   useEffect(() => {
-    refreshMemory();
+    refreshMemory(true);
   }, []);
 
   // Load the agent's recurring schedules (the Schedules panel). Called on mount and
   // after each run settles, so a schedule the agent just created/paused shows up.
-  const refreshSchedules = useCallback(async () => {
+  const refreshSchedules = useCallback(async (opening = false) => {
     try {
-      const res = await fetch('/api/agent-controller/schedules', { cache: 'no-store' });
-      const data = (await res.json()) as { schedules?: AgentControllerSchedule[] };
+      const path = '/api/agent-controller/schedules';
+      const data = opening === true
+        ? await readPart<{ schedules?: AgentControllerSchedule[] }>('schedules', path)
+        : ((await (await fetch(path, { cache: 'no-store' })).json()) as {
+            schedules?: AgentControllerSchedule[];
+          });
       setSchedules(Array.isArray(data.schedules) ? data.schedules : []);
     } catch {
       // The panel just shows its empty state if the server is unreachable.
@@ -238,7 +246,7 @@ export function useAgentControllerChat(options: string | UseAgentControllerChatO
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only hydration
   useEffect(() => {
-    refreshSchedules();
+    refreshSchedules(true);
   }, []);
 
   /** Fold one event into the transcript, and tell the host when a tool call finishes. */

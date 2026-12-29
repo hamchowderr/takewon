@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PickList } from "@/components/ui/pick-list";
 import { Textarea } from "@/components/ui/textarea";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { useBrandUpload } from "@/lib/use-brand-upload";
 import { cn } from "@/lib/utils";
 
