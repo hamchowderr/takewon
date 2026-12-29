@@ -133,6 +133,12 @@ test("on the Agent page the owner publishes instructions and puts an old version
   await instructions.fill("Captions never in all capitals.\nClips no longer than 45 seconds.");
   await jordan.getByRole("button", { name: "Save To Draft" }).click();
   await expect(standing).toContainText("Using takewon's own setup · Changes not published");
+  // Every button in the header stays clear of the Try It panel beside it.
+  const tryIt = await jordan.getByRole("complementary", { name: "Try It" }).boundingBox();
+  for (const button of await standing.getByRole("button").all()) {
+    const box = await button.boundingBox();
+    if (box && tryIt) expect(box.x + box.width).toBeLessThanOrEqual(tryIt.x);
+  }
   await bar.getByRole("button", { name: "Publish" }).click();
   await jordan.getByLabel("What changed").fill("First rules");
   await jordan.getByRole("button", { name: "Publish Version 1" }).click();
