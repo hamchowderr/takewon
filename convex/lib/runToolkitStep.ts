@@ -46,7 +46,7 @@ import {
 } from "./stepJobs";
 import { filesFor } from "./stepFiles";
 import { withClipInputs } from "./clipTitles";
-import { picksFrames, withUncaptionedVideos } from "./uncaptioned";
+import { withUncaptionedVideos } from "./uncaptioned";
 
 type StepRequest = Record<string, unknown>;
 type Definition = NonNullable<ReturnType<typeof getStep>>;
@@ -172,9 +172,7 @@ async function planStep(starting: Starting): Promise<StepRequest[] | string | ty
   // A clip's own title, such as the one Best Moments gave it, for a step that writes it.
   planned = await withClipInputs(ctx, definition, node.input, byNode, primary, planned);
   // A thumbnail picks frames from the video before captions were burned in.
-  if (picksFrames(definition.id)) {
-    planned = await withUncaptionedVideos(ctx, run, byNode, primary, planned);
-  }
+  planned = await withUncaptionedVideos(ctx, definition.id, run, byNode, primary, planned);
   // A step pairing the files of the lines that meet at it gives each job its partner
   // files from the other lines: the one that started from the same upload, or the one in
   // the same place.

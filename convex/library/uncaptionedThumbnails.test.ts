@@ -85,11 +85,12 @@ async function setUp() {
     const thumbnails = await run([node("thumbnail_1", "image-thumbnail")], clips);
     return { thumbnails };
   });
-  const plan = (urls: string[]) =>
+  const plan = (urls: string[], stepId = "image-thumbnail") =>
     t.run(async (ctx) => {
       const run = (await ctx.db.get(ids.thumbnails)) as Doc<"runs">;
       return await withUncaptionedVideos(
         ctx,
+        stepId,
         run,
         new Map(),
         "video_url",
@@ -103,5 +104,10 @@ describe("thumbnails of a captioned video", () => {
   test("pick frames from the video before its captions, made in the run before", async () => {
     const { plan } = await setUp();
     expect(await plan([CAPTIONED, OTHER])).toEqual([{ video_url: RAW }, { video_url: OTHER }]);
+  });
+
+  test("a step that doesn't pick frames keeps the captioned video", async () => {
+    const { plan } = await setUp();
+    expect(await plan([CAPTIONED], "video-trim")).toEqual([{ video_url: CAPTIONED }]);
   });
 });

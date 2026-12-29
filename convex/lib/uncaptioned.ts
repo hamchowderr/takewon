@@ -9,10 +9,6 @@ import type { QueryCtx } from "../_generated/server";
 /** Steps that pick frames from a video. */
 const FRAME_PICKING_STEPS = new Set(["image-thumbnail"]);
 
-export function picksFrames(stepId: string): boolean {
-  return FRAME_PICKING_STEPS.has(stepId);
-}
-
 /** How far back through the runs that started this one to look. */
 const RUNS_BACK = 4;
 
@@ -46,18 +42,36 @@ async function sourceOf(
 
 /**
  * The requests of a frame-picking step with each captioned video swapped for the video its
- * caption step was given. A video no caption step made is left as it is.
+ * caption step was given. A video no caption step made, or another kind of step, is left
+ * as it is.
  */
 export async function withUncaptionedVideos(
   ctx: QueryCtx,
+  stepId: string,
   run: Doc<"runs">,
   byNode: Map<string, Doc<"runSteps">>,
   primary: string,
   planned: Record<string, unknown>[],
 ): Promise<Record<string, unknown>[]> {
-  const runs: { run: Doc<"runs">; steps: Doc<"runSteps">[] }[] = [
-    { run, steps: captionStepsOf(run, byNode.values()) },
-  ];
+  if (!FRAME_PICKING_STEPS.has(stepId)) return planned;
+  const captioned = await captionStepsBack(ctx, run, byNode);
+  if (captioned.every((steps) => steps.length === 0)) return planned;
+  const out: Record<string, unknown>[] = [];
+  for (const request of planned) {
+    const url = request[primary];
+    const clean = typeof url === "string" ? await firstSource(ctx, captioned, url) : null;
+    out.push(clean ? { ...request, [primary]: clean } : request);
+  }
+  return out;
+}
+
+/** The done caption steps of this run and of up to RUNS_BACK runs that started it. */
+async function captionStepsBack(
+  ctx: QueryCtx,
+  run: Doc<"runs">,
+  byNode: Map<string, Doc<"runSteps">>,
+): Promise<Doc<"runSteps">[][]> {
+  const found = [captionStepsOf(run, byNode.values())];
   let parentId: Id<"runs"> | undefined = run.parentRunId;
   for (let back = 0; parentId && back < RUNS_BACK; back++) {
     const parent: Doc<"runs"> | null = await ctx.db.get(parentId);
@@ -66,21 +80,21 @@ export async function withUncaptionedVideos(
       .query("runSteps")
       .withIndex("by_run", (q) => q.eq("runId", parent._id))
       .take(200);
-    runs.push({ run: parent, steps: captionStepsOf(parent, steps) });
+    found.push(captionStepsOf(parent, steps));
     parentId = parent.parentRunId;
   }
-  if (runs.every((each) => each.steps.length === 0)) return planned;
-  const out: Record<string, unknown>[] = [];
-  for (const request of planned) {
-    const url = request[primary];
-    let clean: string | null = null;
-    if (typeof url === "string") {
-      for (const each of runs) {
-        clean = await sourceOf(ctx, each.steps, url);
-        if (clean) break;
-      }
-    }
-    out.push(clean ? { ...request, [primary]: clean } : request);
+  return found;
+}
+
+/** The uncaptioned video behind `url` in the nearest run that captioned it, or null. */
+async function firstSource(
+  ctx: QueryCtx,
+  captioned: Doc<"runSteps">[][],
+  url: string,
+): Promise<string | null> {
+  for (const steps of captioned) {
+    const clean = await sourceOf(ctx, steps, url);
+    if (clean) return clean;
   }
-  return out;
+  return null;
 }

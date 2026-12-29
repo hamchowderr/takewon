@@ -212,21 +212,39 @@ export async function fillProjectSlots(ctx: MutationCtx, run: Doc<"runs">): Prom
   };
 
   const origin = run.deliverableId ? slots.find((slot) => slot._id === run.deliverableId) : null;
-  let rest = files;
-  if (origin) {
-    // The first picture is the best pick; the others stay in the run's outputs.
-    const pictures = files.filter((url) => fileKindOf(url) === "image");
-    const thumbnail = pairedThumbnail(slots, origin);
-    if (thumbnail && pictures.length > 0) await put(thumbnail, pictures[0]!);
-    rest = files.filter((url) => fileKindOf(url) !== "image");
-    if (rest.length === 1 && fileKindOf(rest[0]!) && !slotProblem(origin.kind, rest[0]!)) {
-      await put(origin, rest[0]!);
-      return;
-    }
+  const rest = origin ? await fillFromOrigin(slots, origin, files, put) : files;
+  if (rest) await fillEmptySlots(slots, rest, put);
+}
+
+type Put = (slot: Doc<"deliverables">, url: string) => Promise<boolean>;
+
+/**
+ * A run made for one slot: its first picture goes to that slot's own thumbnail (the others
+ * stay in the run's outputs), and a single file that fits becomes the slot's next version.
+ * Returns the files still to place, or null when nothing is left.
+ */
+async function fillFromOrigin(
+  slots: Doc<"deliverables">[],
+  origin: Doc<"deliverables">,
+  files: string[],
+  put: Put,
+): Promise<string[] | null> {
+  const pictures = files.filter((url) => fileKindOf(url) === "image");
+  const thumbnail = pairedThumbnail(slots, origin);
+  if (thumbnail && pictures.length > 0) await put(thumbnail, pictures[0]!);
+  const rest = files.filter((url) => fileKindOf(url) !== "image");
+  if (rest.length === 1 && fileKindOf(rest[0]!) && !slotProblem(origin.kind, rest[0]!)) {
+    await put(origin, rest[0]!);
+    return null;
   }
-  const videos = rest.filter((url) => fileKindOf(url) === "video").length;
+  return rest;
+}
+
+/** Each file fills the next empty slot it fits. */
+async function fillEmptySlots(slots: Doc<"deliverables">[], files: string[], put: Put) {
+  const videos = files.filter((url) => fileKindOf(url) === "video").length;
   const used = new Set<string>();
-  for (const url of rest) {
+  for (const url of files) {
     for (const kind of slotKindsFor(url, videos)) {
       const empty = slots.find(
         (slot) => slot.kind === kind && slot.versions.length === 0 && !used.has(slot._id),
