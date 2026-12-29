@@ -16,7 +16,7 @@ type Storage = ReturnType<typeof useQuery<typeof api.library.storage.get>>;
  * going back and forth between folders costs no bucket reads. Changes made here, and the
  * Refresh button, always read it again.
  */
-export const FRESH_FOR_MS = 60_000;
+const FRESH_FOR_MS = 60_000;
 
 /**
  * One folder of the team's storage: the last saved listing at once, the bucket's own
@@ -43,19 +43,14 @@ export function useFolderListing(organizationId: string, prefix: string, storage
   const { loaded, setLoaded, failed, reading } = useBucketRead(
     organizationId,
     prefix,
-    storage !== undefined && storage !== null,
+    !!storage,
     version,
-    saved === undefined ? undefined : (saved?.readAt ?? null),
+    savedAt(saved),
   );
 
   const live = loaded?.prefix === prefix ? loaded.listing : null;
   const listing = useMemo(
-    () =>
-      withDetails(
-        live ?? (saved && storage ? { bucket: storage.bucket ?? "", ...saved, next: null } : null),
-        uploads,
-        readSince,
-      ),
+    () => withDetails(live ?? savedAsListing(saved, storage), uploads, readSince),
     [live, saved, storage, uploads, readSince],
   );
 
@@ -91,6 +86,18 @@ export function useFolderListing(organizationId: string, prefix: string, storage
     loadMore,
     loadingMore,
   };
+}
+
+type Saved = ReturnType<typeof useQuery<typeof api.library.files.savedListing>>;
+
+/** When the saved listing was read: undefined while loading, null when nothing is saved. */
+function savedAt(saved: Saved): number | null | undefined {
+  return saved === undefined ? undefined : (saved?.readAt ?? null);
+}
+
+/** The saved listing in the shape the bucket's own listing has. */
+function savedAsListing(saved: Saved, storage: Storage): Listing | null {
+  return saved && storage ? { bucket: storage.bucket ?? "", ...saved, next: null } : null;
 }
 
 /**
