@@ -6,7 +6,7 @@ import type { Id } from "@convex/_generated/dataModel";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { ArrowRight, Loader2, Scissors, UploadCloud } from "lucide-react";
 import Link from "next/link";
-import posthog from "posthog-js";
+import * as analytics from "@/lib/analytics";
 import { useRef, useState, type DragEvent } from "react";
 import { toast } from "sonner";
 
@@ -17,7 +17,7 @@ import { UploadingRow } from "@/components/uploads/upload-media";
 import { errorMessage } from "@/lib/catalog";
 import { useSendFile } from "@/lib/send-file";
 
-import { Heading, type Made, MadeList, posthogConfigured } from "./content-goals-parts";
+import { Heading, type Made, MadeList } from "./content-goals-parts";
 
 /** The last screen: one recording in, and the runs it starts as they begin. */
 export function FirstUpload({
@@ -59,7 +59,7 @@ export function FirstUpload({
       setGoing({ name: file.name, percent: 0 });
       await sendFile(started, file, (percent) => setGoing({ name: file.name, percent }));
       await finishUpload({ uploadId: started.uploadId });
-      if (posthogConfigured) posthog.capture("onboarding_first_upload_completed");
+      if (analytics.analyticsConfigured) analytics.capture("onboarding_first_upload_completed");
       setUploaded({ id: started.uploadId, name: file.name });
     } catch (caught) {
       if (uploadId) await removeUpload({ uploadId });
@@ -189,7 +189,7 @@ function WelcomeVideo({
     setStarting(true);
     try {
       onStarted(await startWith({ organizationId }));
-      if (posthogConfigured) posthog.capture("onboarding_welcome_video_edited");
+      if (analytics.analyticsConfigured) analytics.capture("onboarding_welcome_video_edited");
     } catch (caught) {
       toast.error(errorMessage(caught, "The video did not come into your library. Try again."));
       setStarting(false);

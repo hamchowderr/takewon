@@ -13,7 +13,7 @@ import {
 import { useMutation, useQuery } from "convex/react";
 import { ShieldCheck, Workflow } from "lucide-react";
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
-import posthog from "posthog-js";
+import * as analytics from "@/lib/analytics";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -64,10 +64,6 @@ export function workflowMarks(
 }
 
 const ON_WORDS = { on: "On", off: "Off", partly: "Partly on" } as const;
-const posthogConfigured = Boolean(
-  process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST,
-);
-
 /**
  * The strip above the Chain tab's canvas: the workflow these automations make, with its
  * review and an on/off for all of them, or a way to make them one.
@@ -85,8 +81,8 @@ export function WorkflowBar({ automationId }: { automationId: Id<"automations"> 
     setSwitching(true);
     try {
       await setOn({ workflowId: workflow.workflowId, on });
-      if (posthogConfigured) {
-        posthog.capture(on ? "workflow_enabled" : "workflow_disabled", {
+      if (analytics.analyticsConfigured) {
+        analytics.capture(on ? "workflow_enabled" : "workflow_disabled", {
           workflow_kind: workflow.kind,
         });
       }
@@ -238,8 +234,8 @@ function WorkflowDialog({
     try {
       if (workflow) {
         await update({ workflowId: workflow.workflowId, ...sent });
-        if (posthogConfigured) {
-          posthog.capture("workflow_updated", {
+        if (analytics.analyticsConfigured) {
+          analytics.capture("workflow_updated", {
             has_client: Boolean(clientId),
             review_enabled: review.on,
             workflow_kind: kind,
@@ -248,8 +244,8 @@ function WorkflowDialog({
         toast.success("Workflow saved");
       } else {
         await create({ automationId, ...sent });
-        if (posthogConfigured) {
-          posthog.capture("workflow_created", {
+        if (analytics.analyticsConfigured) {
+          analytics.capture("workflow_created", {
             has_client: Boolean(clientId),
             review_enabled: review.on,
             workflow_kind: kind,
