@@ -20,22 +20,19 @@ async function setUp(duration: number | undefined, runningFor: number) {
   process.env.CONNECTIONS_SECRET ??= "a-test-secret-that-is-long-enough-1234";
   // The server is asked about the job and says it is still running. Cancel requests are kept.
   const cancelled: string[] = [];
-  vi.stubGlobal(
-    "fetch",
-    async (url: string | URL, init?: RequestInit) => {
-      if (String(url).endsWith("/v1/toolkit/job/cancel")) {
-        cancelled.push(JSON.parse(String(init?.body)).job_id);
-        return new Response(JSON.stringify({ code: 200 }), { status: 200 });
-      }
-      return new Response(
-        JSON.stringify({
-          code: 200,
-          response: { job_id: "tk-1", job_status: "running", response: null },
-        }),
-        { status: 200 },
-      );
-    },
-  );
+  vi.stubGlobal("fetch", async (url: string | URL, init?: RequestInit) => {
+    if (String(url).endsWith("/v1/toolkit/job/cancel")) {
+      cancelled.push(JSON.parse(String(init?.body)).job_id);
+      return new Response(JSON.stringify({ code: 200 }), { status: 200 });
+    }
+    return new Response(
+      JSON.stringify({
+        code: 200,
+        response: { job_id: "tk-1", job_status: "running", response: null },
+      }),
+      { status: 200 },
+    );
+  });
   const apiKeyCipher = await encryptSecret("toolkit-key");
   const t = backend();
   const team = await addTeam(t, "Salt House");
