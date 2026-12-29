@@ -117,6 +117,7 @@ describe("the ready-made automations", () => {
     const found = cards().map((card) => card.textContent ?? "");
     const named = [
       "Clips That Follow The Speaker",
+      "Best Clips That Follow The Speaker",
       "Vertical That Follows The Speaker",
       "Backup When Following The Speaker Fails",
       "Backup When Clips Can't Follow The Speaker",
