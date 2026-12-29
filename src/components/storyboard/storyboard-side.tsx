@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LIST_ROW, LIST_ROWS } from "@/components/ui/item-list";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 import { ChapterPlayer } from "./chapter-player";
 import { MakeVideo } from "./make-video";

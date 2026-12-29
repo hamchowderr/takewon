@@ -14,7 +14,7 @@ import { AppTile, type ConnectedApp } from "@/components/brand-logos";
 import { FileRuns } from "@/components/library/file-runs";
 import { Button } from "@/components/ui/button";
 import { UploadingRow } from "@/components/uploads/upload-media";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { useSendFile } from "@/lib/send-file";
 
 import { Heading, type Made, MadeList } from "./content-goals-parts";
