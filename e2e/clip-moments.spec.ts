@@ -21,7 +21,7 @@ test(
     await page.getByLabel("Find a ready-made automation").fill("best moments");
     await page
       .getByRole("region", { name: /^Best matches/ })
-      .getByRole("button", { name: /Clips That Follow The Speaker/ })
+      .getByRole("button", { name: /Best Clips That Follow The Speaker/ })
       .click();
     await expect(page.getByText("5 best moments as vertical clips")).toBeVisible();
     await makeFromTemplate(page);

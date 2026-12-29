@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { draftProblems, momentSettings, nodesForPlatform, searchStarters, STARTERS } from "../src";
 
-const CLIP_STARTERS = ["social-clips", "clips-follow-speaker", "clips-from-episode"];
+const CLIP_STARTERS = ["best-clips-follow-speaker", "clips-from-episode"];
+// The plain clip ready-mades cut at pauses and pay no AI model per video.
+const PLAIN_CLIP_STARTERS = ["social-clips", "clips-follow-speaker"];
 const byId = (id: string) => STARTERS.find((starter) => starter.id === id)!;
 
 describe("the clip ready-mades", () => {
@@ -32,6 +34,14 @@ describe("the clip ready-mades", () => {
         platform: "TikTok",
         count: 5,
       });
+    }
+  });
+
+  it("leave the plain clip ready-mades cutting at pauses, with no AI per video", () => {
+    for (const id of PLAIN_CLIP_STARTERS) {
+      const starter = byId(id);
+      expect(starter.nodes.some((node) => node.kind === "clips")).toBe(true);
+      expect(starter.nodes.some((node) => node.kind === "moments")).toBe(false);
     }
   });
 });

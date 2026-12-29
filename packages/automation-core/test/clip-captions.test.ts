@@ -65,9 +65,11 @@ describe("captionedInClips", () => {
     expect(found?.follow?.id).toBe("follow_1");
   });
 
-  it("covers the ready-made that cuts at pauses and then captions", () => {
-    const starter = STARTERS.find((s) => s.id === "backup-clips-follow-speaker")!;
-    expect(captionedInClips("clips", starter.nodes, starter.edges)).not.toBeNull();
+  it("covers both ready-mades that end with Caption video", () => {
+    for (const id of ["social-clips", "clips-follow-speaker"]) {
+      const starter = STARTERS.find((s) => s.id === id)!;
+      expect(captionedInClips("clips", starter.nodes, starter.edges)).not.toBeNull();
+    }
   });
 
   it("leaves Caption video to work alone when it is off, has a failure way, takes other files, or the clips go elsewhere too", () => {
