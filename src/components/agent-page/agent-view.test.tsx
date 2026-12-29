@@ -59,6 +59,20 @@ describe("the Agent page", () => {
     expect(screen.queryByRole("link", { name: /Open In Studio/ })).toBeNull();
   });
 
+  test("opens the chat from the header and from the Instructions line, not the settings", async () => {
+    hosted();
+    serve();
+    const user = userEvent.setup();
+    localStorage.removeItem("takewon-agent-open");
+    renderInApp(<AgentView />);
+    await user.click(screen.getByRole("button", { name: "Open Chat" }));
+    expect(localStorage.getItem("takewon-agent-open")).toBe("1");
+    localStorage.removeItem("takewon-agent-open");
+    await user.click(await screen.findByRole("button", { name: "open the chat" }));
+    expect(localStorage.getItem("takewon-agent-open")).toBe("1");
+    localStorage.removeItem("takewon-agent-open");
+  });
+
   test("points to the AI Apps page, where Claude, Codex and n8n connect", () => {
     hosted();
     serve();
