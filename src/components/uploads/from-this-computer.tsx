@@ -24,7 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import {
   chooseSourceFolderOnDesktop,
   type DesktopWatch,
