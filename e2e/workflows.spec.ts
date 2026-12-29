@@ -37,8 +37,8 @@ async function pick(page: Page, label: string, option: string) {
 }
 
 async function save(page: Page) {
-  await page.getByRole("button", { name: /^Save/ }).click();
-  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  // The editor saves by itself a moment after each change.
+  await expect(page.locator("[data-save-status]")).toHaveText("Saved");
 }
 
 test("a chain becomes one workflow with one review at the end", async ({ page }) => {

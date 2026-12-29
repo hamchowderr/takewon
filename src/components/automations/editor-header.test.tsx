@@ -5,7 +5,7 @@ vi.mock("@/components/tours/page-tour", () => ({ StartPageTour: () => null }));
 
 import { Tabs } from "@/components/ui/tabs";
 
-import { EditorHeader, saveLabel } from "./editor-header";
+import { EditorHeader } from "./editor-header";
 
 function renderHeader(overrides: Partial<Parameters<typeof EditorHeader>[0]> = {}) {
   const props = {
@@ -14,11 +14,9 @@ function renderHeader(overrides: Partial<Parameters<typeof EditorHeader>[0]> = {
     chainSize: 1,
     enabled: false,
     busy: false,
-    dirty: false,
-    drafting: false,
-    hasDraft: false,
+    status: "saved" as const,
     onToggle: vi.fn(),
-    onSave: vi.fn(),
+    onSaveNow: vi.fn(),
     onRunOpen: vi.fn(),
     ...overrides,
   };
@@ -39,18 +37,22 @@ describe("the editor's top row", () => {
     expect(props.onName).toHaveBeenCalledWith("Weekly clips");
   });
 
-  test("saves only when something changed", () => {
-    const props = renderHeader();
-    expect(screen.getByRole("button", { name: "Saved" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Saved" }));
-    expect(props.onSave).not.toHaveBeenCalled();
+  test("says whether the changes are kept yet, with no Save button", () => {
+    renderHeader({ status: "saving" });
+    expect(screen.getByRole("status")).toHaveTextContent("Saving…");
+    expect(screen.queryByRole("button", { name: /^Save/ })).not.toBeInTheDocument();
   });
 
-  test("saves a change and opens Run now", () => {
-    const props = renderHeader({ dirty: true });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  test("a failed save can be tried again", () => {
+    const props = renderHeader({ status: "failed" });
+    expect(screen.getByRole("status")).toHaveTextContent("Not saved");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(props.onSaveNow).toHaveBeenCalledOnce();
+  });
+
+  test("opens Run now", () => {
+    const props = renderHeader();
     fireEvent.click(screen.getByRole("button", { name: "Run now" }));
-    expect(props.onSave).toHaveBeenCalledTimes(1);
     expect(props.onRunOpen).toHaveBeenCalledTimes(1);
   });
 
@@ -67,11 +69,21 @@ describe("the editor's top row", () => {
   });
 });
 
-describe("the Save button's words", () => {
-  test("say where a change goes, or that it is saved", () => {
-    expect(saveLabel(true, false, false)).toBe("Save");
-    expect(saveLabel(true, true, false)).toBe("Save draft");
-    expect(saveLabel(false, false, true)).toBe("Draft saved");
-    expect(saveLabel(false, false, false)).toBe("Saved");
+describe("Enter in the name", () => {
+  test("saves it straight away", () => {
+    const props = renderHeader({ status: "saving" });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Automation name" }), { key: "Enter" });
+    expect(props.onSaveNow).toHaveBeenCalledOnce();
+  });
+
+  test("does nothing when it is already saved", () => {
+    const props = renderHeader();
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Automation name" }), { key: "Enter" });
+    expect(props.onSaveNow).not.toHaveBeenCalled();
+  });
+
+  test("shows a draft as saved", () => {
+    renderHeader({ status: "draft-saved" });
+    expect(screen.getByRole("status")).toHaveTextContent("Draft saved");
   });
 });

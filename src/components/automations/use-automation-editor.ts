@@ -185,8 +185,6 @@ export function useAutomationEditor(automation: Loaded) {
   // The version triggers run. It differs from the canvas while there is a draft.
   const live = (automation.live as AutomationDraft | null) ?? null;
   const hasDraft = live !== null;
-  // Saving goes to a draft while the automation is on, or once it has one.
-  const drafting = hasDraft || automation.enabled;
   const draftShown = hasDraft || (automation.enabled && dirty);
 
   const [tab, setTab] = useState("editor");
@@ -459,18 +457,28 @@ export function useAutomationEditor(automation: Loaded) {
     toast.success("Saved as a file", { description: notes[0] });
   }
 
-  const { busy, onSave, onPublish, onDiscard, onToggle, onRun, startsOnUpload, runChoice } =
-    useEditorActions({
-      automation,
-      draft,
-      dirty,
-      hasDraft,
-      savedJson,
-      setSavedJson,
-      show,
-      several,
-      triggers,
-    });
+  const {
+    busy,
+    saving,
+    status,
+    onSaveNow,
+    onPublish,
+    onDiscard,
+    onToggle,
+    onRun,
+    startsOnUpload,
+    runChoice,
+  } = useEditorActions({
+    automation,
+    draft,
+    dirty,
+    hasDraft,
+    savedJson,
+    setSavedJson,
+    show,
+    several,
+    triggers,
+  });
 
   const query = search.trim().toLowerCase();
 
@@ -496,6 +504,9 @@ export function useAutomationEditor(automation: Loaded) {
     search,
     setSearch,
     busy,
+    saving,
+    status,
+    onSaveNow,
     runOpen,
     setRunOpen,
     stepNodes,
@@ -512,7 +523,6 @@ export function useAutomationEditor(automation: Loaded) {
     dirty,
     live,
     hasDraft,
-    drafting,
     draftShown,
     tab,
     setTab,
@@ -547,7 +557,6 @@ export function useAutomationEditor(automation: Loaded) {
     isValidConnection,
     onReconnect,
     onExport,
-    onSave,
     onPublish,
     onDiscard,
     onToggle,
