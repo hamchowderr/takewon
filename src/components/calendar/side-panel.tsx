@@ -1,57 +1,32 @@
 "use client";
 
-import { type DragEvent, type ReactNode, useState } from "react";
+import { type DragEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { SegmentedButton, SegmentedGroup } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
 
-import { timeLabel } from "./dates";
+import { dayAndTime } from "./dates";
 import type { Dragged, Due, Post, Waiting } from "./entries";
 import { AddPost, DueDetails, PostDetails } from "./side-panel-details";
 import { type Client, Heading, type Panel } from "./side-panel-parts";
+import { WentOutList } from "./side-panel-out";
 import { RepeatingSlots } from "./side-panel-slots";
 import { WaitingList } from "./side-panel-waiting";
 
 export type { Panel } from "./side-panel-parts";
-
-const longDate = new Intl.DateTimeFormat(undefined, {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-});
 
 /**
  * The panel beside the calendar. It pushes the calendar aside rather than covering it, and
  * is also where dragged items go to lose their time.
  */
 export function SidePanel({
-  panel,
-  setPanel,
-  waiting,
-  posts,
-  dues,
-  clients,
-  hasSlots,
   dragging,
-  onDragStart,
-  onDragEnd,
   onUnschedule,
-}: {
-  panel: Panel;
-  setPanel: (panel: Panel) => void;
-  waiting: Waiting | undefined;
-  posts: Post[];
-  dues: Due[];
-  clients: Client[];
-  hasSlots: boolean;
-  dragging: boolean;
-  onDragStart: (dragged: Dragged) => void;
-  onDragEnd: () => void;
-  onUnschedule: () => void;
-}) {
+  ...shown
+}: BodyProps & { dragging: boolean; onUnschedule: () => void }) {
+  const { panel, setPanel } = shown;
   const [over, setOver] = useState(false);
-  const back = () => setPanel({ mode: "waiting" });
   const tabs = panel.mode === "waiting" || panel.mode === "slots";
 
   const drop = {
@@ -67,69 +42,6 @@ export function SidePanel({
       onUnschedule();
     },
   };
-
-  let body: ReactNode;
-  if (panel.mode === "waiting") {
-    body = (
-      <WaitingList
-        waiting={waiting}
-        hasSlots={hasSlots}
-        setPanel={setPanel}
-        onDragStart={onDragStart}
-        onDragEnd={onDragEnd}
-      />
-    );
-  } else if (panel.mode === "slots") {
-    body = <RepeatingSlots clients={clients} />;
-  } else if (panel.mode === "add") {
-    body = (
-      <>
-        <Heading onBack={back}>New Post</Heading>
-        {panel.at && (
-          <p className="text-muted-foreground -mt-2 text-xs">
-            {longDate.format(panel.at)} at {timeLabel(panel.at)}
-          </p>
-        )}
-        <AddPost
-          key={`${panel.at}-${panel.platform}`}
-          start={panel}
-          clients={clients}
-          onDone={(ids) => {
-            if (ids.length === 1) {
-              setPanel({ mode: "post", id: ids[0] });
-            } else {
-              toast.success(`${ids.length} posts added.`);
-              back();
-            }
-          }}
-        />
-      </>
-    );
-  } else if (panel.mode === "post") {
-    const post = posts.find((entry) => entry._id === panel.id);
-    body = (
-      <>
-        <Heading onBack={back}>Post</Heading>
-        {post ? (
-          <PostDetails key={post._id} post={post} onClose={back} />
-        ) : (
-          <p className="text-muted-foreground text-sm">That post is gone.</p>
-        )}
-      </>
-    );
-  } else {
-    const due = dues.find((entry) => entry._id === panel.id);
-    body = (
-      <>
-        <Heading onBack={back}>{due?.label ?? "Project Slot"}</Heading>
-        {due ? (
-          <DueDetails due={due} />
-        ) : (
-          <p className="text-muted-foreground text-sm">That slot is gone.</p>
-        )}
-      </>
-    );
-  }
 
   return (
     <aside
@@ -167,7 +79,119 @@ export function SidePanel({
           ))}
         </SegmentedGroup>
       )}
-      {body}
+      <PanelBody {...shown} />
     </aside>
   );
+}
+
+type BodyProps = {
+  panel: Panel;
+  setPanel: (panel: Panel) => void;
+  waiting: Waiting | undefined;
+  wentOut: Post[] | undefined;
+  posts: Post[];
+  dues: Due[];
+  clients: Client[];
+  hasSlots: boolean;
+  onDragStart: (dragged: Dragged) => void;
+  onDragEnd: () => void;
+};
+
+/** One post or project slot, opened from the calendar or a list, with a way back. */
+function ItemPanel({
+  panel,
+  posts,
+  dues,
+  back,
+}: {
+  panel: Extract<Panel, { mode: "post" | "due" }>;
+  posts: Post[];
+  dues: Due[];
+  back: () => void;
+}) {
+  if (panel.mode === "post") {
+    const post = posts.find((entry) => entry._id === panel.id);
+    return (
+      <>
+        <Heading onBack={back}>Post</Heading>
+        {post ? (
+          <PostDetails key={post._id} post={post} onClose={back} />
+        ) : (
+          <p className="text-muted-foreground text-sm">That post is gone.</p>
+        )}
+      </>
+    );
+  }
+  const due = dues.find((entry) => entry._id === panel.id);
+  return (
+    <>
+      <Heading onBack={back}>{due?.label ?? "Project Slot"}</Heading>
+      {due ? (
+        <DueDetails due={due} />
+      ) : (
+        <p className="text-muted-foreground text-sm">That slot is gone.</p>
+      )}
+    </>
+  );
+}
+
+/** What the panel shows: the side list, the repeating slots, what went out, or one item. */
+function PanelBody({
+  panel,
+  setPanel,
+  waiting,
+  wentOut,
+  posts,
+  dues,
+  clients,
+  hasSlots,
+  onDragStart,
+  onDragEnd,
+}: BodyProps) {
+  const back = () => setPanel({ mode: "waiting" });
+  switch (panel.mode) {
+    case "waiting":
+      return (
+        <WaitingList
+          waiting={waiting}
+          hasSlots={hasSlots}
+          setPanel={setPanel}
+          onDragStart={onDragStart}
+          onDragEnd={onDragEnd}
+        />
+      );
+    case "slots":
+      return <RepeatingSlots clients={clients} />;
+    case "out":
+      return (
+        <>
+          <Heading onBack={back}>What Went Out</Heading>
+          <WentOutList posts={wentOut} setPanel={setPanel} />
+        </>
+      );
+    case "add":
+      return (
+        <>
+          <Heading onBack={back}>New Post</Heading>
+          {panel.at && (
+            <p className="text-muted-foreground -mt-2 text-xs">{dayAndTime(panel.at)}</p>
+          )}
+          <AddPost
+            key={`${panel.at}-${panel.platform}`}
+            start={panel}
+            clients={clients}
+            onDone={(ids) => {
+              if (ids.length === 1) {
+                setPanel({ mode: "post", id: ids[0] });
+              } else {
+                toast.success(`${ids.length} posts added.`);
+                back();
+              }
+            }}
+          />
+        </>
+      );
+    default:
+      return <ItemPanel panel={panel} posts={posts} dues={dues} back={back} />;
+  }
 }

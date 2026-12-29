@@ -2,6 +2,7 @@ import { HOOK_TITLE_STEP, SPOTIFY_CANVAS_STEP } from "@takewon/step-catalog";
 import { FOLLOW_SPEAKER_STEP } from "./follow";
 import { NODE_GAP } from "./graph";
 import { recapPostSteps } from "./recap-post";
+import { clipsGraph } from "./setup";
 import type { Starter } from "./starters";
 import { AD_WORKFLOWS } from "./starters-ads";
 import { bestMoments, cleanup, step, chain, approval } from "./starters-parts";
@@ -59,11 +60,10 @@ export const WORKFLOWS: Starter[] = [
     category: "clips",
     name: "Clips For Social",
     description:
-      "Every long video that arrives gives you its 5 best moments as clips that fit the platform you pick, reframed for it and captioned. On the Best Moments step you set how many clips, how long, and what makes a good moment.",
+      "Every long video that arrives is cut at pauses in speech into clips that fit the platform you pick, reframed for it, and captioned.",
     group: "workflow",
     trigger: { kind: "upload", fileType: "video" },
-    nodes: [bestMoments(), step("caption_1", "video-caption", 1)],
-    edges: chain("moments_1", "caption_1"),
+    ...clipsGraph({ platform: "Instagram Reels", captions: true, approve: false }),
   },
   {
     id: "clips-follow-speaker",
@@ -71,7 +71,28 @@ export const WORKFLOWS: Starter[] = [
     name: "Clips That Follow The Speaker",
     keywords: ["podcast", "interview", "episode"],
     description:
-      "Every long video that arrives gives you its 5 best moments as vertical clips. In each clip the frame follows whoever is talking and cuts across when someone else speaks, then captions go on.",
+      "Every long video that arrives is cut at pauses in speech into vertical clips. In each clip the frame follows whoever is talking and cuts across when someone else speaks, then captions go on.",
+    group: "workflow",
+    trigger: { kind: "upload", fileType: "video" },
+    nodes: [
+      {
+        id: "clips",
+        kind: "clips",
+        input: { platform: "Instagram Reels" },
+        position: { x: 0, y: 0 },
+      },
+      step("follow_1", FOLLOW_SPEAKER_STEP, 1),
+      step("caption_1", "video-caption", 2),
+    ],
+    edges: chain("clips", "follow_1", "caption_1"),
+  },
+  {
+    id: "best-clips-follow-speaker",
+    category: "clips",
+    name: "Best Clips That Follow The Speaker",
+    keywords: ["podcast", "interview", "episode", "best moments"],
+    description:
+      "Every long video that arrives gives you its 5 best moments as vertical clips. In each clip the frame follows whoever is talking and cuts across when someone else speaks, then captions go on. On the Best Moments step you set how many clips, how long, and what makes a good moment. The team's agent picks the moments, once per video.",
     group: "workflow",
     trigger: { kind: "upload", fileType: "video" },
     nodes: [

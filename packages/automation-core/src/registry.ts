@@ -57,7 +57,7 @@ const APPROVAL: NodeType = {
   group: "people",
   title: "Approval",
   description:
-    "Stops the run until a reviewer approves. The files it was shown carry on to the next step. Reviewers are told in their Inbox and by email; it can decide by itself when nobody does in time.",
+    "Stops the run until a reviewer approves. The files it was shown carry on to the next step. Reviewers are told in their Inbox and by email, and can approve in Slack, Discord, Microsoft Teams or Telegram once the team connects one. On an automation for a client, the client can approve from their portal. It can decide by itself when nobody does in time.",
   takes: "files",
   gives: "files",
   settings: {
@@ -69,6 +69,12 @@ const APPROVAL: NodeType = {
         default: [],
         description:
           "The user ids of the team members asked to approve. Empty means anyone on the team. Team owners and admins can always decide.",
+      },
+      client: {
+        type: "boolean",
+        default: false,
+        description:
+          "Whether the client approves: on an automation set For a client with a portal on, the review waits in the client's portal and their answer decides the step.",
       },
       timeLimit: {
         type: "number",

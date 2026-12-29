@@ -7,7 +7,8 @@ const names = (query: string) => searchStarters(query, STARTERS).map((starter) =
 describe("searching the ready-mades", () => {
   it("finds one by any word, those matching more words first", () => {
     const found = names("podcast clips");
-    expect(found.slice(0, 2).sort()).toEqual([
+    expect(found.slice(0, 3).sort()).toEqual([
+      "Best Clips That Follow The Speaker",
       "Clips From The Episode",
       "Clips That Follow The Speaker",
     ]);

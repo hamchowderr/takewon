@@ -89,13 +89,13 @@ describe("the ready-made follow-the-speaker automations", () => {
     }
   });
 
-  it("cuts the best moments, follows the speaker in each, then captions them", () => {
+  it("cuts clips, follows the speaker in each, then captions them", () => {
     const starter = STARTERS.find((s) => s.id === "clips-follow-speaker")!;
     expect(starter.edges.map((edge) => [edge.source, edge.target])).toEqual([
-      ["moments_1", "follow_1"],
+      ["clips", "follow_1"],
       ["follow_1", "caption_1"],
     ]);
-    expect(clipsKeepShape("moments_1", starter.nodes, starter.edges)).toBe(true);
+    expect(clipsKeepShape("clips", starter.nodes, starter.edges)).toBe(true);
     // Left unpicked so it takes the platform's shape.
     expect(starter.nodes.find((node) => node.id === "follow_1")?.input.aspect).toBeUndefined();
   });
