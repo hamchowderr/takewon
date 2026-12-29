@@ -23,7 +23,7 @@ describe("the Studio link", () => {
     expect(header.startsWith("Bearer ")).toBe(true);
     const claims = decode(header.slice("Bearer ".length));
     expect(claims).toMatchObject({ sub: "user_1", aud: "takewon-agent" });
-    expect(claims.exp - claims.iat).toBe(STUDIO_TOKEN_SECONDS);
+    expect(Number(claims.exp) - Number(claims.iat)).toBe(STUDIO_TOKEN_SECONDS);
   });
 
   test("is refused to anyone Convex did not allow, and says what is missing", async () => {
