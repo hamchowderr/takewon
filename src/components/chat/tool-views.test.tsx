@@ -18,20 +18,16 @@ import {
 afterEach(cleanup);
 
 describe("a question the agent asks", () => {
-  test("with no choices takes a typed answer on Enter", async () => {
-    const onAnswer = vi.fn();
+  test("with no choices shows only the question: the chat's own box answers it", () => {
     render(
       <AskUserPrompt
         suspension={{ toolCallId: "c1", toolName: "ask_user", question: "Which video?" }}
-        onAnswer={onAnswer}
+        onAnswer={vi.fn()}
       />,
     );
     expect(screen.getByText("Which video?")).toBeTruthy();
-    const box = screen.getByPlaceholderText("Type your answer…");
-    expect(document.activeElement).toBe(box);
-    expect(screen.getByRole("button", { name: "Send" }).hasAttribute("disabled")).toBe(true);
-    await userEvent.type(box, "  the podcast  {Enter}");
-    expect(onAnswer).toHaveBeenCalledWith("the podcast", "c1");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 
   test("with choices answers on the first click", async () => {
@@ -47,11 +43,12 @@ describe("a question the agent asks", () => {
         onAnswer={onAnswer}
       />,
     );
+    expect(screen.queryByRole("textbox")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Square" }));
     expect(onAnswer).toHaveBeenCalledWith("Square", "c2");
   });
 
-  test("with several allowed sends every picked choice", async () => {
+  test("with several allowed has one button, shown once something is picked", async () => {
     const onAnswer = vi.fn();
     render(
       <AskUserPrompt
@@ -65,57 +62,13 @@ describe("a question the agent asks", () => {
         onAnswer={onAnswer}
       />,
     );
-    const send = screen.getByRole("button", { name: "Send" });
-    expect(send.hasAttribute("disabled")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "TikTok" }));
     await userEvent.click(screen.getByRole("button", { name: "Instagram" }));
     expect(screen.getByRole("button", { name: "TikTok" }).getAttribute("aria-pressed")).toBe("true");
-    await userEvent.click(screen.getByRole("button", { name: "Send (2)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(onAnswer).toHaveBeenCalledWith(["TikTok", "Instagram"], "c3");
-  });
-
-  test("with choices still takes a typed answer, for a file that isn't offered", async () => {
-    const onAnswer = vi.fn();
-    render(
-      <AskUserPrompt
-        suspension={{
-          toolCallId: "c4",
-          toolName: "ask_user",
-          question: "Which recordings should I use?",
-          selectionMode: "multi_select",
-          options: [
-            { label: "lesson-12.mp4", description: "video, 41 min" },
-            { label: "lesson-11.mp4", description: "video, 38 min" },
-          ],
-        }}
-        onAnswer={onAnswer}
-      />,
-    );
-    // The choices are there, and so is a box to type into.
-    expect(screen.getByRole("button", { name: "lesson-12.mp4" })).toBeTruthy();
-    const box = screen.getByPlaceholderText("Or type your own answer…");
-    const sendTyped = screen.getByRole("button", { name: "Send typed answer" });
-    expect(sendTyped.hasAttribute("disabled")).toBe(true);
-    await userEvent.type(box, "the one from last Tuesday{Enter}");
-    expect(onAnswer).toHaveBeenCalledWith("the one from last Tuesday", "c4");
-  });
-
-  test("a single-choice question also has the box, and a click still answers", async () => {
-    const onAnswer = vi.fn();
-    render(
-      <AskUserPrompt
-        suspension={{
-          toolCallId: "c5",
-          toolName: "ask_user",
-          question: "Which file?",
-          options: [{ label: "talk.mp4" }],
-        }}
-        onAnswer={onAnswer}
-      />,
-    );
-    expect(screen.getByPlaceholderText("Or type your own answer…")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "talk.mp4" }));
-    expect(onAnswer).toHaveBeenCalledWith("talk.mp4", "c5");
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
 });
 
@@ -181,7 +134,7 @@ describe("a question about which of the team's files to use", () => {
     expect(screen.getByRole("button", { name: "lesson-12.mp4" }).getAttribute("aria-pressed")).toBe(
       "true",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Send (1)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Use this file" }));
     expect(onAnswer).toHaveBeenCalledWith(["lesson-12.mp4"], "f1");
   });
 

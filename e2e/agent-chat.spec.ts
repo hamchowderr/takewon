@@ -212,7 +212,7 @@ test("a question the agent is waiting on is still there after a reload, and typi
   await expect(agent.getByText(QUESTION)).toBeVisible();
   await agent.screenshot({ path: "test-results/agent-question-after-reload.png" });
 
-  // Typing in the chat box instead of the question's own box answers the question.
+  // Typing in the chat box answers the question.
   await agent.getByRole("textbox").last().fill(ANSWER);
   await agent.getByRole("textbox").last().press("Enter");
   await expect(agent.getByText(DONE)).toBeVisible();
@@ -316,7 +316,11 @@ test("asked which files to use, the person picks from the team's uploads", async
   // Each choice is the file itself: the video's frame and the picture.
   await expect(agent.getByTestId("upload-frame-video")).toBeVisible();
   await expect(agent.getByTestId("upload-frame-image")).toBeVisible();
+  // One place to type: the chat's own box, which says it answers the question.
+  await expect(agent.getByRole("textbox")).toHaveCount(1);
   await expect(agent.getByPlaceholder("Or type your own answer…")).toBeVisible();
+  // The one button shows only once something is picked.
+  await expect(agent.getByRole("button", { name: /^Use / })).toHaveCount(0);
 
   await agent.getByRole("button", { name: "clip.webm" }).click();
   await agent.getByRole("button", { name: "still.jpg" }).click();
@@ -329,7 +333,7 @@ test("asked which files to use, the person picks from the team's uploads", async
     )
     .toBeGreaterThanOrEqual(2);
   await agent.screenshot({ path: "test-results/agent-file-choices.png" });
-  await agent.getByRole("button", { name: "Send (2)" }).click();
+  await agent.getByRole("button", { name: "Use these 2 files" }).click();
 
   await expect(agent.getByText(TRYING)).toBeVisible();
   expect(agentServer.answered()).toMatchObject({
