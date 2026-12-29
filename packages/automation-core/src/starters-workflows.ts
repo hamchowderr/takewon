@@ -1,6 +1,7 @@
 import { HOOK_TITLE_STEP, SPOTIFY_CANVAS_STEP } from "@takewon/step-catalog";
 import { FOLLOW_SPEAKER_STEP } from "./follow";
 import { NODE_GAP } from "./graph";
+import { recapPostSteps } from "./recap-post";
 import type { Starter } from "./starters";
 import { AD_WORKFLOWS } from "./starters-ads";
 import { bestMoments, cleanup, step, chain, approval } from "./starters-parts";
@@ -332,6 +333,17 @@ export const WORKFLOWS: Starter[] = [
     trigger: { kind: "upload", fileType: "video" },
     nodes: [{ id: "chapters_1", kind: "chapters", input: {}, position: { x: 0, y: 0 } }],
     edges: [],
+  },
+  {
+    id: "recap-post",
+    category: "captions",
+    name: "LinkedIn Recap Post",
+    description:
+      "Upload a webinar, talk or episode. It is split into chapters, then your agent writes a LinkedIn post that recaps it for people who missed it, from what was said. The post shows on the run's page to copy. Nothing is posted for you.",
+    keywords: ["recap", "summary", "write-up", "post", "webinar", "panel", "talk"],
+    group: "workflow",
+    trigger: { kind: "upload", fileType: "video" },
+    ...recapPostSteps(),
   },
   {
     id: "webinar-highlights",
