@@ -113,6 +113,7 @@ describe("the home summary", () => {
       automationOn: true,
       firstRun: true,
       goals: false,
+      recordings: false,
     });
     await t.run(async (ctx) => {
       await ctx.db.insert("toolkitConnections", {
@@ -133,9 +134,27 @@ describe("the home summary", () => {
         updatedAt: 0,
         updatedBy: "test",
       });
+      await ctx.db.insert("zoomConnections", {
+        organizationId: teamId,
+        userId: olu.id,
+        zoomUserId: "z1",
+        zoomAccountId: "acct",
+        zoomEmail: "olu@example.com",
+        zoomName: "Olu Bello",
+        accessTokenCipher: "x",
+        refreshTokenCipher: "x",
+        expiresAt: 0,
+        connectedAt: 0,
+        autoImport: true,
+      });
     });
     const after = await olu.as.query(api.team.home.summary, { organizationId: teamId });
-    expect(after.setup).toMatchObject({ toolkit: true, bucket: true, brand: true });
+    expect(after.setup).toMatchObject({
+      toolkit: true,
+      bucket: true,
+      brand: true,
+      recordings: true,
+    });
   });
 
   test("is only for the team's own members", async () => {

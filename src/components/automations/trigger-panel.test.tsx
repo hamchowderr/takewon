@@ -280,6 +280,50 @@ describe("the New upload trigger panel", () => {
       screen.getByText("Each matching file added to the Library offers it on that file's page."),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("combobox", { name: "What starts it" }));
-    expect(screen.getByText("When a file is added to the Library")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "When a file comes into the Library, from here, Zoom, Teams, Meet or a drive",
+      ),
+    ).toBeTruthy();
+  });
+});
+
+describe("the upload trigger's sources", () => {
+  test("names each recording app, connected or with a link to connect it", () => {
+    answerQuery(api.integrations.zoom.forTeam, {
+      ready: true,
+      wholeAccount: null,
+      me: { zoomName: "Olu" },
+    });
+    answerQuery(api.integrations.googleMeet.forTeam, { ready: true, me: null });
+    answerQuery(api.integrations.microsoft.forTeam, { ready: true, me: null });
+    answerQuery(api.integrations.dropbox.forTeam, { ready: false, me: null });
+    answerQuery(api.integrations.googleDrive.forTeam, { ready: true, me: null });
+    answerQuery(api.integrations.oneDrive.forTeam, { ready: true, me: null });
+    renderInApp(
+      <TriggerPanel
+        trigger={{ kind: "upload", fileType: "video" }}
+        onChange={vi.fn()}
+        automationId="a"
+        hookToken="t"
+      />,
+    );
+    const list = screen.getByRole("list", { name: "Where uploads come from" });
+    const row = (name: string) => within(list).getByText(name).closest("li") as HTMLElement;
+    expect(within(row("Zoom")).getByText("Connected")).toBeTruthy();
+    expect(within(row("Zoom")).queryByRole("link")).toBeNull();
+    expect(
+      within(row("Microsoft Teams"))
+        .getByRole("link", { name: "Connect Microsoft Teams" })
+        .getAttribute("href"),
+    ).toBe("/settings/integrations/microsoft");
+    expect(
+      within(row("Google Drive"))
+        .getByRole("link", { name: "Connect Google Drive" })
+        .getAttribute("href"),
+    ).toBe("/settings/integrations/google-drive");
+    expect(within(row("Google Meet")).getByRole("link")).toBeTruthy();
+    expect(within(row("OneDrive")).getByRole("link")).toBeTruthy();
+    expect(within(row("Dropbox")).getByText("Not set up on this dashboard")).toBeTruthy();
   });
 });

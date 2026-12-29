@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 
+import { integrationsTabHref } from "@/components/settings/settings-pages";
 import { RunStatusBadge } from "@/components/automations/run-status";
 import { FailureText } from "@/components/failure-text";
 import { Button } from "@/components/ui/button";
@@ -379,6 +380,11 @@ function GettingStarted({ teamId, setup }: { teamId: string; setup: Summary["set
   const steps = [
     { done: setup.goals, label: "Tell us what you make", href: "/get-started" },
     { done: setup.brand, label: "Add your logo", href: "/brand" },
+    {
+      done: setup.recordings,
+      label: "Connect your recordings",
+      href: integrationsTabHref("zoom"),
+    },
     { done: setup.automationOn, label: "Switch on an automation", href: "/automations/new" },
     { done: setup.firstRun, label: "See your first run finish", href: "/library" },
   ];

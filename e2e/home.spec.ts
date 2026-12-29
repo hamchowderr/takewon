@@ -35,7 +35,7 @@ test("a new team's home shows getting set up, fits the window, and leaves templa
   // Nothing about the toolkit on Home: that is in Settings.
   await expect(page.getByTestId("processing-status")).toHaveCount(0);
   await expect(page.getByRole("main")).not.toContainText(/toolkit/i);
-  const setup = page.getByRole("region", { name: /^Getting started, 0 of 4 done$/ });
+  const setup = page.getByRole("region", { name: /^Getting started, 0 of 5 done$/ });
   await expect(setup.getByRole("link", { name: /Add your logo/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "This week" })).toBeVisible();
 

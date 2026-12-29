@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query } from "../_generated/server";
+import { query, type QueryCtx } from "../_generated/server";
 import { requireMember } from "../lib/authz";
 import { storageConnection } from "../lib/bucket";
 import { startingFileName } from "../lib/outputs";
@@ -12,6 +12,28 @@ const RUNS_READ = 300;
 // Runs page has the rest.
 const RECENT = 5;
 const FAILURES = 3;
+
+/** The connections that bring recordings and footage into the Library by themselves. */
+const RECORDING_TABLES = [
+  "zoomConnections",
+  "googleMeetConnections",
+  "microsoftConnections",
+  "dropboxConnections",
+  "googleDriveConnections",
+  "oneDriveConnections",
+] as const;
+
+/** Whether anyone on the team has connected an app that brings recordings in. */
+async function recordingsConnected(ctx: QueryCtx, organizationId: string) {
+  for (const table of RECORDING_TABLES) {
+    const one = await ctx.db
+      .query(table)
+      .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+      .first();
+    if (one) return true;
+  }
+  return false;
+}
 
 /**
  * Everything the home page shows in one read: how the week went, the latest runs, the
@@ -57,6 +79,8 @@ export const summary = query({
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .first();
 
+    const recordings = await recordingsConnected(ctx, args.organizationId);
+
     return {
       week: {
         runs: thisWeek.length,
@@ -81,6 +105,7 @@ export const summary = query({
         automationOn: automations.some((automation) => automation.enabled),
         firstRun: runs.some((run) => run.status === "done"),
         goals: settings?.contentGoals !== undefined,
+        recordings,
       },
     };
   },
