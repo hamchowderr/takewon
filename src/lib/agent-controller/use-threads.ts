@@ -1,6 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import { readPart } from './opening';
 
 /**
  * Conversation-history data for a chat shell — the `/api/agent-controller/threads*`
@@ -70,20 +72,28 @@ export function useThreads({ refreshSignal = 0 }: { refreshSignal?: number } = {
   const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
   const [searching, setSearching] = useState(false);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (opening?: true) => {
     try {
-      const res = await fetch('/api/agent-controller/threads', { cache: 'no-store' });
-      const data = (await res.json()) as { threads?: ThreadItem[] };
+      const path = '/api/agent-controller/threads';
+      const data =
+        opening === true
+          ? await readPart<{ threads?: ThreadItem[] }>('threads', path)
+          : ((await (await fetch(path, { cache: 'no-store' })).json()) as {
+              threads?: ThreadItem[];
+            });
       setThreads(data.threads ?? []);
     } catch {
       // History is non-critical; a failed refresh just keeps the last list.
     }
   }, []);
 
-  // Reload on mount and whenever a turn finishes upstream.
+  // Load on mount (from the panel's one opening request), and again whenever a turn
+  // finishes upstream.
+  const mounted = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: refreshSignal is an intentional refetch trigger, not read in the body.
   useEffect(() => {
-    void refresh();
+    void refresh(mounted.current ? undefined : true);
+    mounted.current = true;
   }, [refresh, refreshSignal]);
 
   // Debounced semantic search over message bodies (server-side fastembed).
