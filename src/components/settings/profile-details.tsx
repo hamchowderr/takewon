@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { myTimeZone } from "@/lib/time-zone";
 
 /** Longest job title, as convex/team/profiles.ts allows. */

@@ -81,3 +81,24 @@ describe("UGC ad variant ready-mades", () => {
     expect(getStep(VARIANT_MUSIC_STEP)?.title).toBe("Music Under Each Variant");
   });
 });
+
+describe("a card step before the team has a card template", () => {
+  const cardStep = getNodeType("step:recipe-video-card")!;
+
+  it("never stops an automation, and is passed over until a template is added", () => {
+    expect(missingBrandOf(cardStep, {}, {})).toEqual([]);
+    expect(passedOverWithout(cardStep, {}, {})).toBe("card");
+    expect(passedOverWithout(cardStep, {}, { card: "upload:card" })).toBeNull();
+  });
+
+  it("leaves Brand Every Clip ready to switch on with only a logo", () => {
+    const starter = STARTERS.find((each) => each.id === "brand-every-clip")!;
+    const problems = draftProblems(
+      { ...starter, trigger: { kind: "manual" } } as never,
+      {
+        logo: "upload:logo",
+      } as never,
+    );
+    expect(problems.filter((problem) => problem.nodeId === "card_1")).toEqual([]);
+  });
+});
