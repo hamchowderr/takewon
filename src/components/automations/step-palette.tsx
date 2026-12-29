@@ -1,6 +1,7 @@
 "use client";
 
-import { Search, X, Zap } from "lucide-react";
+import { type AddedAfter, RECAP_POST_STEP } from "@takewon/automation-core";
+import { PenLine, Search, X, Zap } from "lucide-react";
 import type { RefObject } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,18 @@ const ANOTHER_TRIGGER = {
   match: ["another trigger", "trigger", "start", "starts it", "schedule", "webhook", "upload"],
 };
 
+/** Steps that come as a pair: the first reads the recording, the second writes from it. */
+const PAIRS = [
+  {
+    title: "Recap post for LinkedIn",
+    description:
+      "Chapters and show notes reads what was said, then your agent writes a LinkedIn post that recaps it. The post shows on the run's page to copy. Nothing is posted for you.",
+    match: ["recap", "recap post", "linkedin post", "summary", "write-up", "post"],
+    first: "chapters",
+    then: RECAP_POST_STEP,
+  },
+];
+
 /** The editor's list of steps to add, with a search box and another trigger. */
 export function StepPalette({
   searchRef,
@@ -31,9 +44,12 @@ export function StepPalette({
   onSearch: (text: string) => void;
   onClose: () => void;
   onAddTrigger: () => void;
-  onAddNode: (type: string) => void;
+  onAddNode: (type: string, then?: AddedAfter) => void;
 }) {
   const query = search.trim().toLowerCase();
+  const pairs = PAIRS.filter(
+    (pair) => !query || pair.match.some((word) => word.includes(query) || query.includes(word)),
+  );
   return (
     <div className="flex h-full min-h-0 flex-col lg:w-72">
       <div className="relative flex items-center gap-1 p-2">
@@ -69,6 +85,25 @@ export function StepPalette({
               <Zap className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
               <span className="truncate">{ANOTHER_TRIGGER.title}</span>
             </button>
+          </div>
+        )}
+        {pairs.length > 0 && (
+          <div className="mb-3">
+            <h3 className="text-muted-foreground px-2 py-1 text-xs font-medium">
+              Write from a recording
+            </h3>
+            {pairs.map((pair) => (
+              <button
+                key={pair.title}
+                type="button"
+                title={pair.description}
+                onClick={() => onAddNode(pair.first, pair.then)}
+                className="hover:bg-background focus-visible:ring-ring/50 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none focus-visible:ring-3"
+              >
+                <PenLine className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{pair.title}</span>
+              </button>
+            ))}
           </div>
         )}
         {pickerGroups().map(({ group, label, types }) => {

@@ -21,6 +21,7 @@ import {
   shareEnded,
 } from "../lib/reviews";
 import { toReviewChannels } from "../lib/reviewChannels";
+import { decideApproval } from "../lib/runFinish";
 
 // The client's side of a review's share link (/share/<token>). Nobody here is signed in:
 // the secret in the link is the only key, and every function checks it first. A client
@@ -53,13 +54,14 @@ export async function findShare(ctx: QueryCtx | MutationCtx, token: string) {
     return shareEnded(share, review, Date.now()) ? null : { share, review };
   }
   // Opened from a client's portal: it works only while that portal is on, and the client
-  // may do what the portal allows now, not what it allowed when the room was opened.
+  // may do what the portal allows now, not what it allowed when the room was opened. A
+  // room an approval step waits on for this client always takes their verdict.
   const portal = await ctx.db.get(share.portalId);
   if (!portal) return null;
   return {
     share: {
       ...share,
-      allowVerdict: portal.allowVerdict,
+      allowVerdict: portal.allowVerdict || review.forClientId === portal.clientId,
       showTeamComments: portal.showTeamComments,
     },
     review,
@@ -131,6 +133,11 @@ export const room = query({
       status: review.status,
       allowVerdict: share.allowVerdict,
       verdict: review.clientVerdict ?? null,
+      // An approval step's room is closed by the client's own verdict, not the team's.
+      decidedByClient:
+        review.status !== "open" &&
+        review.forClientId !== undefined &&
+        review.clientVerdict !== undefined,
       clips: clips.map((clip) => ({
         _id: clip._id,
         title: clip.title,
@@ -277,7 +284,8 @@ export const removeComment = mutation({
 
 /**
  * The client's verdict: they approve, or they want changes. The team hears about it and
- * sees it on the review; a teammate still makes the decision that counts.
+ * sees it on the review. A teammate makes the decision that counts, except on a room an
+ * approval step opened for the client to decide from their portal: there it decides.
  */
 export const verdict = mutation({
   args: { token: v.string(), guestId: v.string(), name: v.string(), approved: v.boolean() },
@@ -304,6 +312,16 @@ export const verdict = mutation({
       args.approved ? "Approved the review." : "Asked for changes.",
       {},
     );
+    const step = review.forClientId && review.runStepId ? await ctx.db.get(review.runStepId) : null;
+    if (share.portalId && step?.status === "waiting_approval") {
+      await decideApproval(
+        ctx,
+        step,
+        args.approved,
+        { client: name },
+        args.approved ? undefined : `${name} asked for changes.`,
+      );
+    }
   },
 });
 

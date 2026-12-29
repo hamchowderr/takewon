@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { describe, expect, test, vi } from "vitest";
 
+import { RECAP_POST_STEP } from "@takewon/automation-core";
+
 import { pickerGroups } from "@/lib/step-picker";
 
 import { StepPalette } from "./step-palette";
@@ -38,6 +40,17 @@ describe("the list of steps to add", () => {
     renderPalette(step.title.toUpperCase());
     expect(screen.getAllByRole("button", { name: step.title }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Another trigger" })).not.toBeInTheDocument();
+  });
+
+  test("finds the recap post by recap, and adds Chapters with the writer after it", () => {
+    const props = renderPalette("recap");
+    fireEvent.click(screen.getByRole("button", { name: "Recap post for LinkedIn" }));
+    expect(props.onAddNode).toHaveBeenCalledWith("chapters", RECAP_POST_STEP);
+  });
+
+  test("leaves the recap post out when the search is for something else", () => {
+    renderPalette("caption");
+    expect(screen.queryByRole("button", { name: "Recap post for LinkedIn" })).toBeNull();
   });
 
   test("passes on what is typed and closes", () => {

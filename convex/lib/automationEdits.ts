@@ -5,6 +5,8 @@ import {
   draftProblems,
   followOnTrigger,
   isFollowOn,
+  nodesForPlatform,
+  placementsFor,
   withinLength,
   OperationError,
   outline,
@@ -35,7 +37,19 @@ import {
 } from "./automationRules";
 import { followedBy } from "./automationRules";
 
-/** Makes a new automation, switched off: empty, or from a ready-made one. */
+/** The platform the team picked first in setting up, which its clips are made for. */
+async function firstPlatform(ctx: MutationCtx, organizationId: string) {
+  const settings = await ctx.db
+    .query("teamSettings")
+    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+    .first();
+  return placementsFor(settings?.contentGoals?.apps ?? [])[0];
+}
+
+/**
+ * Makes a new automation, switched off: empty, or from a ready-made one, whose clips are
+ * made for the platform the team picked first in setting up.
+ */
 export async function createAutomation(
   ctx: MutationCtx,
   organizationId: string,
@@ -57,7 +71,7 @@ export async function createAutomation(
         ? followOnTrigger(starter, followed)
         : starter.trigger
       : ({ kind: "manual" } as const),
-    nodes: starter?.nodes ?? [],
+    nodes: starter ? nodesForPlatform(starter.nodes, await firstPlatform(ctx, organizationId)) : [],
     edges: starter?.edges ?? [],
   };
   const automationId = await ctx.db.insert("automations", {
