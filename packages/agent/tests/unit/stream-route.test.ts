@@ -15,12 +15,22 @@ type AnyEvent = Record<string, unknown>;
 function fakeSession(sendMessage: (args: AnyEvent) => Promise<void> = async () => {}) {
   let listener: ((e: AnyEvent) => void) | null = null;
   const unsubscribe = vi.fn();
+  // What the run is parked on (tests set these), as core's display state holds it.
+  const pendingApprovals = new Map<string, AnyEvent>();
+  const pendingSuspensions = new Map<string, AnyEvent>();
   return {
     thread: {
       create: vi.fn(async () => {}),
       switch: vi.fn(async () => {}),
       requireId: () => "thread-1",
+      getId: vi.fn((): string | undefined => undefined),
+      list: vi.fn(async () => [{ id: "thread-1" }]),
     },
+    displayState: { get: () => ({ pendingApprovals, pendingSuspensions, isRunning: false }) },
+    pendingApprovals,
+    pendingSuspensions,
+    respondToToolSuspension: vi.fn(async (_: AnyEvent) => {}),
+    run: { isRunning: () => false },
     model: { switch: vi.fn(async () => {}) },
     mode: { get: vi.fn(() => "chat"), switch: vi.fn(async () => {}) },
     subscribe: vi.fn((fn: (e: AnyEvent) => void) => {
@@ -261,6 +271,78 @@ describe("/agent-controller/stream", () => {
     expect(session.abort).toHaveBeenCalled();
     expect(session.unsubscribe).toHaveBeenCalled();
     finish();
+  });
+
+  // dash-irr2.9: a reload drops the stream, not the person's choice on the card.
+  it("leaves a run waiting on an approval when the client disconnects", async () => {
+    let finish: () => void = () => {};
+    const session = fakeSession(() => new Promise<void>((resolve) => (finish = resolve)));
+    const tab = new AbortController();
+    const { c } = ctx({ body: { text: "hi" }, signal: tab.signal });
+    await streamRoute(session).handler(c);
+    await vi.waitFor(() => expect(session.sendMessage).toHaveBeenCalled());
+    session.pendingApprovals.set("gate-1", { toolCallId: "gate-1", toolName: "getWeather" });
+    tab.abort();
+
+    expect(session.abort).not.toHaveBeenCalled();
+    expect(session.unsubscribe).toHaveBeenCalled();
+    finish();
+  });
+
+  // dash-irr2.9: a message typed while a question waits answers it, or the run never moves.
+  it("answers the waiting question with a message typed on its thread", async () => {
+    const session = fakeSession();
+    session.thread.getId.mockReturnValue("thread-1");
+    session.pendingSuspensions.set("ask-1", {
+      toolCallId: "ask-1",
+      toolName: "ask_user",
+      threadId: "thread-1",
+    });
+    const res = (await streamRoute(session).handler(
+      ctx({ body: { text: "production", threadId: "thread-1" } }).c,
+    )) as Response;
+    await res.text();
+
+    expect(session.respondToToolSuspension).toHaveBeenCalledWith(
+      expect.objectContaining({ resumeData: "production", toolCallId: "ask-1" }),
+    );
+    expect(session.sendMessage).not.toHaveBeenCalled();
+    // The Session already holds the thread: switching again would drop the question.
+    expect(session.thread.switch).not.toHaveBeenCalled();
+  });
+
+  it("asks for changes to a waiting plan with a typed message", async () => {
+    const session = fakeSession();
+    session.thread.getId.mockReturnValue("thread-1");
+    session.pendingSuspensions.set("plan-1", { toolCallId: "plan-1", toolName: "submit_plan" });
+    const res = (await streamRoute(session).handler(
+      ctx({ body: { text: "Use the Zoom folder", threadId: "thread-1" } }).c,
+    )) as Response;
+    await res.text();
+
+    expect(session.respondToToolSuspension).toHaveBeenCalledWith(
+      expect.objectContaining({
+        resumeData: { action: "rejected", feedback: "Use the Zoom folder" },
+        toolCallId: "plan-1",
+      }),
+    );
+  });
+
+  it("sends a message as usual when the waiting question is on another thread", async () => {
+    const session = fakeSession();
+    session.thread.getId.mockReturnValue("thread-1");
+    session.pendingSuspensions.set("ask-9", {
+      toolCallId: "ask-9",
+      toolName: "ask_user",
+      threadId: "thread-9",
+    });
+    const res = (await streamRoute(session).handler(
+      ctx({ body: { text: "hello", threadId: "thread-1" } }).c,
+    )) as Response;
+    await res.text();
+
+    expect(session.respondToToolSuspension).not.toHaveBeenCalled();
+    expect(session.sendMessage).toHaveBeenCalled();
   });
 });
 

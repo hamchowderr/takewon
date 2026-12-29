@@ -175,7 +175,9 @@ function fakeSession(id: string) {
     sendMessage: vi.fn(async (_message: unknown) => {}),
     respondToToolApproval: vi.fn(() => ({ accepted: true })),
     abort: vi.fn(),
-    displayState: { get: () => ({ isRunning: false }) },
+    displayState: {
+      get: () => ({ isRunning: false, pendingApprovals: new Map(), pendingSuspensions: new Map() }),
+    },
   };
 }
 

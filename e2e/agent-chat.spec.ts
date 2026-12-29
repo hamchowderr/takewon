@@ -110,3 +110,113 @@ test("a sent message shows at once, and the chat is still there after closing th
   await expect(agent.getByText(REPLY)).toHaveCount(0);
   await expect(agent.getByRole("button", { name: "What do I have?" })).toBeVisible();
 });
+
+// dash-irr2.9: the page reloads while the agent waits on a question. The reopened chat shows
+// the question again, and answering it by typing gets a reply.
+const ASK = "Make chapters and a transcript for my Zoom lessons.";
+const QUESTION = "Which Zoom lessons should I use?";
+const ANSWER = "The ones from this week.";
+const DONE = "I'll make chapters and a transcript for this week's lessons.";
+
+async function standInForAWaitingAgent(page: Page) {
+  let answered: Record<string, unknown> | null = null;
+  const question = {
+    type: "tool_suspended",
+    toolCallId: "ask-1",
+    toolName: "ask_user",
+    args: { question: QUESTION },
+    suspendPayload: { question: QUESTION },
+  };
+  const thread = {
+    id: "t-waiting",
+    title: "Zoom lessons",
+    archived: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  await page.route("**/api/agent-controller/**", async (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/api/agent-controller", "");
+    if (path === "/stream") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      if (body.threadId === "t-waiting") {
+        answered = body;
+        return route.fulfill({
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+          body: sse([
+            { type: "__thread__", threadId: "t-waiting" },
+            { type: "tool_end", toolCallId: "ask-1", result: { content: ANSWER } },
+            {
+              type: "message_start",
+              message: { id: "a-2", role: "assistant", content: [{ type: "text", text: DONE }] },
+            },
+            { type: "agent_end", reason: "complete" },
+            { type: "__done__" },
+          ]),
+        });
+      }
+      return route.fulfill({
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+        body: sse([
+          { type: "__thread__", threadId: "t-waiting" },
+          {
+            type: "message_start",
+            message: { id: "u-1", role: "user", content: [{ type: "text", text: ASK }] },
+          },
+          question,
+          { type: "agent_end", reason: "suspended" },
+          { type: "__done__" },
+        ]),
+      });
+    }
+    if (path === "/threads") return route.fulfill({ json: { threads: [thread] } });
+    if (path === "/threads/t-waiting/messages") {
+      return route.fulfill({
+        json: { messages: [{ id: "u-1", role: "user", parts: [{ type: "text", text: ASK }] }] },
+      });
+    }
+    if (path === "/threads/t-waiting/pending") {
+      return route.fulfill({ json: { running: false, events: answered ? [] : [question] } });
+    }
+    return route.fulfill({ json: {} });
+  });
+  return { answered: () => answered };
+}
+
+test("a question the agent is waiting on is still there after a reload, and typing answers it", async ({
+  page,
+}) => {
+  await page.goto("/sign-up");
+  await page.locator("#name").fill("Ana Duarte");
+  await page.locator("#email").fill(`ana.${stamp}@example.test`);
+  await page.locator("#password").fill("agent-chat-e2e-12345");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
+  await page.getByPlaceholder("Your company or channel").fill("Coach Shop");
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible();
+
+  const agentServer = await standInForAWaitingAgent(page);
+  await page.goto("/automations");
+  const agent = page.getByRole("complementary", { name: "Agent" });
+  await page.locator("header").getByRole("button", { name: "Open the agent" }).click();
+  const composer = agent.getByRole("textbox").last();
+  await composer.fill(ASK);
+  await composer.press("Enter");
+  await expect(agent.getByText(QUESTION)).toBeVisible();
+
+  await page.reload();
+  await expect(agent).toBeVisible();
+  await expect(agent.getByText(ASK)).toBeVisible();
+  await expect(agent.getByText(QUESTION)).toBeVisible();
+  await agent.screenshot({ path: "test-results/agent-question-after-reload.png" });
+
+  // Typing in the chat box instead of the question's own box answers the question.
+  await agent.getByRole("textbox").last().fill(ANSWER);
+  await agent.getByRole("textbox").last().press("Enter");
+  await expect(agent.getByText(DONE)).toBeVisible();
+  await expect(agent.getByText(QUESTION)).toHaveCount(0);
+  expect(agentServer.answered()).toMatchObject({ text: ANSWER, threadId: "t-waiting" });
+  await agent.screenshot({ path: "test-results/agent-question-answered.png" });
+});

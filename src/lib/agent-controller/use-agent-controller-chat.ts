@@ -361,7 +361,8 @@ export function useAgentControllerChat(options: string | UseAgentControllerChatO
 
   /**
    * Resolve a parked tool-approval gate. The continuation events arrive on the
-   * still-open SSE from the original sendMessage, so this just fires the decision.
+   * still-open SSE from the original sendMessage, so this just fires the decision. A card
+   * shown again after a reload has no such stream: its answer streams the run back instead.
    *
    * The gate is named by its `toolCallId` (the first pending approval's unless one is
    * given; core parks one gate per tool call), because the server answers only the gate
@@ -372,7 +373,53 @@ export function useAgentControllerChat(options: string | UseAgentControllerChatO
    * for a gate this client already answered (a double click) is not an error.
    */
   const answeredApprovals = useRef(new Set<string>());
+  // Approval cards shown again by openThread (a reload): the stream they parked on is gone,
+  // so answering one asks the server to stream the rest of the run back on the answer.
+  const restoredApprovals = useRef(new Set<string>());
   const pendingApprovalId = transcript.pendingApproval?.toolCallId;
+
+  /** Answer a card shown again after a reload, streaming the rest of its run into the chat. */
+  const approveRestored = useCallback(
+    async (
+      decision: 'approve' | 'decline' | 'always_allow_category',
+      toolCallId: string,
+      dropCard: () => void,
+    ): Promise<boolean> => {
+      answeredApprovals.current.add(toolCallId);
+      dropCard();
+      setTranscript((s) => ({ ...s, error: null, done: false }));
+      setStatus('streaming');
+      const run = startRun(running);
+      try {
+        const res = await fetch('/api/agent-controller/approve', {
+          method: 'POST',
+          signal: run.signal,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            ...extraRef.current?.(),
+            decision,
+            toolCallId,
+            stream: true,
+            ...(threadRef.current ? { threadId: threadRef.current } : {}),
+          }),
+        });
+        if (!res.ok) throw new Error(await refusalReason(res));
+        await readEventStream(res, onEvent);
+        if (running.current !== run) return true;
+        setStatus('ready');
+        setRefreshSignal((n) => n + 1);
+        refreshSchedules();
+        return true;
+      } catch (err) {
+        if (running.current !== run) return false;
+        setTranscript((s) => ({ ...s, error: err instanceof Error ? err.message : String(err) }));
+        setStatus('error');
+        return false;
+      }
+    },
+    [onEvent, refreshSchedules],
+  );
+
   const approve = useCallback(
     async (
       decision: 'approve' | 'decline' | 'always_allow_category',
@@ -385,6 +432,9 @@ export function useAgentControllerChat(options: string | UseAgentControllerChatO
           ...approvalsState(s.pendingApprovals.filter((a) => a.toolCallId !== toolCallId)),
           ...(error !== undefined ? { error } : {}),
         }));
+      if (restoredApprovals.current.delete(toolCallId)) {
+        return approveRestored(decision, toolCallId, dropCard);
+      }
       let res: Response;
       try {
         res = await fetch('/api/agent-controller/approve', {
@@ -418,7 +468,7 @@ export function useAgentControllerChat(options: string | UseAgentControllerChatO
       }
       return false;
     },
-    [pendingApprovalId],
+    [pendingApprovalId, approveRestored],
   );
 
   /**
@@ -532,6 +582,11 @@ export function useAgentControllerChat(options: string | UseAgentControllerChatO
         };
         if (stale()) return { running: false, stale: true };
         running = pending.running === true;
+        restoredApprovals.current = new Set(
+          (pending.events ?? [])
+            .filter((e) => e.type === 'tool_approval_required')
+            .map((e) => String(e.toolCallId)),
+        );
         threadRef.current = threadId;
         setStatus('ready');
         setTranscript(
