@@ -212,11 +212,133 @@ test("a question the agent is waiting on is still there after a reload, and typi
   await expect(agent.getByText(QUESTION)).toBeVisible();
   await agent.screenshot({ path: "test-results/agent-question-after-reload.png" });
 
-  // Typing in the chat box instead of the question's own box answers the question.
+  // Typing in the chat box answers the question.
   await agent.getByRole("textbox").last().fill(ANSWER);
   await agent.getByRole("textbox").last().press("Enter");
   await expect(agent.getByText(DONE)).toBeVisible();
   await expect(agent.getByText(QUESTION)).toHaveCount(0);
   expect(agentServer.answered()).toMatchObject({ text: ANSWER, threadId: "t-waiting" });
   await agent.screenshot({ path: "test-results/agent-question-answered.png" });
+});
+
+// dash-irr2.26: when the agent asks which files to use, it offers the team's own uploads as
+// choices. Picking two sends both names back to the agent.
+const TRY_ASK = "Try my new chapters automation on my lessons.";
+const FILES_QUESTION = "Which recordings should I try it on?";
+// The team's own uploads, so the question shows the files themselves.
+const FILES = [{ label: "clip.webm" }, { label: "still.jpg" }];
+const TRYING = "Trying it on clip.webm and still.jpg.";
+
+async function standInForAFileQuestion(page: Page) {
+  let answered: Record<string, unknown> | null = null;
+  await page.route("**/api/agent-controller/**", async (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/api/agent-controller", "");
+    if (path === "/stream") {
+      return route.fulfill({
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+        body: sse([
+          { type: "__thread__", threadId: "t-files" },
+          {
+            type: "message_start",
+            message: { id: "u-1", role: "user", content: [{ type: "text", text: TRY_ASK }] },
+          },
+          {
+            type: "tool_suspended",
+            toolCallId: "ask-files",
+            toolName: "ask_user",
+            args: { question: FILES_QUESTION, options: FILES, selectionMode: "multi_select" },
+            suspendPayload: {
+              question: FILES_QUESTION,
+              options: FILES,
+              selectionMode: "multi_select",
+            },
+          },
+          { type: "agent_end", reason: "suspended" },
+          { type: "__done__" },
+        ]),
+      });
+    }
+    if (path === "/answer") {
+      answered = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+        body: sse([
+          { type: "tool_end", toolCallId: "ask-files", result: { content: "picked" } },
+          {
+            type: "message_start",
+            message: { id: "a-2", role: "assistant", content: [{ type: "text", text: TRYING }] },
+          },
+          { type: "agent_end", reason: "complete" },
+          { type: "__done__" },
+        ]),
+      });
+    }
+    if (path === "/threads") return route.fulfill({ json: { threads: [] } });
+    return route.fulfill({ json: {} });
+  });
+  return { answered: () => answered };
+}
+
+test("asked which files to use, the person picks from the team's uploads", async ({ page }) => {
+  await page.goto("/sign-up");
+  await page.locator("#name").fill("Ana Duarte");
+  await page.locator("#email").fill(`ana.files.${stamp}@example.test`);
+  await page.locator("#password").fill("agent-chat-e2e-12345");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
+  await page.getByPlaceholder("Your company or channel").fill("Coach Shop");
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible();
+
+  // Two files in the team's storage (a stand-in toolkit signs their links).
+  await page.goto("/settings/toolkit");
+  await page.locator("#baseUrl").fill("http://127.0.0.1:8767");
+  await page.locator("#apiKey").fill("stand-in-key-1234");
+  await page.getByRole("button", { name: "Test and connect" }).click();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
+  await page.goto("/library");
+  await page
+    .getByLabel("Choose files to upload")
+    .setInputFiles(["e2e/fixtures/clip.webm", "e2e/fixtures/still.jpg"]);
+  await expect(page.getByLabel(/^Open V\d+ clip$/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByLabel(/^Open [A-Z]\d+ still$/)).toBeVisible({ timeout: 30_000 });
+
+  const agentServer = await standInForAFileQuestion(page);
+  await page.goto("/automations");
+  const agent = page.getByRole("complementary", { name: "Agent" });
+  await page.locator("header").getByRole("button", { name: "Open the agent" }).click();
+  const composer = agent.getByRole("textbox").last();
+  await composer.fill(TRY_ASK);
+  await composer.press("Enter");
+  await expect(agent.getByText(FILES_QUESTION)).toBeVisible();
+  // Each choice is the file itself: the video's frame and the picture.
+  await expect(agent.getByTestId("upload-frame-video")).toBeVisible();
+  await expect(agent.getByTestId("upload-frame-image")).toBeVisible();
+  // One place to type: the chat's own box, which says it answers the question.
+  await expect(agent.getByRole("textbox")).toHaveCount(1);
+  await expect(agent.getByPlaceholder("Or type your own answer…")).toBeVisible();
+  // The one button shows only once something is picked.
+  await expect(agent.getByRole("button", { name: /^Use / })).toHaveCount(0);
+
+  await agent.getByRole("button", { name: "clip.webm" }).click();
+  await agent.getByRole("button", { name: "still.jpg" }).click();
+  // Let the video show its opening frame before the picture is taken.
+  await expect
+    .poll(() =>
+      agent
+        .getByTestId("upload-frame-video")
+        .evaluate((video: HTMLVideoElement) => video.readyState),
+    )
+    .toBeGreaterThanOrEqual(2);
+  await agent.screenshot({ path: "test-results/agent-file-choices.png" });
+  await agent.getByRole("button", { name: "Use these 2 files" }).click();
+
+  await expect(agent.getByText(TRYING)).toBeVisible();
+  expect(agentServer.answered()).toMatchObject({
+    answer: ["clip.webm", "still.jpg"],
+    toolCallId: "ask-files",
+  });
+  await agent.screenshot({ path: "test-results/agent-file-choices-sent.png" });
 });

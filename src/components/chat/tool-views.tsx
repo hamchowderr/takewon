@@ -1,7 +1,7 @@
 'use client';
 
-import { CheckIcon, MessageCircleQuestionMarkIcon, TargetIcon, XIcon } from 'lucide-react';
-import { type ComponentProps, useEffect, useRef, useState } from 'react';
+import { CheckIcon, TargetIcon, XIcon } from 'lucide-react';
+import { type ComponentProps, useState } from 'react';
 import {
   ChainOfThought,
   ChainOfThoughtContent,
@@ -11,6 +11,7 @@ import {
 import { CodeBlock, CodeBlockCopyButton } from '@/components/ai-elements/code-block';
 import { FileTree, FileTreeFile, FileTreeFolder } from '@/components/ai-elements/file-tree';
 import { Image } from '@/components/ai-elements/image';
+import { UploadChoiceTile, useUploadChoices } from '@/components/chat/upload-choices';
 import {
   InlineCitation,
   InlineCitationCard,
@@ -32,7 +33,6 @@ import {
 import type { AgentControllerGoal, PendingSuspension } from '@/lib/agent-controller/events';
 import { Badge } from '@/components/ui/badge';
 import { Spinner } from '@/components/ui/spinner';
-import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
 /**
@@ -216,118 +216,70 @@ export function AskUserPrompt({
   const { question, options, selectionMode, toolCallId } = suspension;
   const hasOptions = Array.isArray(options) && options.length > 0;
   const isMulti = selectionMode === 'multi_select';
-  const [text, setText] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  // A question about which of the team's files to use shows the files themselves.
+  const files = useUploadChoices(hasOptions ? options.map((o) => o.label) : []);
 
-  // Focus the free-text input once when the prompt appears (ref+effect, not
-  // autoFocus, so it's a one-shot and doesn't fight re-renders).
-  useEffect(() => {
-    if (!hasOptions) inputRef.current?.focus();
-  }, [hasOptions]);
-
-  const submitText = () => {
-    const v = text.trim();
-    if (v) onAnswer(v, toolCallId);
-  };
   const toggle = (label: string) =>
     setPicked((cur) => (cur.includes(label) ? cur.filter((l) => l !== label) : [...cur, label]));
+  // One choice answers on the click; with several allowed, the click picks.
+  const choose = (label: string) => (isMulti ? toggle(label) : onAnswer(label, toolCallId));
+  const count = picked.length;
 
+  // The chat's own message box answers in words (its hint says so while this waits), so
+  // the question holds only the question and its choices: one way to type, one button.
   return (
-    // Concentric radii: outer rounded-xl (12px), inner controls rounded-lg (8px) — matches GoalCard.
-    <div className="my-3 rounded-xl border border-border bg-card p-4 text-pretty shadow-[var(--shadow-float)]">
-      <div className="flex items-start gap-3">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <MessageCircleQuestionMarkIcon className="size-4" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-            Question
-          </p>
-          <p className="mt-1 text-pretty text-sm">{question}</p>
-        </div>
-      </div>
+    <div className="my-3 rounded-xl bg-muted/50 p-3 text-pretty">
+      <p className="text-pretty font-medium text-sm">{question}</p>
 
-      {/* Answer controls, indented under the question text (32px chip + 12px gap). */}
-      <div className="mt-3 pl-11">
-        {hasOptions ? (
-          isMulti ? (
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap gap-2">
-                {options.map((o) => {
-                  const on = picked.includes(o.label);
-                  return (
-                    <button
-                      key={o.label}
-                      type="button"
-                      onClick={() => toggle(o.label)}
-                      title={o.description}
-                      aria-pressed={on}
-                      className={cn(
-                        'choice-chip rounded-lg px-3 py-1.5 text-sm active:scale-[0.96]',
-                        !on && 'bg-surface',
-                      )}
-                    >
-                      {o.label}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => picked.length && onAnswer(picked, toolCallId)}
-                  disabled={picked.length === 0}
-                  className="rounded-lg bg-primary px-3 py-1.5 font-medium text-primary-foreground text-sm transition-[opacity,scale] active:scale-[0.96] disabled:opacity-50"
-                >
-                  Send{picked.length ? ` (${picked.length})` : ''}
-                </button>
-              </div>
-            </div>
-          ) : (
-            // single-select: clicking a choice answers immediately.
-            <div className="flex flex-wrap gap-2">
-              {options.map((o) => (
+      {hasOptions &&
+        (files ? (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {options.map((o) => (
+              <UploadChoiceTile
+                key={o.label}
+                label={o.label}
+                file={files.get(o.label)!}
+                picked={picked.includes(o.label)}
+                onClick={() => choose(o.label)}
+                pressable={isMulti}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {options.map((o) => {
+              const on = picked.includes(o.label);
+              return (
                 <button
                   key={o.label}
                   type="button"
-                  onClick={() => onAnswer(o.label, toolCallId)}
+                  onClick={() => choose(o.label)}
                   title={o.description}
-                  className="rounded-lg border border-border bg-background px-3 py-1.5 text-foreground text-sm transition-[background-color,border-color,scale] hover:border-primary hover:bg-primary/5 active:scale-[0.96]"
+                  {...(isMulti ? { 'aria-pressed': on } : {})}
+                  className={cn(
+                    'rounded-lg px-3 py-1.5 text-sm transition-[background-color,color,scale] active:scale-[0.96]',
+                    on
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-background text-foreground hover:bg-primary/10',
+                  )}
                 >
                   {o.label}
                 </button>
-              ))}
-            </div>
-          )
-        ) : (
-          // free-text: Enter sends, Shift+Enter for a newline.
-          <div className="flex items-end gap-2">
-            <Textarea
-              ref={inputRef}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  submitText();
-                }
-              }}
-              rows={1}
-              placeholder="Type your answer…"
-              className="min-h-9 flex-1 resize-none bg-background"
-            />
-            <button
-              type="button"
-              onClick={submitText}
-              disabled={!text.trim()}
-              className="shrink-0 rounded-lg bg-primary px-3 py-2 font-medium text-primary-foreground text-sm transition-[opacity,scale] active:scale-[0.96] disabled:opacity-50"
-            >
-              Send
-            </button>
+              );
+            })}
           </div>
-        )}
-      </div>
+        ))}
+
+      {isMulti && hasOptions && count > 0 && (
+        <button
+          type="button"
+          onClick={() => onAnswer(picked, toolCallId)}
+          className="mt-3 w-full rounded-lg bg-primary px-3 py-2 font-medium text-primary-foreground text-sm transition-[opacity,scale] active:scale-[0.98]"
+        >
+          {files ? `Use ${count === 1 ? 'this file' : `these ${count} files`}` : 'Continue'}
+        </button>
+      )}
     </div>
   );
 }

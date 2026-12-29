@@ -346,7 +346,15 @@ export function ChatPanel({
             status={busy ? "streaming" : status === "error" ? "error" : "ready"}
             models={false}
             webSearch={false}
-            placeholder={placeholder}
+            // While a question waits, words typed here answer it (the agent server takes a
+            // message sent then as the answer).
+            placeholder={
+              pendingSuspension
+                ? pendingSuspension.options?.length
+                  ? "Or type your own answer…"
+                  : "Type your answer…"
+                : placeholder
+            }
             attach={attach}
             toolsExtra={
               plan ? <PlanModeToggle on={planMode.on} onToggle={planMode.toggle} /> : undefined

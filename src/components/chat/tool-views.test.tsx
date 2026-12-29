@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { api } from "@convex/_generated/api";
+import { TeamContext } from "@/lib/team-context";
+import { actionOf, answerQuery } from "@/test/convex";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import {
@@ -15,20 +18,16 @@ import {
 afterEach(cleanup);
 
 describe("a question the agent asks", () => {
-  test("with no choices takes a typed answer on Enter", async () => {
-    const onAnswer = vi.fn();
+  test("with no choices shows only the question: the chat's own box answers it", () => {
     render(
       <AskUserPrompt
         suspension={{ toolCallId: "c1", toolName: "ask_user", question: "Which video?" }}
-        onAnswer={onAnswer}
+        onAnswer={vi.fn()}
       />,
     );
     expect(screen.getByText("Which video?")).toBeTruthy();
-    const box = screen.getByPlaceholderText("Type your answer…");
-    expect(document.activeElement).toBe(box);
-    expect(screen.getByRole("button", { name: "Send" }).hasAttribute("disabled")).toBe(true);
-    await userEvent.type(box, "  the podcast  {Enter}");
-    expect(onAnswer).toHaveBeenCalledWith("the podcast", "c1");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 
   test("with choices answers on the first click", async () => {
@@ -44,11 +43,12 @@ describe("a question the agent asks", () => {
         onAnswer={onAnswer}
       />,
     );
+    expect(screen.queryByRole("textbox")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Square" }));
     expect(onAnswer).toHaveBeenCalledWith("Square", "c2");
   });
 
-  test("with several allowed sends every picked choice", async () => {
+  test("with several allowed has one button, shown once something is picked", async () => {
     const onAnswer = vi.fn();
     render(
       <AskUserPrompt
@@ -62,13 +62,99 @@ describe("a question the agent asks", () => {
         onAnswer={onAnswer}
       />,
     );
-    const send = screen.getByRole("button", { name: "Send" });
-    expect(send.hasAttribute("disabled")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "TikTok" }));
     await userEvent.click(screen.getByRole("button", { name: "Instagram" }));
     expect(screen.getByRole("button", { name: "TikTok" }).getAttribute("aria-pressed")).toBe("true");
-    await userEvent.click(screen.getByRole("button", { name: "Send (2)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(onAnswer).toHaveBeenCalledWith(["TikTok", "Instagram"], "c3");
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+});
+
+describe("a question about which of the team's files to use", () => {
+  const upload = (id: string, fileName: string, contentType: string, duration?: number) => ({
+    _id: id,
+    _creationTime: 1,
+    fileName,
+    key: `Uploads/${fileName}`,
+    contentType,
+    size: 1000,
+    status: "ready",
+    purpose: null,
+    source: null,
+    sourceUrl: null,
+    sharedBy: null,
+    details: duration ? { duration } : null,
+    libraryItemId: null,
+    transcript: null,
+  });
+  const ask = (onAnswer: (answer: string | string[], id?: string) => void, multi = true) =>
+    render(
+      <TeamContext.Provider value={{ id: "team_1", name: "Clear Path Coaching" }}>
+        <AskUserPrompt
+          suspension={{
+            toolCallId: "f1",
+            toolName: "ask_user",
+            question: "Which recordings should I use?",
+            ...(multi ? { selectionMode: "multi_select" as const } : {}),
+            options: [{ label: "lesson-12.mp4" }, { label: "cover.png" }],
+          }}
+          onAnswer={onAnswer}
+        />
+      </TeamContext.Provider>,
+    );
+
+  test("shows each file itself, with its length, and sends the picked names", async () => {
+    answerQuery(api.library.storage.listUploads, [
+      upload("up_new", "lesson-12.mp4", "video/mp4", 2460),
+      upload("up_old", "lesson-12.mp4", "video/mp4", 30),
+      upload("up_png", "cover.png", "image/png", 6),
+    ]);
+    actionOf(api.library.storage.previewLinks).mockResolvedValue([
+      { uploadId: "up_new", url: "https://r2.example/lesson-12.mp4" },
+      { uploadId: "up_png", url: "https://r2.example/cover.png" },
+    ]);
+    const onAnswer = vi.fn();
+    ask(onAnswer);
+    // The newest file of that name: its opening frame and its 41 minutes.
+    const video = await screen.findByTestId("upload-frame-video");
+    expect(video.getAttribute("src")).toBe("https://r2.example/lesson-12.mp4#t=0.1");
+    expect(screen.getByTestId("upload-frame-image").getAttribute("src")).toBe(
+      "https://r2.example/cover.png",
+    );
+    expect(screen.getByText("41m 0s")).toBeTruthy();
+    // A picture has no length to show.
+    expect(screen.getAllByText(/^\d+m \d+s$|^\d+s$/)).toHaveLength(1);
+    expect(actionOf(api.library.storage.previewLinks)).toHaveBeenCalledWith({
+      organizationId: "team_1",
+      uploadIds: ["up_new", "up_png"],
+    });
+    await userEvent.click(screen.getByRole("button", { name: "lesson-12.mp4" }));
+    expect(screen.getByRole("button", { name: "lesson-12.mp4" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Use this file" }));
+    expect(onAnswer).toHaveBeenCalledWith(["lesson-12.mp4"], "f1");
+  });
+
+  test("a single-choice file question answers on the first click", async () => {
+    answerQuery(api.library.storage.listUploads, [
+      upload("up_new", "lesson-12.mp4", "video/mp4", 2460),
+      upload("up_png", "cover.png", "image/png"),
+    ]);
+    actionOf(api.library.storage.previewLinks).mockResolvedValue([]);
+    const onAnswer = vi.fn();
+    ask(onAnswer, false);
+    await userEvent.click(screen.getByRole("button", { name: "cover.png" }));
+    expect(onAnswer).toHaveBeenCalledWith("cover.png", "f1");
+  });
+
+  test("keeps plain choices when one choice isn't a file of the team's", () => {
+    answerQuery(api.library.storage.listUploads, [upload("up_png", "cover.png", "image/png")]);
+    ask(vi.fn());
+    expect(screen.queryByTestId("upload-frame-image")).toBeNull();
+    expect(screen.getByRole("button", { name: "lesson-12.mp4" })).toBeTruthy();
   });
 });
 
