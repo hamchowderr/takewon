@@ -5,7 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { formatDuration } from "@/lib/catalog";
+import { formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { useFileName } from "@/components/jobs/media-preview";

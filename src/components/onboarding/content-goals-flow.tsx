@@ -25,26 +25,18 @@ import {
   Rocket,
 } from "lucide-react";
 import Link from "next/link";
-import posthog from "posthog-js";
+import * as analytics from "@/lib/analytics";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { PostingAppLogo } from "./posting-app-logo";
 
-import {
-  Heading,
-  type Made,
-  Picked,
-  posthogConfigured,
-  SuggestedRow,
-  tile,
-  ToolkitNext,
-} from "./content-goals-parts";
+import { Heading, type Made, Picked, SuggestedRow, tile, ToolkitNext } from "./content-goals-parts";
 import { FirstUpload } from "./content-goals-upload";
 
 const KIND_ICONS: Record<string, LucideIcon> = {
@@ -119,8 +111,8 @@ export function ContentGoalsFlow({
       // answers are left for those who manage it.
       if (saved?.canEdit) {
         await save({ organizationId, kinds: pickedKinds, apps: pickedApps });
-        if (posthogConfigured) {
-          posthog.capture("onboarding_preferences_saved", {
+        if (analytics.analyticsConfigured) {
+          analytics.capture("onboarding_preferences_saved", {
             content_kind_count: pickedKinds.length,
             posting_app_count: pickedApps.length,
           });
@@ -138,8 +130,8 @@ export function ContentGoalsFlow({
     setBusy(true);
     try {
       setMade(await turnOn({ organizationId, starterIds: chosen.map((starter) => starter.id) }));
-      if (posthogConfigured) {
-        posthog.capture("onboarding_automations_enabled", {
+      if (analytics.analyticsConfigured) {
+        analytics.capture("onboarding_automations_enabled", {
           automation_count: chosen.length,
         });
       }
