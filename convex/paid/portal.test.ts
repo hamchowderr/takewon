@@ -1,7 +1,10 @@
 import { describe, expect, test } from "vitest";
 
 import { api } from "../_generated/api";
-import { addPerson, addTeam, backend } from "../test.setup";
+import { addPerson, addTeam, backend, licensedCopy } from "../test.setup";
+
+// Client review, approvals and teammates are paid features on a self-hosted copy.
+licensedCopy();
 
 const VIDEO = "https://files.example/episode-12.mp4";
 

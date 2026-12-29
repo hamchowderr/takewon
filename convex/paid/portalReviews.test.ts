@@ -3,8 +3,11 @@ import { afterEach, describe, expect, test } from "vitest";
 
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { addPerson, addTeam, backend } from "../test.setup";
+import { addPerson, addTeam, backend, licensedCopy } from "../test.setup";
 import { connectToolkit, fakeToolkitStorage } from "../test.toolkit";
+
+// Client review, approvals and teammates are paid features on a self-hosted copy.
+licensedCopy();
 
 // The review rooms a client reaches through their portal, the team's look in them, and
 // downloading finished pieces (2026-11-22).

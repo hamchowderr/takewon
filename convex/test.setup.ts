@@ -5,6 +5,8 @@ import workpool from "@convex-dev/workpool/test";
 import fairQueue from "convex-fair-queue/test";
 import supportTickets from "convex-support-tickets/test";
 import { convexTest } from "convex-test";
+import { afterEach, beforeEach } from "vitest";
+import vectors from "../packages/license/test/vectors.json";
 import { components } from "./_generated/api";
 import authSchema from "./betterAuth/schema";
 import schema from "./schema";
@@ -86,4 +88,18 @@ export async function addPerson(t: Backend, name: string, teams: string[] = [], 
     return { userId: user._id as string, sessionId: session._id as string };
   });
   return { id: userId, as: t.withIdentity({ subject: userId, sessionId }) };
+}
+
+/**
+ * Runs every test in the file as a self-hosted copy with a paid licence key (the test key
+ * convex/test.licence.ts trusts), for tests of the paid features. Without a key a
+ * self-hosted copy is Community.
+ */
+export function licensedCopy() {
+  beforeEach(() => {
+    process.env.TAKEWON_LICENSE_KEY = vectors.keys.paid.key;
+  });
+  afterEach(() => {
+    delete process.env.TAKEWON_LICENSE_KEY;
+  });
 }

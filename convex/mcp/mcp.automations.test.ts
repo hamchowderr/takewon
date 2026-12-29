@@ -363,16 +363,12 @@ describe("a paid feature the copy's edition leaves out, over MCP", () => {
         updatedAt: Date.now(),
       }),
     );
-    process.env.LICENSE_GATES = "on";
-    try {
-      const on = await call(t, key, "switch_automation", { automation_id: automationId, on: true });
-      expect(on).toMatchObject({
-        isError: true,
-        text: expect.stringMatching(/Approvals, which needs a takewon licence key/),
-      });
-    } finally {
-      delete process.env.LICENSE_GATES;
-    }
+    // A self-hosted copy without a licence key runs as Community.
+    const on = await call(t, key, "switch_automation", { automation_id: automationId, on: true });
+    expect(on).toMatchObject({
+      isError: true,
+      text: expect.stringMatching(/Approvals, which needs a takewon licence key/),
+    });
     expect((await t.run((ctx) => ctx.db.get(automationId)))?.enabled).toBe(false);
   });
 });

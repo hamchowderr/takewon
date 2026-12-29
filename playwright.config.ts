@@ -18,6 +18,7 @@ export const AGENT_SECRET = "browser-tests-agent-secret-at-least-32-characters";
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/global-setup.ts",
+  globalTeardown: "./e2e/global-teardown.ts",
   timeout: 120_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
@@ -83,8 +84,10 @@ export default defineConfig({
       reuseExistingServer: true,
     },
     {
-      // Starts a local backend, pushes the functions to it, and keeps it running.
-      command: "npx convex dev",
+      // Starts a local backend, pushes the functions to it, and keeps it running. It runs as
+      // a self-hosted copy with a paid licence key signed by the test key, which it trusts
+      // for the run (scripts/trust-test-key.mjs; e2e/global-setup.ts sets the key).
+      command: "node scripts/trust-test-key.mjs && npx convex dev",
       env: {
         CONVEX_AGENT_MODE: "anonymous",
         // Convex stops a query or mutation after 1 second. On a busy two-core CI runner,

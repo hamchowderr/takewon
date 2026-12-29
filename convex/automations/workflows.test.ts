@@ -2,8 +2,11 @@ import { describe, expect, test } from "vitest";
 import { api, internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 
-import { addPerson, addTeam, backend } from "../test.setup";
+import { addPerson, addTeam, backend, licensedCopy } from "../test.setup";
 import { startRun } from "../lib/runStart";
+
+// Client review, approvals and teammates are paid features on a self-hosted copy.
+licensedCopy();
 
 const FILE = "https://files.example/uploads/creator_take.mp4";
 const CUT = "https://files.example/out/cut.mp4";

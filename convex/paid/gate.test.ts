@@ -7,7 +7,7 @@ import { hasFeature, planFor, requireFeature } from "../lib/plan";
 import { addPerson, addTeam, backend } from "../test.setup";
 
 afterEach(() => {
-  delete process.env.LICENSE_GATES;
+  delete process.env.TAKEWON_EDITION;
 });
 
 async function review() {
@@ -23,7 +23,8 @@ async function review() {
 }
 
 describe("the paid-feature gate", () => {
-  test("is open for everyone until gates are switched on", async () => {
+  test("is open on the hosted edition", async () => {
+    process.env.TAKEWON_EDITION = "hosted";
     const { t, maya, reviewId } = await review();
     await t.run(async (ctx) => {
       expect((await planFor(ctx)).edition).toBe("paid");
@@ -38,8 +39,7 @@ describe("the paid-feature gate", () => {
     expect(token).toBeTruthy();
   });
 
-  test("with gates on, a copy without a key runs as Community and can't share reviews", async () => {
-    process.env.LICENSE_GATES = "on";
+  test("a self-hosted copy without a key runs as Community and can't share reviews", async () => {
     const { t, maya, reviewId } = await review();
     await t.run(async (ctx) => {
       expect((await planFor(ctx)).edition).toBe("community");

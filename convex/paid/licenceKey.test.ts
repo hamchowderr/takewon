@@ -19,14 +19,13 @@ const paidKey = vectors.keys.paid.key;
 const registeredKey = vectors.keys.registered.key;
 
 afterEach(() => {
-  delete process.env.LICENSE_GATES;
   delete process.env.TAKEWON_LICENSE_KEY;
   delete process.env.TAKEWON_EDITION;
   delete process.env.OPERATOR_EMAILS;
 });
 
-function gatesOn(key?: string) {
-  process.env.LICENSE_GATES = "on";
+/** A self-hosted copy, with the key on the server when one is given. */
+function selfHosted(key?: string) {
   if (key) process.env.TAKEWON_LICENSE_KEY = key;
 }
 
@@ -76,7 +75,7 @@ async function shareReview(
 
 describe("a licence key in TAKEWON_LICENSE_KEY", () => {
   test("a paid key unlocks every paid feature and lifts the team limits", async () => {
-    gatesOn(paidKey);
+    selfHosted(paidKey);
     const { t, team, rosa } = await copy();
     const current = await plan(t);
     expect(current.edition).toBe("paid");
@@ -89,7 +88,7 @@ describe("a licence key in TAKEWON_LICENSE_KEY", () => {
   });
 
   test("a registered key unlocks only the free extras", async () => {
-    gatesOn(registeredKey);
+    selfHosted(registeredKey);
     const { t, team, rosa } = await copy();
     expect((await plan(t)).edition).toBe("registered");
     expect(await has(t, "automation_folders")).toBe(true);
@@ -101,7 +100,7 @@ describe("a licence key in TAKEWON_LICENSE_KEY", () => {
   });
 
   test("a changed key runs the copy as Community and says why", async () => {
-    gatesOn(`${paidKey.slice(0, -2)}AA`);
+    selfHosted(`${paidKey.slice(0, -2)}AA`);
     const { t } = await copy();
     const current = await plan(t);
     expect(current.edition).toBe("community");
@@ -111,7 +110,7 @@ describe("a licence key in TAKEWON_LICENSE_KEY", () => {
 
   test("the key only counts for features it lists", async () => {
     const payload = { ...vectors.keys.paid.payload, features: ["sharing"] } as LicencePayload;
-    gatesOn(signKey(payload, vectors.privateKey));
+    selfHosted(signKey(payload, vectors.privateKey));
     const { t } = await copy();
     expect(await has(t, "sharing")).toBe(true);
     expect(await has(t, "client_review")).toBe(false);
@@ -122,14 +121,14 @@ describe("a licence key in TAKEWON_LICENSE_KEY", () => {
       ...vectors.keys.paid.payload,
       quotas: { membersPerTeam: 5 },
     } as LicencePayload;
-    gatesOn(signKey(payload, vectors.privateKey));
+    selfHosted(signKey(payload, vectors.privateKey));
     const { t } = await copy();
     expect(await membershipLimit(t)).toBe(5);
   });
 
   test("the hosted edition keeps every feature on without a key", async () => {
     process.env.TAKEWON_EDITION = "hosted";
-    gatesOn();
+    selfHosted();
     const { t } = await copy();
     expect((await plan(t)).edition).toBe("paid");
     expect(await has(t, "client_review")).toBe(true);
@@ -138,7 +137,7 @@ describe("a licence key in TAKEWON_LICENSE_KEY", () => {
 
 describe("a licence key pasted on the Plan page", () => {
   test("the copy's first account saves a key, and the next call runs as its edition", async () => {
-    gatesOn(registeredKey);
+    selfHosted(registeredKey);
     const { t, team, rosa } = await copy();
     expect(await rosa.as.mutation(api.licence.licence.setKey, { key: `  ${paidKey}\n` })).toEqual({
       edition: "paid",
@@ -150,7 +149,7 @@ describe("a licence key pasted on the Plan page", () => {
   });
 
   test("a pasted key wins over the setting, and removing it falls back to the setting", async () => {
-    gatesOn(registeredKey);
+    selfHosted(registeredKey);
     const { t, rosa } = await copy();
     await rosa.as.mutation(api.licence.licence.setKey, { key: paidKey });
     expect((await plan(t)).edition).toBe("paid");
@@ -161,7 +160,7 @@ describe("a licence key pasted on the Plan page", () => {
   });
 
   test("a key that doesn't check out is refused with why, and nothing is saved", async () => {
-    gatesOn();
+    selfHosted();
     const { t, rosa } = await copy();
     await expect(
       rosa.as.mutation(api.licence.licence.setKey, { key: `${paidKey.slice(0, -2)}AA` }),
@@ -173,7 +172,7 @@ describe("a licence key pasted on the Plan page", () => {
   });
 
   test("anyone but the copy's owner is refused, and sees no holder", async () => {
-    gatesOn(paidKey);
+    selfHosted(paidKey);
     const { maya, rosa } = await copy();
     await expect(maya.as.mutation(api.licence.licence.setKey, { key: paidKey })).rejects.toThrow(
       /Only the person who runs this copy/,
@@ -193,7 +192,7 @@ describe("a licence key pasted on the Plan page", () => {
   });
 
   test("with OPERATOR_EMAILS set, the operator owns the key, not the first account", async () => {
-    gatesOn();
+    selfHosted();
     process.env.OPERATOR_EMAILS = "maya.ortiz@example.test";
     const { t, maya, rosa } = await copy();
     await expect(rosa.as.mutation(api.licence.licence.setKey, { key: paidKey })).rejects.toThrow(
@@ -203,7 +202,8 @@ describe("a licence key pasted on the Plan page", () => {
     expect((await plan(t)).edition).toBe("paid");
   });
 
-  test("before gates are on, every feature stays on and the page still shows the key", async () => {
+  test("on the hosted edition, every feature stays on and the page still shows the key", async () => {
+    process.env.TAKEWON_EDITION = "hosted";
     const { rosa } = await copy();
     await rosa.as.mutation(api.licence.licence.setKey, { key: registeredKey });
     const seen = await rosa.as.query(api.licence.licence.get, {});

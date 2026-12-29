@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 
+import vectors from "../packages/license/test/vectors.json";
 import { AGENT_SECRET } from "../playwright.config";
 import { DROPBOX, DROPBOX_SECRET } from "./dropbox-data.mjs";
 import { SLACK_API } from "./slack-shared";
@@ -47,6 +48,10 @@ export default async function globalSetup() {
     }
   }
   set("BETTER_AUTH_SECRET", randomBytes(32).toString("hex"));
+  // A self-hosted copy without a key is Community: one person per team. The tests run as a
+  // copy with a paid key (signed by the test key the backend trusts for the run), so
+  // teammates, approvals and client review work; locked-features and free-key take it off.
+  execSync(`npx convex env set TAKEWON_LICENSE_KEY ${vectors.keys.paid.key}`, { stdio: "ignore" });
   set("CONNECTIONS_SECRET", randomBytes(32).toString("hex"));
   // Where Convex asks the agent when someone tags @Agent in a review. Always the test
   // agent server's, even when `pnpm setup:agent` gave this backend other values.

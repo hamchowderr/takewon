@@ -46,7 +46,7 @@ export const get = query({
     const plan = await planFor(ctx);
     const key = await keyPlan(ctx);
     return {
-      // Off during the beta: every feature is on whatever the key says.
+      // Off on the hosted edition: every feature is on whatever the key says.
       gates: gatesOn(),
       edition: plan.edition,
       features: plan.features,
