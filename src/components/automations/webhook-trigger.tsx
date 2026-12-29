@@ -13,7 +13,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { hookUrl } from "@/lib/automations";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { WEBHOOK_REFERENCE } from "@/lib/docs-links";
 
 const EXAMPLE_BODY = '{ "file_url": "https://example.com/episode-12.mp4" }';

@@ -137,15 +137,18 @@ describe("reading an ad file's code", () => {
 });
 
 describe("a finished run of ad files", () => {
-  async function adRun(labelled: boolean, creator?: string) {
+  async function adRun(labelled: boolean, creator?: string, thumbnails = false) {
     process.env.CONNECTIONS_SECRET = "a-test-secret-that-is-long-enough-1234";
     toolkit = fakeToolkitStorage();
     const t = backend();
     const salt = await addTeam(t, "Salt House");
     const maya = await addPerson(t, "Maya Ortiz", [salt], "owner");
     await connectToolkit(t, salt, maya.id);
-    const codes = ["h01_c01_15s_9x16", "h01_c01_15s_4x5", "h02_c01_15s_9x16"];
-    const outputs = codes.map((_, i) => `${LINK}/${JOB}_output_${i}.mp4`);
+    const codes = thumbnails
+      ? ["yt_v1", "yt_v2", "yt_v3"]
+      : ["h01_c01_15s_9x16", "h01_c01_15s_4x5", "h02_c01_15s_9x16"];
+    const ending = thumbnails ? "jpg" : "mp4";
+    const outputs = codes.map((_, i) => `${LINK}/${JOB}_output_${i}.${ending}`);
     const runId = await t.run(async (ctx) => {
       const automationId = await ctx.db.insert("automations", {
         organizationId: salt,
@@ -194,7 +197,7 @@ describe("a finished run of ad files", () => {
       });
       return runId;
     });
-    outputs.forEach((_, i) => toolkit!.put(`${JOB}_output_${i}.mp4`));
+    outputs.forEach((_, i) => toolkit!.put(`${JOB}_output_${i}.${ending}`));
     return { t, salt, runId, toolkit };
   }
 
@@ -246,6 +249,13 @@ describe("a finished run of ad files", () => {
     const kept = await t.action(internal.library.files.keepFinished, { runId });
     expect(kept).toHaveLength(3);
     for (const key of kept) expect(key.split("/")).toHaveLength(3);
+    expect(kept.some((key) => key.endsWith(".csv"))).toBe(false);
+  });
+
+  test("thumbnails keep their plain folder and get no ad list", async () => {
+    const { t, runId } = await adRun(true, undefined, true);
+    const kept = await t.action(internal.library.files.keepFinished, { runId });
+    expect(kept).toHaveLength(3);
     expect(kept.some((key) => key.endsWith(".csv"))).toBe(false);
   });
 });

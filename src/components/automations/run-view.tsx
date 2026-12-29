@@ -24,7 +24,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RUN_TRIGGER_LABELS, type RunTriggerKind, type Trigger } from "@/lib/automations";
-import { errorMessage, formatDuration } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
+import { formatDuration } from "@/lib/format";
 import { useDark } from "@/lib/use-dark";
 
 import { type FlowNode, nodeTypes } from "./flow-nodes";

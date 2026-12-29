@@ -74,6 +74,8 @@ describe("Files", () => {
     });
     answerQuery(api.library.storage.listUploads, []);
     answerQuery(api.library.files.detailsIn, []);
+    // Nothing read yet, so the folder is read from the bucket.
+    answerQuery(api.library.files.savedListing, null);
     answerQuery(api.storyboards.contentGoals.get, { kinds: [], apps: ["tiktok"] });
     const file = (name: string, platform: string | null) => ({
       key: `Finished/Shorts/${name}`,
