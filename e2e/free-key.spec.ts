@@ -1,5 +1,6 @@
 import { execSync } from "node:child_process";
 
+import vectors from "../packages/license/test/vectors.json";
 import { type Browser, expect, type Page, test } from "./test";
 
 // The free-key window, n8n's "Get paid features for free (forever)", in a real browser
@@ -59,9 +60,13 @@ test.beforeAll(async ({ browser }) => {
   env("OPERATOR_EMAILS", OWNER);
   // This backend's own HTTP address: it holds no signing key, so it answers 404.
   env("TAKEWON_LICENSE_SERVICE_URL", "http://127.0.0.1:3211");
+  // The test backend runs with a paid key (e2e/global-setup.ts); the free key is for a copy
+  // with none.
+  env("TAKEWON_LICENSE_KEY");
 });
 
 test.afterAll(async () => {
+  env("TAKEWON_LICENSE_KEY", vectors.keys.paid.key);
   env("OPERATOR_EMAILS");
   env("TAKEWON_LICENSE_SERVICE_URL");
   await page?.context().close();

@@ -2,7 +2,10 @@ import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { addPerson, addTeam, backend } from "../test.setup";
+import { addPerson, addTeam, backend, licensedCopy } from "../test.setup";
+
+// Client review, approvals and teammates are paid features on a self-hosted copy.
+licensedCopy();
 
 // Review activity in the team's Discord channel, like Slack's: an owner picks the
 // channel, new reviews, client feedback and mentions are posted there with each comment

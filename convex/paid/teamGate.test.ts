@@ -3,7 +3,7 @@ import { createAuthOptions } from "../auth";
 import { addPerson, addTeam, backend } from "../test.setup";
 
 afterEach(() => {
-  delete process.env.LICENSE_GATES;
+  delete process.env.TAKEWON_EDITION;
 });
 
 type OrgOptions = {
@@ -21,7 +21,8 @@ function organizationOptions(ctx: unknown): OrgOptions {
 }
 
 describe("team limits by edition", () => {
-  test("until gates are on, teams work as they do today", async () => {
+  test("on the hosted edition, teams have no limits", async () => {
+    process.env.TAKEWON_EDITION = "hosted";
     const t = backend();
     const maya = await addPerson(t, "Maya Ortiz", [await addTeam(t, "Salt House")]);
     await t.run(async (ctx) => {
@@ -32,8 +33,7 @@ describe("team limits by edition", () => {
     });
   });
 
-  test("with gates on, Community has one person per team, one team each, and no invitations", async () => {
-    process.env.LICENSE_GATES = "on";
+  test("a self-hosted copy without a key is Community: one person per team, one team each, and no invitations", async () => {
     const t = backend();
     const maya = await addPerson(t, "Maya Ortiz", [await addTeam(t, "Salt House")]);
     const ana = await addPerson(t, "Ana Lima");

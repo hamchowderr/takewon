@@ -4,7 +4,10 @@ import type { Id } from "../_generated/dataModel";
 import { toReviewChannels } from "../lib/reviewChannels";
 import { postText, speakerEntities } from "./telegramReview";
 import { fromAgentServer } from "../agent/agentServer.testkit";
-import { addPerson, addTeam, backend } from "../test.setup";
+import { addPerson, addTeam, backend, licensedCopy } from "../test.setup";
+
+// Client review, approvals and teammates are paid features on a self-hosted copy.
+licensedCopy();
 
 // Review activity in the team's Telegram group, the way its Slack channel works: an owner
 // picks the group, new reviews, client feedback and mentions are posted there with every

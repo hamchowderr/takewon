@@ -35,7 +35,6 @@ let served: () => Response;
 let asked: string[];
 
 beforeEach(() => {
-  process.env.LICENSE_GATES = "on";
   process.env.TAKEWON_LICENSE_KEY = PAID.key;
   asked = [];
   served = () => new Response(list([PAID.payload.lid]));
@@ -49,7 +48,7 @@ afterEach(() => {
   release.list = null;
   vi.unstubAllGlobals();
   for (const name of [
-    "LICENSE_GATES",
+    "TAKEWON_EDITION",
     "TAKEWON_LICENSE_KEY",
     "TAKEWON_LICENSE_ONLINE_CHECKS",
     "TAKEWON_LICENSE_SERVICE_URL",
@@ -103,7 +102,7 @@ describe("the daily refund list check", () => {
     expect(asked).toEqual(["https://licence.example.test/licence/revocations"]);
   });
 
-  test("makes no request when online checks are off, with no key, or with gates off", async () => {
+  test("makes no request when online checks are off, with no key, or on the hosted edition", async () => {
     process.env.TAKEWON_LICENSE_ONLINE_CHECKS = "off";
     expect(await check(backend())).toBe("off");
     delete process.env.TAKEWON_LICENSE_ONLINE_CHECKS;
@@ -111,7 +110,7 @@ describe("the daily refund list check", () => {
     delete process.env.TAKEWON_LICENSE_KEY;
     expect(await check(backend())).toBe("no_key");
 
-    delete process.env.LICENSE_GATES;
+    process.env.TAKEWON_EDITION = "hosted";
     expect(await check(backend())).toBe("off");
     expect(asked).toEqual([]);
   });

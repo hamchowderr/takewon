@@ -331,7 +331,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
     plugins: [
       // Teams: organizations, members, invitations and roles (owner, admin, member).
       organization({
-        // Community copies: one person per team and one team per person (LICENSE_GATES).
+        // Community copies: one person per team and one team per person (convex/lib/plan.ts).
         membershipLimit: async () => membersPerTeamLimit((await planOf(ctx)).quotas),
         organizationLimit: async (user) => {
           const plan = await planOf(ctx);

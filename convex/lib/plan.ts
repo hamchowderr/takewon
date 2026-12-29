@@ -17,17 +17,17 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { BUILD_DATE } from "./buildDate";
 import { RELEASE_REFUND_LIST } from "./releaseRefundList";
 import { getEdition } from "./edition";
+import { TRUSTED_TEST_KEYS } from "./trustedKeys";
 
 /**
  * Which takewon edition this copy runs as, for the paid features (code under `.paid.`
  * files and `paid` folders, licensed by LICENSE_PAID.md).
  *
- * While `LICENSE_GATES` is unset every feature is on, as it is for everyone in the beta,
- * and on the hosted edition every feature is on until hosted plans ship. With
- * `LICENSE_GATES=on` a self-hosted copy runs as what its licence key says, or as the free
- * Community edition without a valid key. The key pasted on the Plan page wins over the
- * Convex setting `TAKEWON_LICENSE_KEY`, as n8n's activated key wins over its setting. The
- * key is checked offline on every call, so a new key works without a restart. A key on the
+ * On the hosted edition every feature is on until hosted plans ship. A self-hosted copy
+ * runs as what its licence key says, or as the free Community edition without a valid
+ * key: one person per team, one team per person, no paid features. The key pasted on the
+ * Plan page wins over the Convex setting `TAKEWON_LICENSE_KEY`, as n8n's activated key wins
+ * over its setting. The key is checked offline on every call, so a new key works without a restart. A key on the
  * refund list this copy last read (convex/team/refundList.ts) runs as Community.
  */
 export type Plan = {
@@ -53,9 +53,9 @@ export type Plan = {
 
 export type KeySource = "app" | "setting" | null;
 
-/** Whether the paid features are checked at all on this copy. */
+/** Whether the paid features are checked on this copy: on every self-hosted copy. */
 export function gatesOn(): boolean {
-  return process.env.LICENSE_GATES === "on" && getEdition() !== "hosted";
+  return getEdition() !== "hosted";
 }
 
 const ALL_ON: Plan = {
@@ -75,7 +75,9 @@ let checked: { text: string; result: KeyCheck } | null = null;
 
 /** Checks a licence key against this build's public keys. */
 export function checkKey(text: string): KeyCheck {
-  if (checked?.text !== text) checked = { text, result: verifyKey(text, PUBLIC_KEYS) };
+  if (checked?.text !== text) {
+    checked = { text, result: verifyKey(text, { ...PUBLIC_KEYS, ...TRUSTED_TEST_KEYS }) };
+  }
   return checked.result;
 }
 

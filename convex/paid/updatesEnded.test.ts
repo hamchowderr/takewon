@@ -29,12 +29,10 @@ const DAY = 24 * 60 * 60;
 
 afterEach(() => {
   build.date = null;
-  delete process.env.LICENSE_GATES;
   delete process.env.TAKEWON_LICENSE_KEY;
 });
 
 function copyWithKey(key: string) {
-  process.env.LICENSE_GATES = "on";
   process.env.TAKEWON_LICENSE_KEY = key;
 }
 
