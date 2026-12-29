@@ -1,6 +1,7 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import {
+  type AddedAfter,
   applyOperations,
   type AutomationDraft,
   type AutomationEdge,
@@ -56,7 +57,14 @@ import {
   triggerSetOf,
 } from "./editor-triggers";
 import { shownEdgesOf, shownNodesOf } from "./editor-shown";
-import { addOperation, connectEndFrom, lastStepOf, type Shortcut, shortcutOf } from "./editor-keys";
+import {
+  addOperation,
+  connectEndFrom,
+  lastStepOf,
+  type Shortcut,
+  shortcutOf,
+  thenOperation,
+} from "./editor-keys";
 import { useEditorActions } from "./use-editor-actions";
 import { FIT_VIEW } from "./flow-edge";
 import { canvasEdge, canvasFit } from "./flow-layout";
@@ -83,17 +91,12 @@ export function useAutomationEditor(automation: Loaded) {
   const settings = useQuery(api.team.teamSettings.get, { organizationId: team.id });
   const brand = settings?.brand ?? EMPTY_BRAND;
   const music = settings?.music ?? EMPTY_MUSIC;
-  const captions = useMemo(
-    () =>
-      settings
-        ? {
-            setup: settings.captions,
-            builtIn: settings.builtInCaptionStyles,
-            builtInByShape: settings.builtInByShape,
-          }
-        : undefined,
-    [settings],
-  );
+  // The caption look its runs get: the team's, or that of the client it is for.
+  const captions =
+    useQuery(api.style.brandKits.captionsFor, {
+      organizationId: team.id,
+      automationId: automation._id,
+    }) ?? undefined;
 
   const [name, setName] = useState(automation.name);
   const [triggers, setTriggers] = useState<TriggerSet>(() => triggerSetOf(automation));
@@ -417,7 +420,8 @@ export function useAutomationEditor(automation: Loaded) {
     change([{ op: "removeTrigger", id }]);
   }
 
-  function addNode(type: string) {
+  /** Adds a step where the person is, and `then` straight after it when given. */
+  function addNode(type: string, then?: AddedAfter) {
     const id = newNodeId(draft.nodes, type);
     setPaletteOpen(false);
     setSearch("");
@@ -425,9 +429,10 @@ export function useAutomationEditor(automation: Loaded) {
       insertOn && draft.nodes.some((node) => node.id === insertOn.target) ? insertOn : null;
     const chosen = chosenSteps();
     const last = lastStepOf(draft.nodes, draft.edges);
-    change([addOperation({ type, id, onLine, selected, several, onWay, chosen, last })], {
-      select: id,
-    });
+    const first = addOperation({ type, id, onLine, selected, several, onWay, chosen, last });
+    const nextId = then ? newNodeId(draft.nodes, then.type) : null;
+    const next = then && nextId ? [thenOperation(first, nextId, then)] : [];
+    change([first, ...next], { select: nextId ?? id });
     setInsertOn(null);
     setOnWay(undefined);
   }

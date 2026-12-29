@@ -35,6 +35,16 @@ export const footageCheck = (input: Record<string, unknown> = {}): AutomationNod
   input,
   position: { x: 0, y: 0 },
 });
+/**
+ * Best Moments, first in an automation: the strongest moments of each video, five by
+ * default, cut as clips for a platform.
+ */
+export const bestMoments = (input: Record<string, unknown> = {}): AutomationNode => ({
+  id: "moments_1",
+  kind: "moments",
+  input: { platform: "Instagram Reels", count: 5, ...input },
+  position: { x: 0, y: 0 },
+});
 /** Connects the nodes in the order given. */
 export const chain = (...ids: string[]): AutomationEdge[] =>
   ids.slice(1).map((id, index) => ({ id: `${ids[index]}>${id}`, source: ids[index], target: id }));

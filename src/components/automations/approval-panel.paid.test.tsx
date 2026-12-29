@@ -53,6 +53,30 @@ describe("the Approval step's settings", () => {
     ).toBeInTheDocument();
   });
 
+  test("names the chat apps approvals can be decided in", () => {
+    answerQuery(api.team.teams.members, members);
+    show();
+    expect(
+      screen.getByText(/approve or send it back in Slack, Discord, Microsoft Teams or Telegram/),
+    ).toBeInTheDocument();
+  });
+
+  test("can let the client approve", () => {
+    answerQuery(api.team.teams.members, members);
+    const onChange = show();
+    fireEvent.click(screen.getByRole("switch", { name: /The client approves/ }));
+    expect(onChange).toHaveBeenCalledWith({ input: { client: true } });
+  });
+
+  test("a step the client approves shows it on, and switches off", () => {
+    answerQuery(api.team.teams.members, members);
+    const onChange = show({ client: true });
+    const toggle = screen.getByRole("switch", { name: /The client approves/ });
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(onChange).toHaveBeenCalledWith({ input: { client: undefined } });
+  });
+
   test("can let the reviewer fix the words, and switch it off again", () => {
     answerQuery(api.team.teams.members, members);
     const onChange = show();

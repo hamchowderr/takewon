@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // The automation editor never scrolls sideways: not the page, not the list of steps, not
 // the canvas's frame and not a step's settings, for every kind of step, at the window
@@ -79,6 +80,7 @@ test("no part of the automation editor scrolls sideways, for any step, at any wi
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
 
   const palette = page.getByRole("complementary", { name: "Steps you can add" });
