@@ -32,6 +32,7 @@ import {
   query,
 } from "../_generated/server";
 import { cutsOf } from "../library/broll";
+import { sendAgainLater } from "./lookResends";
 import { MANAGER_ROLES, requireMember } from "../lib/teamAuthz";
 import { captionSetupOf } from "../lib/captions";
 import { forgetLutFile, teamLooksOf } from "../lib/looks";
@@ -229,6 +230,9 @@ export async function onLookJobFinished(ctx: MutationCtx, job: Doc<"jobs">): Pro
     return;
   }
   if (studied.proposal) return;
+  if (await sendAgainLater(ctx, studied, job._id)) return;
+  // A part is waiting to be sent again: the look waits for it.
+  if (studied.resending?.length) return;
   const [sheet, cuts, clip] = await Promise.all([
     ctx.db.get(studied.sheetJobId),
     studied.cutsJobId ? ctx.db.get(studied.cutsJobId) : null,
@@ -256,6 +260,15 @@ export async function onLookJobFinished(ctx: MutationCtx, job: Doc<"jobs">): Pro
   });
   await ctx.scheduler.runAfter(0, internal.style.looks.ask, { studyId: studied._id });
 }
+
+/** Goes on with a study after a part could not be sent again (lookResends.ts). */
+export const resume = internalMutation({
+  args: { jobId: v.id("jobs") },
+  handler: async (ctx, args) => {
+    const job = await ctx.db.get(args.jobId);
+    if (job) await onLookJobFinished(ctx, job);
+  },
+});
 
 export const loadStudy = internalQuery({
   args: { studyId: v.id("lookStudies") },
