@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { STARTERS } from "@takewon/automation-core";
 import { describe, expect, test } from "vitest";
 
-import { answerQuery, mutationOf, place } from "@/test/convex";
+import { answerQuery, mutationOf, place, toastSuccess } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
 import { AutomationsView } from "./automations-view";
@@ -217,6 +217,12 @@ describe("the Automations page", () => {
         automationId: "a1",
         enabled: true,
       }),
+    );
+    // It says what starts it now.
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "Daily reel is on. It starts when you press Run now.",
+      ),
     );
     await user.click(screen.getByRole("button", { name: "More for Daily reel" }));
     await user.click(await screen.findByRole("menuitem", { name: "Move to folder" }));

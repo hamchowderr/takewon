@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import type { Doc } from "../_generated/dataModel";
 import { query } from "../_generated/server";
 import { requireMember } from "../lib/authz";
 import { storageConnection } from "../lib/bucket";
@@ -12,6 +13,10 @@ const RUNS_READ = 300;
 // Runs page has the rest.
 const RECENT = 5;
 const FAILURES = 3;
+
+/** An upload-started automation set to ask first: it never starts by itself. */
+const offeredOnly = (automation: Doc<"automations">) =>
+  automation.trigger.kind === "upload" && automation.trigger.ask === true;
 
 /**
  * Everything the home page shows in one read: how the week went, the latest runs, the
@@ -72,7 +77,12 @@ export const summary = query({
         .map(view),
       automations: {
         total: automations.length,
-        on: automations.filter((automation) => automation.enabled).length,
+        // On and starting by itself, apart from those on but only offered on each upload,
+        // ready to run with one press, as setting up adds them.
+        on: automations.filter((automation) => automation.enabled && !offeredOnly(automation))
+          .length,
+        offered: automations.filter((automation) => automation.enabled && offeredOnly(automation))
+          .length,
       },
       setup: {
         toolkit: connection !== null && connection.status === "ok",

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { actionOf, answerQuery, mutationOf, replaced, toastError } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
+import { STARTERS } from "@takewon/automation-core";
 
 import { ContentGoalsFlow } from "./content-goals-flow";
 
@@ -24,6 +25,45 @@ beforeEach(() => {
   answerQuery(api.storyboards.contentGoals.get, UNANSWERED);
   answerQuery(api.library.library.runsOnUpload, null);
   answerQuery(api.library.welcomeVideo.get, { url: "/welcome/placeholder.mp4", placeholder: true });
+});
+
+describe("coming back to setting up", () => {
+  test("keeps what was picked: answers ticked, and ready-mades already added shown as added", async () => {
+    const pack = STARTERS.find((starter) => starter.id === "coaching-session-pack")!;
+    answerQuery(api.storyboards.contentGoals.get, {
+      kinds: ["coaching", "entrepreneurs"],
+      apps: ["instagram"],
+      answered: true,
+      canEdit: true,
+    });
+    answerQuery(api.automations.automations.list, [
+      {
+        _id: "a1",
+        name: pack.name,
+        enabled: true,
+        trigger: { ...pack.trigger, ask: true },
+        nodes: pack.nodes,
+      },
+    ]);
+    renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={() => {}} />);
+    expect(
+      screen.getByRole("button", { name: /Coaching or Courses/ }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    pick(/Continue/);
+    expect(screen.getByRole("button", { name: /^Instagram$/ }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    // Says clips are made when asked, and that nothing is posted for them.
+    expect(screen.getByText(/Nothing is posted for you/)).toBeTruthy();
+    pick(/^Continue$/);
+    await screen.findByRole("heading", { name: "Suggest these on your uploads" });
+    const added = screen.getByRole("checkbox", { name: /Coaching Session Pack/ });
+    expect(added.getAttribute("aria-checked")).toBe("true");
+    expect(added).toHaveProperty("disabled", true);
+    expect(screen.getByText("Added already")).toBeTruthy();
+    // Only what is new is counted to add.
+    expect(screen.getByRole("button", { name: "Continue without these" })).toBeTruthy();
+  });
 });
 
 describe("asking what the team makes", () => {

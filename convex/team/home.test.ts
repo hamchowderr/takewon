@@ -68,7 +68,27 @@ describe("the home summary", () => {
       "The toolkit did not answer.",
       "An earlier failure.",
     ]);
-    expect(summary.automations).toEqual({ total: 2, on: 1 });
+    expect(summary.automations).toEqual({ total: 2, on: 1, offered: 0 });
+  });
+
+  test("counts one that setting up added, offered on uploads, apart from those on", async () => {
+    const { t, teamId, olu } = await team();
+    await t.run((ctx) =>
+      ctx.db.insert("automations", {
+        organizationId: teamId,
+        name: "Coaching Session Pack",
+        enabled: true,
+        trigger: { kind: "upload", fileType: "video", ask: true },
+        nodes: [],
+        edges: [],
+        hookToken: "token",
+        nextRunAt: null,
+        createdBy: olu.id,
+        updatedAt: Date.now(),
+      }),
+    );
+    const summary = await olu.as.query(api.team.home.summary, { organizationId: teamId });
+    expect(summary.automations).toEqual({ total: 3, on: 1, offered: 1 });
   });
 
   test("keeps home short: the latest five runs and three failures", async () => {

@@ -34,7 +34,7 @@ function summary(overrides: Record<string, unknown> = {}) {
     week: { runs: 12, done: 10, failed: 1, going: 1 },
     recentRuns: [run(1, "done"), run(2, "failed", { error: "The toolkit did not answer." })],
     failures: [run(2, "failed", { error: "The toolkit did not answer." })],
-    automations: { total: 4, on: 3 },
+    automations: { total: 4, on: 3, offered: 0 },
     setup: SETUP_DONE,
     ...overrides,
   };
@@ -169,6 +169,21 @@ describe("the home page", () => {
     expect(list.closest(".bg-surface")).toBeNull();
   });
 
+  test("says ones setting up added are offered on uploads, as setting up said", () => {
+    answerQuery(
+      api.team.home.summary,
+      summary({
+        week: { runs: 0, done: 0, failed: 0, going: 0 },
+        automations: { total: 1, on: 0, offered: 1 },
+      }),
+    );
+    renderInApp(<HomeView />);
+    expect(screen.getByTestId("home-week").textContent).toBe(
+      "1 automation offered on uploads. Nothing has run this week.",
+    );
+    expect(screen.getByTestId("home-week").textContent).not.toMatch(/automation on/);
+  });
+
   test("shows no templates: those live on the Automations page", () => {
     answerQuery(
       api.team.home.summary,
@@ -176,7 +191,7 @@ describe("the home page", () => {
         recentRuns: [],
         failures: [],
         week: { runs: 0, done: 0, failed: 0, going: 0 },
-        automations: { total: 0, on: 0 },
+        automations: { total: 0, on: 0, offered: 0 },
         setup: { ...SETUP_DONE, automationOn: false, firstRun: false },
       }),
     );

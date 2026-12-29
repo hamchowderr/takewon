@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import { errorMessage } from "@/lib/catalog";
 
+import { switchedSentence } from "@/lib/automations";
 import { useActiveTeam } from "@/lib/team-context";
 
 import { TeamFollowOns } from "./follow-ons";
@@ -195,6 +196,7 @@ export function AutomationsView() {
                   onSwitch={async (enabled) => {
                     try {
                       await setEnabled({ automationId: automation._id, enabled });
+                      toast.success(switchedSentence(automation.name, automation.trigger, enabled));
                     } catch (caught) {
                       toast.error(errorMessage(caught, "It could not be switched on."));
                     }
