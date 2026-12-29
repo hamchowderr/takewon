@@ -155,7 +155,7 @@ describe("brand files for the editing steps", () => {
 });
 
 describe("steps that read their files first", () => {
-  test("a video card with no card template stops before the toolkit is asked", async () => {
+  test("a video card with no card template is passed over before the toolkit is asked", async () => {
     const { t, start } = await setUp([
       { id: "card_1", stepId: "recipe-video-card", input: { text: "Follow for part 2" } },
     ]);
@@ -167,9 +167,26 @@ describe("steps that read their files first", () => {
         .withIndex("by_run", (q) => q.eq("runId", runId))
         .first(),
     );
-    expect(step?.status).toBe("failed");
-    expect(step?.error).toMatch(/template_url/);
+    // Until the team adds a card template the video goes on without a card.
+    expect(step?.status).toBe("skipped");
     expect(calls.filter((call) => JSON.stringify(call.body).includes(VIDEO))).toHaveLength(0);
+  });
+
+  test("opening lines with none written fail in plain words naming the setting", async () => {
+    const { t, start } = await setUp([
+      { id: "lines_1", stepId: "recipe-opening-lines", input: {} },
+    ]);
+    toolkit({ duration: 12.5, width: 1080, height: 1920 });
+    const runId = await start({ file_url: VIDEO });
+    const step = await t.run((ctx) =>
+      ctx.db
+        .query("runSteps")
+        .withIndex("by_run", (q) => q.eq("runId", runId))
+        .first(),
+    );
+    expect(step?.status).toBe("failed");
+    expect(step?.error).toMatch(/still needs an opening line, such as a question or a bold claim/);
+    expect(step?.error).not.toMatch(/line_1|Invalid input/);
   });
 
   test("reads the video, then sends a request sized to it", async () => {

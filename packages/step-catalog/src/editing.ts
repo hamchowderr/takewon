@@ -250,14 +250,19 @@ export const editingRecipes: StepDefinition[] = [
     id: "recipe-video-card",
     title: "Add a card to a video",
     description:
-      'Adds a few seconds of your card template from Settings, with a line of text on it, at the end or the start of a video. For "Follow for more", "Part 2 tomorrow" or a title card. The card takes the video\'s size.',
+      'Adds a few seconds of your card template from Settings, with a line of text on it, at the end or the start of a video. For "Follow for more", "Part 2 tomorrow" or a title card. The card takes the video\'s size. Until your team adds a card template in Settings it is passed over and the video goes on without a card.',
     primaryInput: "video_url",
     brandInputs: { template_url: "card", font: "font" },
     readsFirst: ["video_url"],
+    skipsWithout: "template_url",
     blanks: {
       video_url: url("The video"),
-      template_url: url("The card picture"),
-      text: text("The line to write on the card"),
+      template_url: z
+        .string()
+        .url()
+        .optional()
+        .describe("The card picture. Left empty, your team's card template from Settings"),
+      text: text("The line to write on the card").default("Follow for more"),
       place: choice(["at the end", "at the start"], "Where the card goes").default("at the end"),
       card_seconds: number("How long the card shows, in seconds", 1, 15).default(3),
       font: font.default("The Bold Font"),

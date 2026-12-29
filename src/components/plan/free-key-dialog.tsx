@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/item";
 import { Label } from "@/components/ui/label";
 import { useTour } from "@/components/ui/tour";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 const ICONS = { automation_folders: Folder, run_history_search: Search } as const;
 

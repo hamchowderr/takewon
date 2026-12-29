@@ -5,7 +5,13 @@ import {
   withDownloadLinks,
   withSpokenLanguage,
 } from "@takewon/automation-core";
-import { getStep, isTeamStepId, SAVED_LOOK_STEP, userInputSchema } from "@takewon/step-catalog";
+import {
+  getStep,
+  inputProblem,
+  isTeamStepId,
+  SAVED_LOOK_STEP,
+  userInputSchema,
+} from "@takewon/step-catalog";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -114,11 +120,14 @@ export async function enqueueJob(
   if (!step) {
     const parsedBlanks = userInputSchema(found).safeParse(withDownloadLinks(args.input));
     if (!parsedBlanks.success) {
-      const issue = parsedBlanks.error.issues[0];
       return {
         ok: false,
         code: "invalid_input",
-        message: `${issue.path.join(".") || "Input"}: ${issue.message}`,
+        message: inputProblem(
+          found,
+          parsedBlanks.error.issues,
+          (args.input ?? {}) as Record<string, unknown>,
+        ),
       };
     }
     return await enqueueJob(ctx, {
@@ -130,11 +139,14 @@ export async function enqueueJob(
 
   const parsed = userInputSchema(step).safeParse(withDownloadLinks(args.input));
   if (!parsed.success) {
-    const issue = parsed.error.issues[0];
     return {
       ok: false,
       code: "invalid_input",
-      message: `${issue.path.join(".") || "Input"}: ${issue.message}`,
+      message: inputProblem(
+        step,
+        parsed.error.issues,
+        (args.input ?? {}) as Record<string, unknown>,
+      ),
     };
   }
 

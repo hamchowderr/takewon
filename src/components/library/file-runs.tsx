@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { RunStatusBadge } from "@/components/automations/run-status";
 import { Button } from "@/components/ui/button";
 import { LIST_ROW, LIST_ROW_LINK, LIST_ROWS } from "@/components/ui/item-list";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 /** How a run on this file started, and what it made, in a few words. */
 export function runLine(run: { byHand: boolean; followed: boolean; made: number }): string {
