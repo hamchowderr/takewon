@@ -7,7 +7,7 @@ import { useMutation, useQuery } from "convex/react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 import { NOTE_PREFIX, type NoteFlowNode, noteFlowNode } from "./note-node";
 

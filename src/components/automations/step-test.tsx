@@ -11,7 +11,7 @@ import { useState } from "react";
 import { FailureText } from "@/components/failure-text";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { formatDuration } from "@/lib/catalog";
+import { formatDuration } from "@/lib/format";
 
 import { AgentTestResult } from "./agent-test-result";
 import { PastRunPicker } from "./past-run-picker";
