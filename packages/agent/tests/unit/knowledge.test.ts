@@ -84,6 +84,17 @@ describe("folderSource", () => {
     expect(paths.some((p) => p.endsWith("README.md"))).toBe(false);
   });
 
+  it("the takewon guide has a page on running takewon yourself and its licence", async () => {
+    const docs = (await folderSource(GUIDE).list()) ?? [];
+    const doc = docs.find((d) => d.path === "running-takewon-yourself.md");
+    expect(doc).toBeDefined();
+    const page = toPage(doc!);
+    expect(page.name).toBe("Running takewon yourself");
+    expect(page.description).toBeTruthy();
+    expect(page.body).toContain("docs/self-hosting.md");
+    expect(page.body).toContain("docs/licensing.md");
+  });
+
   it("lists null for a folder that does not exist, so a sync removes nothing", async () => {
     expect(await folderSource(path.join(dir, "missing")).list()).toBeNull();
   });

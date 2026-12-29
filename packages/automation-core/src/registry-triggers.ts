@@ -27,7 +27,7 @@ export const TRIGGERS: NodeType[] = [
     group: "trigger",
     title: "New upload",
     description:
-      "Starts by itself each time someone on the team uploads a file. The run is handed the file's details (duration, width, height, fps, codecs, whether it has sound), and can be limited to files of a certain length.",
+      "Starts by itself each time someone on the team uploads a file. The run is handed the file's details (duration, width, height, fps, codecs, whether it has sound), and can be limited to files of a certain length, from one place, or whose name holds a word.",
     takes: "nothing",
     gives: "file",
     settings: {
@@ -44,6 +44,18 @@ export const TRIGGERS: NodeType[] = [
           type: "number",
           minimum: 0,
           description: "Only files at most this many seconds long start the automation.",
+        },
+        from: {
+          type: "string",
+          enum: ["zoom", "microsoft", "google_meet", "google_drive", "dropbox", "onedrive", "here"],
+          description:
+            'Only files that came from this place start the automation: a connected Zoom, Microsoft Teams, Google Meet, Google Drive, Dropbox or OneDrive, or "here" for files sent in takewon (this computer, a link or a chat app). Leave it out for any place.',
+        },
+        nameHas: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            'Only files whose name holds one of these words, in any case, start the automation, for example ["call", "coaching"]. Use it with from to keep two automations on the same uploads apart, such as coaching calls and course lessons. Leave it out for any name.',
         },
       },
       required: ["fileType"],

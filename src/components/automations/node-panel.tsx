@@ -7,7 +7,7 @@ import {
   isCaptionStep,
   nodeTypeOf,
 } from "@takewon/automation-core";
-import { getStep, SAVED_LOOK_STEP } from "@takewon/step-catalog";
+import { getStep, SAVED_LOOK_STEP, type StepDefinition } from "@takewon/step-catalog";
 import { ChevronRight, Copy, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -44,6 +44,7 @@ import { nodeLook } from "./node-look";
 import { CaptionStylePicker, type TeamCaptions } from "./caption-style-picker";
 import { JoinSetting, joinNames } from "./join-setting";
 import { brandFieldsOf, fileSources, HandledList, handledFor } from "./step-handled";
+import { stepSummary } from "./step-summary";
 import { KindSettings, RunAutomationSettings } from "./step-kind-settings";
 
 type NodeContent = Omit<AutomationNode, "position">;
@@ -101,9 +102,7 @@ function StepHeader({
         <span className="bg-muted flex size-9 shrink-0 items-center justify-center rounded-lg">
           <look.icon className={`size-5 ${look.tint}`} aria-hidden="true" />
         </span>
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold" title={nodeTitle(node)}>
-          {nodeTitle(node)}
-        </h2>
+        <h2 className="min-w-0 flex-1 text-sm font-semibold break-words">{nodeTitle(node)}</h2>
         {node.kind !== "if" && (
           <Switch
             className="shrink-0"
@@ -172,6 +171,25 @@ function StepNotices({ off, unset }: { off?: boolean; unset: string[] }) {
         </Alert>
       )}
     </>
+  );
+}
+
+/** What goes into a step, what comes out, and the edit it makes, in plain words. */
+function StepSummary({ step, input }: { step: StepDefinition; input: Record<string, unknown> }) {
+  const { takes, gives, edit } = stepSummary(step, input);
+  const rows = [["Takes", takes], ["Gives back", gives], ...(edit ? [["Does", edit]] : [])];
+  return (
+    <dl
+      aria-label="What this step does"
+      className="bg-muted/50 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg px-3 py-2 text-xs"
+    >
+      {rows.map(([term, words]) => (
+        <div key={term} className="contents">
+          <dt className="text-muted-foreground">{term}</dt>
+          <dd className="text-pretty">{words}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -388,6 +406,7 @@ export function NodePanel({
   return (
     <div className="flex flex-col gap-4">
       <StepHeader node={node} onChange={onChange} onRemove={onRemove} onDuplicate={onDuplicate} />
+      {step && <StepSummary step={step} input={node.input} />}
       {waitsFor && waitsFor.length > 1 && node.kind !== "if" && (
         <JoinSetting node={node} waitsFor={waitsFor} onChange={onChange} />
       )}

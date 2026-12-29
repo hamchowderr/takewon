@@ -34,3 +34,56 @@ describe("a colour inside a group setting", () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining("#12AB34"));
   });
 });
+
+describe("caption styling", () => {
+  const schema = {
+    type: "object",
+    properties: {
+      line_color: { type: "string" },
+      word_color: { type: "string" },
+      all_caps: { type: "boolean" },
+      max_words_per_line: { type: "integer" },
+      font_size: { type: "integer" },
+      position: { type: "string", enum: ["bottom_center", "top_center"] },
+      outline_width: { type: "integer" },
+    },
+  } as SettingSchema;
+
+  test("its parts come in sections, closed until opened, with what is set counted", async () => {
+    const onChange = vi.fn();
+    renderInApp(
+      <StructuredField
+        schema={schema}
+        name="settings"
+        value={JSON.stringify({ line_color: "#FFFFFF", word_color: "#FFCC00" })}
+        onChange={onChange}
+        id="settings"
+      />,
+    );
+    const sections = screen.getAllByRole("button").map((button) => button.textContent);
+    expect(sections).toEqual([
+      "Words",
+      "Lettering",
+      "Colours2 set",
+      "Place On Screen",
+      "Outline And Shadow",
+    ]);
+    // Closed: no raw boxes until a section is opened.
+    expect(screen.queryByLabelText("Font size")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Lettering" }));
+    fireEvent.change(await screen.findByLabelText("Font size"), { target: { value: "64" } });
+    expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('"font_size":64'));
+  });
+
+  test("a group with parts of one kind stays one plain grid", () => {
+    const plain = {
+      type: "object",
+      properties: { line_color: { type: "string" }, word_color: { type: "string" } },
+    } as SettingSchema;
+    renderInApp(
+      <StructuredField schema={plain} name="style" value="" onChange={vi.fn()} id="style" />,
+    );
+    expect(screen.queryByRole("button", { name: "Colours" })).toBeNull();
+    expect(screen.getByText("Line color")).toBeVisible();
+  });
+});

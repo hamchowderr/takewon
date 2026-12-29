@@ -4,12 +4,13 @@ import { api } from "@convex/_generated/api";
 import {
   proposalFromAnswers,
   proposalFromFindings,
+  proposalFromKit,
   readGuide,
   type StyleAnswers,
   type StyleProposal,
   teamChangesOf,
 } from "@takewon/automation-core";
-import { useAction, useMutation } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -131,7 +132,19 @@ export function StyleSetupView() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   // What a website or guide gave when it had no colours or fonts, kept under the answers.
-  const [base, setBase] = useState<StyleProposal | undefined>(undefined);
+  const [read, setBase] = useState<StyleProposal | undefined>(undefined);
+  // Otherwise the answers start from what the team's brand kit already holds.
+  const kit = useQuery(api.style.brandKits.get, { organizationId: team.id });
+  const base =
+    read ??
+    (kit
+      ? proposalFromKit({
+          name: kit.name,
+          logo: kit.own.logos?.full,
+          colors: kit.own.colors,
+          fonts: kit.own.fonts,
+        })
+      : undefined);
 
   function onRead(read: StyleProposal, candidates: string[]) {
     setLogos(candidates);
@@ -264,6 +277,7 @@ export function StyleSetupView() {
           {start === "videos" && <FromExamples onRead={onExamples} onNothing={onNoExamples} />}
           {start === "questions" && (
             <StyleQuestions
+              key={base ? "saved" : "new"}
               initial={base ? { color: base.colors.primary.toUpperCase() } : undefined}
               onDone={onAnswers}
             />

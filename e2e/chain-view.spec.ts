@@ -1,4 +1,5 @@
 import { expect, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // The chain tab in a real browser against a real backend: an automation and every
 // automation linked to it on one canvas, with lines saying how each starts the next, and
@@ -25,6 +26,7 @@ test("shows linked automations together and grows the chain from there", async (
 
   await page.goto("/automations/new");
   await page.getByRole("button", { name: /Clips For Social/ }).click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const clipsUrl = page.url();
 
