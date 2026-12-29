@@ -94,10 +94,11 @@ describe("content goals", () => {
 
   it("maps every posting app to a Clips platform and back", () => {
     for (const app of POSTING_APPS) expect(getPlatform(app.placement), app.id).toBeDefined();
-    expect(placementsFor(["youtube", "tiktok"])).toEqual(["TikTok", "YouTube Shorts"]);
+    // In the order they were picked, since clips are made for the first.
+    expect(placementsFor(["youtube", "tiktok", "youtube"])).toEqual(["YouTube Shorts", "TikTok"]);
     expect(appsForPlacements(["YouTube Shorts", "TikTok", "YouTube"])).toEqual([
-      "tiktok",
       "youtube",
+      "tiktok",
     ]);
   });
 

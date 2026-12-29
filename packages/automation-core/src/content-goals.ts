@@ -98,14 +98,23 @@ export function recordsMeetings(kinds: readonly string[]): boolean {
   return CONTENT_KINDS.some((kind) => kind.meetings === true && kinds.includes(kind.id));
 }
 
-/** The placements the picked apps stand for, in the order the apps are listed. */
+/** Each posting app the values name, once, in the order they were picked. */
+function appsIn(values: readonly string[], key: "id" | "placement") {
+  const found = values.flatMap((value) => POSTING_APPS.filter((app) => app[key] === value));
+  return [...new Set(found)];
+}
+
+/**
+ * The placements the picked apps stand for, in the order they were picked: clips are
+ * made for the first.
+ */
 export function placementsFor(apps: readonly string[]): string[] {
-  return POSTING_APPS.filter((app) => apps.includes(app.id)).map((app) => app.placement);
+  return appsIn(apps, "id").map((app) => app.placement);
 }
 
 /** The apps the saved placements stand for: the reverse of placementsFor. */
 export function appsForPlacements(placements: readonly string[]): PostingAppId[] {
-  return POSTING_APPS.filter((app) => placements.includes(app.placement)).map((app) => app.id);
+  return appsIn(placements, "placement").map((app) => app.id);
 }
 
 /** A plain-language problem with the answers, or null when they can be saved. */
