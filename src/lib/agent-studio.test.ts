@@ -2,9 +2,9 @@
 import { describe, expect, test } from "vitest";
 
 import { STUDIO_TOKEN_SECONDS, studioLink } from "./agent-studio";
+import { decodeJwt } from "jose";
 
-const decode = (token: string) =>
-  JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
+const decode = (token: string) => decodeJwt(token);
 
 describe("the Studio link", () => {
   test("carries a signed token for the agent server, good for eight hours", async () => {

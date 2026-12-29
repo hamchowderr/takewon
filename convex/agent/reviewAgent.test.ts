@@ -3,9 +3,10 @@ import { api, internal } from "../_generated/api";
 import { wordAlert } from "../lib/chatAlerts";
 import { encryptSecret } from "../lib/crypto";
 
-import { signAgentToken } from "./reviewAgent";
+import { AGENT_AUDIENCE } from "./reviewAgent";
 import { addPerson, addTeam, backend } from "../test.setup";
 import { startRun } from "../lib/runStart";
+import { jwtVerify } from "jose";
 
 // Someone writes "@Agent" in a review comment. Convex asks the agent server (stood in for
 // here by a stubbed fetch) and writes its answer in the thread.
@@ -127,16 +128,11 @@ describe("tagging the agent", () => {
     await ask(maya, "@Agent quick one");
     await settled(t);
     const token = sent[0].headers.authorization.replace("Bearer ", "");
-    const [head, payload, signature] = token.split(".");
-    expect(JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")))).toMatchObject({
-      sub: maya.id,
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(SECRET), {
+      algorithms: ["HS256"],
+      audience: AGENT_AUDIENCE,
     });
-    const again = await signAgentToken(
-      SECRET,
-      maya.id,
-      JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))).iat * 1000,
-    );
-    expect(again).toBe(`${head}.${payload}.${signature}`);
+    expect(payload.sub).toBe(maya.id);
   });
 
   test("a reply in a thread that tags the agent is answered in that thread, with the thread", async () => {
