@@ -2,42 +2,54 @@
 
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import { ConvexReactClient } from "convex/react";
-import posthog from "posthog-js";
 import { use, useEffect, useRef, type ReactNode } from "react";
 
 import { AuthUiProvider } from "@/components/auth-ui-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { analyticsConfigured, identify, loadAnalytics, resetIdentity } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 
 const convex = new ConvexReactClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
-const posthogConfigured = Boolean(
-  process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST,
-);
 
-/** Synchronizes the persistent browser analytics identity with the Better Auth session. */
+/**
+ * Ties analytics to the signed-in account by its id alone (no email or name), and forgets
+ * it on sign-out.
+ */
 function PostHogIdentity() {
   const session = authClient.useSession();
   const identifiedUserId = useRef<string | null>(null);
   const user = session.data?.user;
 
+  // Analytics starts once the page has loaded and the browser is idle, so its script never
+  // competes with the page's own (lib/analytics.ts).
   useEffect(() => {
-    if (!posthogConfigured || session.isPending) return;
+    if (!analyticsConfigured) return;
+    const idle = () =>
+      "requestIdleCallback" in window
+        ? window.requestIdleCallback(() => void loadAnalytics())
+        : setTimeout(() => void loadAnalytics(), 200);
+    if (document.readyState === "complete") idle();
+    else window.addEventListener("load", idle, { once: true });
+  }, []);
+
+  useEffect(() => {
+    if (!analyticsConfigured || session.isPending) return;
 
     if (user) {
       if (identifiedUserId.current && identifiedUserId.current !== user.id) {
-        posthog.reset();
+        resetIdentity();
       }
 
       if (identifiedUserId.current !== user.id) {
-        posthog.identify(user.id, { email: user.email, name: user.name });
+        identify(user.id);
         identifiedUserId.current = user.id;
       }
       return;
     }
 
     if (identifiedUserId.current) {
-      posthog.reset();
+      resetIdentity();
       identifiedUserId.current = null;
     }
   }, [session.isPending, user]);

@@ -15,7 +15,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 /** What the agent does with the answers, said once above the first question. */
 export const BUSINESS_WHY =

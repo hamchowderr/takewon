@@ -104,10 +104,19 @@ export async function captionsOf(
   return found;
 }
 
-/** The files a run finished with: what its last steps handed on, in order, once each. */
+/**
+ * The files a run finished with: what its last steps handed on, in order, once each. A step
+ * whose next step was passed over, such as a card step before the team has a card template,
+ * finishes the run with its own files.
+ */
 export function finishedFiles(run: Doc<"runs">, steps: Doc<"runSteps">[]): string[] {
-  const edges = run.edges as { source: string }[];
-  const feeds = new Set(edges.map((edge) => edge.source));
+  const edges = run.edges as { source: string; target: string }[];
+  const skipped = new Set(
+    steps.filter((step) => step.status === "skipped").map((step) => step.nodeId),
+  );
+  const feeds = new Set(
+    edges.filter((edge) => !skipped.has(edge.target)).map((edge) => edge.source),
+  );
   const files = steps
     // A file step of an Agent step set to once per file hands its file to that step.
     .filter(
