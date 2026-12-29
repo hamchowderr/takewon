@@ -109,6 +109,25 @@ describe("ready-made follow-ons", () => {
     expect((await get(made.automationId))?.enabled).toBe(false);
   });
 
+  test("Brand Every Clip switches on with a logo and no card template yet", async () => {
+    const { t, team, owner, make, get } = await setUp();
+    await t.run((ctx) =>
+      ctx.db.insert("brandKits", {
+        organizationId: team,
+        kit: { logos: { full: "https://files.example/logo.png" } },
+        updatedAt: 0,
+        updatedBy: "test",
+      }),
+    );
+    const clips = await make("social-clips");
+    const made = await owner.as.mutation(api.automations.automations.setUpFollowOn, {
+      automationId: clips,
+      starterId: "brand-every-clip",
+    });
+    expect(made).toMatchObject({ on: true, problem: null });
+    expect((await get(made.automationId))?.enabled).toBe(true);
+  });
+
   test("the backup starts only when following the speaker fails", async () => {
     const { owner, make, get } = await setUp();
     const follow = await make("follow-speaker-vertical");
