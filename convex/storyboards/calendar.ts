@@ -10,6 +10,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/server";
 import { requireMember } from "../lib/authz";
+import { dayOf } from "../lib/creatorRights";
 import { teamEnabledWithTrigger, triggersOfKind } from "../lib/triggers";
 import { calendarPostStatus } from "../tables/validators";
 
@@ -141,6 +142,43 @@ async function shownPost(ctx: QueryCtx, post: Doc<"calendarPosts">) {
   };
 }
 
+/**
+ * Creator deals whose usage rights end on a day between `from` and `to`, a day either
+ * side, since a deal's last day is a plain date the viewer's calendar places locally.
+ */
+async function rightsEnding(
+  ctx: QueryCtx,
+  organizationId: string,
+  from: number,
+  to: number,
+  clientId?: Id<"clients">,
+) {
+  const deals = await ctx.db
+    .query("creatorRights")
+    .withIndex("by_organization_and_endsOn", (q) =>
+      q
+        .eq("organizationId", organizationId)
+        .gte("endsOn", dayOf(from - DAY))
+        .lte("endsOn", dayOf(to + DAY)),
+    )
+    .take(MAX_POSTS);
+  const rows = [];
+  for (const deal of deals) {
+    if (clientId && deal.clientId !== clientId) continue;
+    const creator = await ctx.db.get(deal.creatorId);
+    if (!creator) continue;
+    const client = await clientOf(ctx, organizationId, deal.clientId);
+    rows.push({
+      _id: deal._id,
+      endsOn: deal.endsOn,
+      usage: deal.usage,
+      creator: { _id: creator._id, name: creator.name },
+      client: client ? { _id: client._id, name: client.name } : null,
+    });
+  }
+  return rows;
+}
+
 /** Project slots with a due date between `from` and `to`, with their project. */
 async function dueBetween(
   ctx: QueryCtx,
@@ -256,6 +294,7 @@ export const range = query({
       openSlots: openSlots.sort((a, b) => a.at - b.at),
       runs: runs.sort((a, b) => a.at - b.at),
       repeating,
+      rights: await rightsEnding(ctx, args.organizationId, args.from, args.to, args.clientId),
     };
   },
 });

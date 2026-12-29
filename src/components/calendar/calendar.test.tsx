@@ -61,6 +61,7 @@ function answer({
         openSlots: [],
         runs: [],
         repeating: [],
+        rights: [],
         ...range,
       });
     }
@@ -415,6 +416,39 @@ describe("the Calendar", () => {
     renderInApp(<CalendarView now={NOW} />);
     await userEvent.click(within(day(21)).getByRole("button", { name: /Morning digest/ }));
     expect(pushed).toHaveBeenCalledWith("/automations/a1");
+  });
+
+  test("usage rights show on their last day, marked when within a week, and open the creator", async () => {
+    const rights = (over: Record<string, unknown>) => ({
+      _id: "deal1",
+      endsOn: "2026-11-24",
+      usage: "paid",
+      creator: { _id: "cr1", name: "Mia Chen" },
+      client: { _id: "c1", name: "Salt House" },
+      ...over,
+    });
+    answer({
+      range: {
+        rights: [
+          rights({}),
+          rights({ _id: "deal2", endsOn: "2026-12-04", client: null, usage: "organic" }),
+        ],
+      },
+    });
+    renderInApp(<CalendarView now={NOW} />);
+    const soon = within(day(24)).getByRole("button", {
+      name: "Usage rights end for Mia Chen, for Salt House, paid ads",
+    });
+    expect(soon).toHaveTextContent("Rights end: Mia Chen");
+    expect(soon).toHaveTextContent("Salt House");
+    expect(soon).toHaveClass("bg-rose-50");
+    const later = document
+      .querySelector('[data-day="2026-12-04"]')!
+      .querySelector<HTMLElement>('[data-entry="rights"]')!;
+    expect(later).toHaveTextContent("Organic posts");
+    expect(later).not.toHaveClass("bg-rose-50");
+    await userEvent.click(soon);
+    expect(pushed).toHaveBeenCalledWith("/creators/cr1");
   });
 
   test("repeating slots are listed and added in the viewer's own time zone", async () => {
