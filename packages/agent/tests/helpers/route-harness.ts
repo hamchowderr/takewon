@@ -18,9 +18,17 @@ export function ctx(
   } = {},
 ) {
   const captured: { body?: unknown; status?: number } = {};
+  const headers = new Headers();
   return {
     captured,
     c: {
+      // What hono/streaming's streamSSE calls to build its response.
+      header(name: string, value: string) {
+        headers.set(name, value);
+      },
+      newResponse(body: BodyInit | null) {
+        return new Response(body, { headers });
+      },
       json(body: unknown, status?: number) {
         captured.body = body;
         captured.status = status ?? 200;
@@ -30,7 +38,7 @@ export function ctx(
         query: (k: string) => opts.query?.[k],
         param: (k: string) => opts.param?.[k],
         json: () => Promise.resolve(opts.body),
-        raw: { signal: opts.signal },
+        raw: { signal: opts.signal ?? new AbortController().signal },
       },
       get: (key: string) => {
         if (key === "requestContext") {
