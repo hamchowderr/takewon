@@ -13,7 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { PickList } from "@/components/ui/pick-list";
 import { Textarea } from "@/components/ui/textarea";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 import type { Board, Take } from "./types";
 import { Spinner } from "@/components/ui/spinner";

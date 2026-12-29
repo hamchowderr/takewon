@@ -26,7 +26,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { TableCell, TableHead, TableRow } from "@/components/ui/table";
-import { formatBytes } from "@/lib/catalog";
+import { formatBytes } from "@/lib/format";
 
 import {
   changedAt,

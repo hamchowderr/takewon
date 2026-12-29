@@ -15,7 +15,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { dayAndTime, exactly } from "@/lib/when";
 
 import { PagedList, SearchAndFilter, StatusCounts } from "./email-list";
