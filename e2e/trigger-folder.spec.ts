@@ -54,8 +54,8 @@ test("the watched folder is picked from the bucket", async ({ page }) => {
   await expect(panel.getByText("Your files/podcast/raw/week 12/")).toBeVisible();
 
   // It is saved with the automation.
-  await page.getByRole("button", { name: /^Save( draft)?$/ }).click();
-  await expect(page.getByRole("button", { name: /^(Saved|Draft saved)$/ })).toBeVisible();
+  // The editor saves by itself a moment after each change.
+  await expect(page.locator("[data-save-status]")).toHaveText(/^(Saved|Draft saved)$/);
   await page.reload();
   await page.locator(".react-flow__node-trigger").click();
   await expect(page.locator("aside").getByText("Your files/podcast/raw/week 12/")).toBeVisible();

@@ -63,8 +63,8 @@ test("one automation with two triggers, each running its own steps", async ({ pa
   await expect(panel.getByText("Trim video", { exact: true })).toBeVisible();
   // Each trigger draws its own line.
   await expect(page.locator(".react-flow__edge")).toHaveCount(2);
-  await page.getByRole("button", { name: /^Save/ }).click();
-  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  // The editor saves by itself a moment after each change.
+  await expect(page.locator("[data-save-status]")).toHaveText("Saved");
   await page.waitForTimeout(1000);
 
   // Run now runs only the steps of the trigger picked.
@@ -81,8 +81,8 @@ test("one automation with two triggers, each running its own steps", async ({ pa
   await page.locator('[data-node="__trigger_2"]').click();
   await panel.getByRole("button", { name: "Remove trigger" }).click();
   await expect(page.locator(".react-flow__node-trigger")).toHaveCount(1);
-  await page.getByRole("button", { name: /^Save/ }).click();
-  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  // The editor saves by itself a moment after each change.
+  await expect(page.locator("[data-save-status]")).toHaveText("Saved");
   await page.waitForTimeout(1000);
 });
 

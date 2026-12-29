@@ -157,6 +157,8 @@ export const automationsTables = {
     restoredFrom: v.optional(v.number()),
     byId: v.string(),
     byName: v.string(),
+    // When later saves were folded into it (see SAVES_GROUPED_FOR in lib/versions.ts).
+    updatedAt: v.optional(v.number()),
   })
     .index("by_automation_and_number", ["automationId", "number"])
     .index("by_organization", ["organizationId"]),

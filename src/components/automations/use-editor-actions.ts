@@ -4,7 +4,7 @@ import { type AutomationDraft, canonical, triggersOf } from "@takewon/automation
 import { TRIGGER_LABELS } from "@/lib/automations";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "@/lib/catalog";
@@ -12,8 +12,13 @@ import { errorMessage } from "@/lib/catalog";
 import { type TriggerSet } from "./editor-triggers";
 import type { Loaded } from "./use-automation-editor";
 import { TRIGGER_ID } from "./node-look";
+import { saveStatus, useAutosave } from "./use-autosave";
 
-/** What the editor's Save, Publish, Discard, the on/off switch and Run now do. */
+/**
+ * What the editor's saving, Publish, Discard, the on/off switch and Run now do. Changes
+ * save by themselves a moment after the last one, the way n8n's editor does: into the
+ * draft while the automation is on, so nothing live changes until Publish.
+ */
 export function useEditorActions({
   automation,
   draft,
@@ -42,38 +47,36 @@ export function useEditorActions({
   const publish = useMutation(api.automations.automations.publish);
   const discardDraft = useMutation(api.automations.automations.discardDraft);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // The last "cannot run yet" said, so saving by itself does not say it again each time.
+  const warned = useRef<string | null>(null);
 
-  async function persist(quiet = false): Promise<boolean> {
+  async function persist(): Promise<boolean> {
     if (!dirty) return true;
+    setSaving(true);
     try {
       const result = await save({ automationId: automation._id, ...draft });
       setSavedJson(canonical(draft));
-      if (quiet) return true;
-      if (result.links) {
-        // A loop or a deleted automation shows nowhere on this canvas, so it is said here.
-        toast.warning(
-          result.draft ? "Draft saved, but it cannot run yet" : "Saved, but it cannot run yet",
-          {
-            description: result.links,
-          },
-        );
-      } else if (result.draft) {
-        toast.success(
-          automation.enabled
-            ? "Draft saved. The live version keeps running until you publish."
-            : "Draft saved.",
-        );
-      } else if (automation.enabled && !result.enabled) {
-        toast.warning(`Saved and switched off. ${result.problem ?? ""}`);
-      } else {
-        toast.success("Saved");
-      }
+      setFailed(false);
+      warned.current = sayWhatSavingChanged(result, automation.enabled, warned.current);
       return true;
     } catch (caught) {
-      toast.error(errorMessage(caught, "The automation could not be saved. Try again."));
+      setFailed(true);
+      toast.error(
+        errorMessage(
+          caught,
+          "Your changes could not be saved. They are tried again on your next change.",
+        ),
+      );
       return false;
+    } finally {
+      setSaving(false);
     }
   }
+
+  useAutosave({ changeKey: canonical(draft), dirty, saving, persist });
+  const status = saveStatus({ dirty, saving, failed, hasDraft });
 
   async function withBusy(work: () => Promise<void>) {
     setBusy(true);
@@ -84,11 +87,12 @@ export function useEditorActions({
     }
   }
 
-  const onSave = () => withBusy(async () => void (await persist()));
+  /** Saves straight away instead of waiting: Enter in the name, or trying again. */
+  const onSaveNow = () => void persist();
 
   const onPublish = () =>
     withBusy(async () => {
-      if (!(await persist(true))) return;
+      if (!(await persist())) return;
       try {
         await publish({ automationId: automation._id });
         toast.success(automation.enabled ? "Published. This version is live now." : "Published.");
@@ -112,7 +116,7 @@ export function useEditorActions({
 
   const onToggle = (enabled: boolean) =>
     withBusy(async () => {
-      if (!(await persist(true))) return;
+      if (!(await persist())) return;
       try {
         await setEnabled({ automationId: automation._id, enabled });
       } catch (caught) {
@@ -123,7 +127,7 @@ export function useEditorActions({
   // With several triggers, which one's steps Run now runs.
   const [runTrigger, setRunTrigger] = useState<string>(TRIGGER_ID);
   async function onRun(fileUrl?: string, uploadId?: Id<"uploads">) {
-    if (!(await persist(true))) return;
+    if (!(await persist())) return;
     const triggerId = several && runTrigger !== TRIGGER_ID ? runTrigger : undefined;
     const runId = await runNow({
       automationId: automation._id,
@@ -157,5 +161,37 @@ export function useEditorActions({
       }
     : {};
 
-  return { busy, onSave, onPublish, onDiscard, onToggle, onRun, startsOnUpload, runChoice };
+  return {
+    busy,
+    saving,
+    status,
+    onSaveNow,
+    onPublish,
+    onDiscard,
+    onToggle,
+    onRun,
+    startsOnUpload,
+    runChoice,
+  };
+}
+
+/**
+ * A loop or a deleted automation shows nowhere on the canvas, so saving says it, once per
+ * message; so does a save that switched a live automation off. Returns what was said.
+ */
+function sayWhatSavingChanged(
+  result: { links?: string | null; draft?: boolean; enabled: boolean; problem?: string | null },
+  wasEnabled: boolean,
+  warnedBefore: string | null,
+): string | null {
+  const warning = result.links ?? null;
+  if (warning && warning !== warnedBefore) {
+    toast.warning(
+      result.draft ? "Draft saved, but it cannot run yet" : "Saved, but it cannot run yet",
+      { description: warning },
+    );
+  } else if (wasEnabled && !result.enabled) {
+    toast.warning(`Saved and switched off. ${result.problem ?? ""}`);
+  }
+  return warning;
 }

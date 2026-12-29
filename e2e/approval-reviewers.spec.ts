@@ -98,8 +98,8 @@ test("the owner names a reviewer and a time limit on the Approval step", async (
   await expect(jordan.getByLabel("If nobody decides within")).toHaveValue("24");
   await expect(step).toContainText("1 reviewer · 24 hours");
 
-  await jordan.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(jordan.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
+  // The editor saves by itself a moment after each change.
+  await expect(jordan.locator("[data-save-status]")).toHaveText("Saved");
   await jordan.getByRole("switch").first().click();
   await expect(jordan.getByRole("switch").first()).toBeChecked();
 

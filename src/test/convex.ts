@@ -39,6 +39,7 @@ export const place = { pathname: "/review", search: "" };
 export const toastError = vi.fn();
 export const toastInfo = vi.fn();
 export const toastSuccess = vi.fn();
+export const toastWarning = vi.fn();
 export const toastDismiss = vi.fn();
 /** A plain toast(message, options), such as the one that offers Undo. */
 export const toastPlain = vi.fn();
@@ -61,6 +62,7 @@ export function resetConvex() {
   toastError.mockReset();
   toastInfo.mockReset();
   toastSuccess.mockReset();
+  toastWarning.mockReset();
   toastDismiss.mockReset();
   toastPlain.mockReset();
   present.length = 0;
@@ -147,6 +149,7 @@ export const sonner = {
     error: toastError,
     info: toastInfo,
     success: toastSuccess,
+    warning: toastWarning,
     dismiss: toastDismiss,
   }),
 };

@@ -134,8 +134,8 @@ test("an upload picks its own edit style for a step that picks none", async ({ p
   await panel.getByRole("combobox", { name: "Style" }).click();
   await page.getByRole("option", { name: "The upload's, or your team's default" }).click();
   await expect(node).toContainText("The upload's or team's style");
-  await page.getByRole("button", { name: /^Save/ }).click();
-  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  // The editor saves by itself a moment after each change.
+  await expect(page.locator("[data-save-status]")).toHaveText("Saved");
 
   await page.goto("/library");
   const onUpload = page.getByRole("region", { name: "On this upload" });
