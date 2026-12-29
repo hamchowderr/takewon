@@ -1,4 +1,5 @@
 import { expect, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // Sticky notes on the automation canvas, in a real browser: added, written in, moved,
 // resized, kept after a reload, and removed with the keyboard.
@@ -21,6 +22,7 @@ test("notes can be added, written, moved, kept and removed", async ({ page }) =>
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await expect(page).toHaveURL(/\/automations\/new$/);
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
 
   await page.getByRole("button", { name: "Add note" }).click();

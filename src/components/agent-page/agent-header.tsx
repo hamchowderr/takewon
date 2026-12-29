@@ -3,14 +3,17 @@
 import { api } from "@convex/_generated/api";
 import { AGENT } from "@takewon/review-core";
 import { useMutation } from "convex/react";
-import { ExternalLink, History, X } from "lucide-react";
+import { Bot, ExternalLink, History, Plug, X } from "lucide-react";
+import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { Face } from "@/components/review/person";
+import { integrationsTabHref } from "@/components/settings/settings-pages";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { showAgent } from "@/lib/agent-open";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
@@ -52,11 +55,28 @@ export function AgentHeader({
         <p className="text-muted-foreground text-sm text-pretty">{standing(agent)}</p>
       </div>
       <div className="-ml-3 flex w-full shrink-0 flex-wrap items-center gap-1 md:ml-0 md:w-auto">
+        <Button variant="secondary" onClick={() => showAgent(true)}>
+          <Bot />
+          Open Chat
+        </Button>
+        <AiApps />
         {agent && <Versions open={versionsOpen} onToggle={onVersions} />}
         {studioHref && <Studio studioHref={studioHref} />}
         {agent?.hasDraft && <Draft agent={agent} />}
       </div>
     </header>
+  );
+}
+
+/** The AI Apps page: Claude, ChatGPT, Codex, n8n and others use the team's automations by MCP. */
+function AiApps() {
+  return (
+    <Button asChild variant="ghost">
+      <Link href={integrationsTabHref("mcp")}>
+        <Plug />
+        Connect AI Apps
+      </Link>
+    </Button>
   );
 }
 

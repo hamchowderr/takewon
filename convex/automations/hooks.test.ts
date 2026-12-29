@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { internal } from "../_generated/api";
+import { api, internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { sameSecret } from "../lib/hmac";
 import { readHookCall, signCallback } from "../lib/hooks";
@@ -60,7 +60,7 @@ async function setUp(enabled = true) {
         .withIndex("by_automation", (q) => q.eq("automationId", automationId))
         .collect(),
     );
-  return { t, automationId, call, runs };
+  return { t, automationId, call, runs, maya };
 }
 
 describe("the webhook address", () => {
@@ -138,6 +138,44 @@ describe("the webhook address", () => {
   test("a switched-off automation starts nothing", async () => {
     const { call } = await setUp(false);
     expect((await call({})).status).toBe(409);
+  });
+});
+
+describe("a test call from the trigger panel", () => {
+  test("starts a run while the automation is off, as the member who sent it", async () => {
+    const { automationId, runs, maya } = await setUp(false);
+    const runId = await maya.as.mutation(api.automations.hooks.sendTestCall, {
+      automationId,
+      body: { file_url: FILE, title: "Episode 4" },
+    });
+    const [run] = await runs();
+    expect(run._id).toBe(runId);
+    expect(run.triggerKind).toBe("webhook");
+    expect(run.startedBy).toBe(maya.id);
+    expect(run.trigger).toEqual({ file_url: FILE, body: { file_url: FILE, title: "Episode 4" } });
+  });
+
+  test("says what is wrong with a body it cannot use, and starts nothing", async () => {
+    const { automationId, runs, maya } = await setUp(false);
+    await expect(
+      maya.as.mutation(api.automations.hooks.sendTestCall, {
+        automationId,
+        body: { files: "not a list" },
+      }),
+    ).rejects.toThrow("files must be a list of links.");
+    await expect(
+      maya.as.mutation(api.automations.hooks.sendTestCall, { automationId, body: [1] }),
+    ).rejects.toThrow(/JSON object/);
+    expect(await runs()).toHaveLength(0);
+  });
+
+  test("is only for the team's own members", async () => {
+    const { t, automationId, runs } = await setUp(false);
+    const stranger = await addPerson(t, "Sam Stone", [await addTeam(t, "Elsewhere")]);
+    await expect(
+      stranger.as.mutation(api.automations.hooks.sendTestCall, { automationId, body: {} }),
+    ).rejects.toThrow();
+    expect(await runs()).toHaveLength(0);
   });
 });
 

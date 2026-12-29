@@ -23,7 +23,7 @@ export const CONTENT_KINDS: ContentKind[] = [
     id: "coaching",
     label: "Coaching or Courses",
     detail: "Sessions, group calls, webinars and lessons",
-    starters: ["coaching-session-pack", "recording-pack"],
+    starters: ["coaching-session-pack", "lesson-chapters", "recording-pack"],
     meetings: true,
   },
   {
@@ -37,7 +37,7 @@ export const CONTENT_KINDS: ContentKind[] = [
     id: "talks",
     label: "Talks and Webinars",
     detail: "Webinars, sermons, keynotes, panels and lectures",
-    starters: ["recording-pack", "social-clips"],
+    starters: ["webinar-highlights", "recording-pack", "social-clips"],
     meetings: true,
   },
   {
@@ -98,14 +98,23 @@ export function recordsMeetings(kinds: readonly string[]): boolean {
   return CONTENT_KINDS.some((kind) => kind.meetings === true && kinds.includes(kind.id));
 }
 
-/** The placements the picked apps stand for, in the order the apps are listed. */
+/** Each posting app the values name, once, in the order they were picked. */
+function appsIn(values: readonly string[], key: "id" | "placement") {
+  const found = values.flatMap((value) => POSTING_APPS.filter((app) => app[key] === value));
+  return [...new Set(found)];
+}
+
+/**
+ * The placements the picked apps stand for, in the order they were picked: clips are
+ * made for the first.
+ */
 export function placementsFor(apps: readonly string[]): string[] {
-  return POSTING_APPS.filter((app) => apps.includes(app.id)).map((app) => app.placement);
+  return appsIn(apps, "id").map((app) => app.placement);
 }
 
 /** The apps the saved placements stand for: the reverse of placementsFor. */
 export function appsForPlacements(placements: readonly string[]): PostingAppId[] {
-  return POSTING_APPS.filter((app) => placements.includes(app.placement)).map((app) => app.id);
+  return appsIn(placements, "placement").map((app) => app.id);
 }
 
 /** A plain-language problem with the answers, or null when they can be saved. */
@@ -134,31 +143,36 @@ function uploadTypes(starter: Starter): Set<string> {
  * they make two sets of clips from one video.
  */
 export function clashes(one: Starter, other: Starter): boolean {
-  const makesClips = (starter: Starter) =>
-    starter.nodes.some((node) => PICKS_A_PLATFORM.has(node.kind));
   if (!makesClips(one) || !makesClips(other)) return false;
   const types = uploadTypes(other);
   return [...uploadTypes(one)].some((type) => types.has(type));
 }
 
+const makesClips = (starter: Starter) =>
+  starter.nodes.some((node) => PICKS_A_PLATFORM.has(node.kind));
+
 /**
- * The ready-made automations that fit what a team makes: one for each kind picked, in the
- * order the kinds are listed. Each kind gives its first suggestion that is not offered
- * already and does not clash with one that is, so no two of them make clips from the same
- * upload. A kind whose suggestions are all taken or clash adds none.
+ * The ready-made automations that fit what a team makes, in the order the kinds are listed.
+ * Each kind gives its first suggestion that is not offered already and does not clash with
+ * one that is, so no two of them make clips from the same upload. Clips are most teams'
+ * main job, so a kind whose pick makes none also gives its first suggestion that does,
+ * when one fits. A kind whose suggestions are all taken or clash adds none.
  */
 export function suggestedStarters(kinds: readonly string[]): Starter[] {
   const picked: Starter[] = [];
+  const fits = (starter: Starter | undefined): starter is Starter =>
+    starter !== undefined &&
+    !picked.includes(starter) &&
+    !picked.some((other) => clashes(starter, other));
   for (const kind of CONTENT_KINDS.filter((each) => kinds.includes(each.id))) {
-    const pick = kind.starters
-      .map((id) => STARTERS.find((starter) => starter.id === id))
-      .find(
-        (starter): starter is Starter =>
-          starter !== undefined &&
-          !picked.includes(starter) &&
-          !picked.some((other) => clashes(starter, other)),
-      );
-    if (pick) picked.push(pick);
+    const offered = kind.starters.map((id) => STARTERS.find((starter) => starter.id === id));
+    const pick = offered.find(fits);
+    if (!pick) continue;
+    picked.push(pick);
+    if (!makesClips(pick)) {
+      const clips = offered.find((starter) => fits(starter) && makesClips(starter));
+      if (clips) picked.push(clips);
+    }
   }
   return picked;
 }

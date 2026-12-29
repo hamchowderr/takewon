@@ -8,7 +8,7 @@ import { NodePanel } from "./node-panel";
 // The settings panel never grows wider than its column. The browser test
 // (e2e/panel-no-sideways.spec.ts) measures every step; this keeps the rule that makes it so.
 
-test("a long step name is cut short instead of widening the panel", () => {
+test("a long step name wraps instead of widening the panel", () => {
   renderInApp(
     <NodePanel
       node={{
@@ -28,7 +28,7 @@ test("a long step name is cut short instead of widening the panel", () => {
     />,
   );
   const title = screen.getByRole("heading", { level: 2 });
-  expect(title.className).toMatch(/\btruncate\b/);
+  expect(title.className).toMatch(/\bbreak-words\b/);
   expect(title.className).toMatch(/\bmin-w-0\b/);
   // The header's grid has one column that may shrink to the panel, not one sized to the
   // full name, which pushed the buttons and the description past the edge.

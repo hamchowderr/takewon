@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 
+import { integrationsTabHref } from "@/components/settings/settings-pages";
 import { RunStatusBadge } from "@/components/automations/run-status";
 import { FailureText } from "@/components/failure-text";
 import { Button } from "@/components/ui/button";
@@ -106,7 +107,7 @@ export function HomeView() {
               <Stat
                 label="Finished"
                 value={summary.week.done}
-                line={`${plural(summary.automations.on, "automation")} on`}
+                line={onLine(summary.automations)}
                 icon={CircleCheck}
               />
               <Stat
@@ -294,14 +295,24 @@ export function HomeView() {
 
 type Summary = FunctionReturnType<typeof api.team.home.summary>;
 
+/**
+ * What is on, in the words setting up used: ones it added are offered on each upload and
+ * never start by themselves, so they are not counted as on.
+ */
+function onLine({ on, offered }: Summary["automations"]) {
+  if (on === 0 && offered > 0) return `${plural(offered, "automation")} offered on uploads`;
+  if (offered === 0) return `${plural(on, "automation")} on`;
+  return `${plural(on, "automation")} on, ${offered} offered on uploads`;
+}
+
 function weekSentence(summary: Summary) {
   const { automations, week } = summary;
   if (automations.total === 0)
     return "No automations yet. Start from a template on the Automations page.";
   const on =
-    automations.on === 0
+    automations.on === 0 && automations.offered === 0
       ? "None of your automations are on yet."
-      : `${plural(automations.on, "automation")} on.`;
+      : `${onLine(automations)}.`;
   if (week.runs === 0) return `${on} Nothing has run this week.`;
   const failed = week.failed > 0 ? `, ${week.failed} failed` : "";
   return `${on} ${plural(week.runs, "run")} this week${failed}.`;
@@ -379,6 +390,11 @@ function GettingStarted({ teamId, setup }: { teamId: string; setup: Summary["set
   const steps = [
     { done: setup.goals, label: "Tell us what you make", href: "/get-started" },
     { done: setup.brand, label: "Add your logo", href: "/brand" },
+    {
+      done: setup.recordings,
+      label: "Connect your recordings",
+      href: integrationsTabHref("zoom"),
+    },
     { done: setup.automationOn, label: "Switch on an automation", href: "/automations/new" },
     { done: setup.firstRun, label: "See your first run finish", href: "/library" },
   ];

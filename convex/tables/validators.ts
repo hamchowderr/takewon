@@ -152,6 +152,20 @@ export const triggerValidator = v.union(
     // Length limits in seconds, checked against the details read from the file.
     minSeconds: v.optional(v.number()),
     maxSeconds: v.optional(v.number()),
+    // Only files from this place (automation-core upload-rule.ts), and only files whose name
+    // holds one of these words, in any case. Left out: any place, any name.
+    from: v.optional(
+      v.union(
+        v.literal("zoom"),
+        v.literal("microsoft"),
+        v.literal("google_meet"),
+        v.literal("google_drive"),
+        v.literal("dropbox"),
+        v.literal("onedrive"),
+        v.literal("here"),
+      ),
+    ),
+    nameHas: v.optional(v.array(v.string())),
     // True: it does not run by itself; each upload it fits shows it, ready to run with one
     // press. Left out: it runs on every upload it fits.
     ask: v.optional(v.boolean()),
@@ -518,4 +532,11 @@ export const agentHealthStatusValidator = v.union(
   v.literal("answering"),
   v.literal("checking_again"),
   v.literal("unreachable"),
+);
+
+/** Where a calendar post is: planned, approved to go out, or posted (by hand). */
+export const calendarPostStatus = v.union(
+  v.literal("planned"),
+  v.literal("approved"),
+  v.literal("posted"),
 );

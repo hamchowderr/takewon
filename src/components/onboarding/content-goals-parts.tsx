@@ -57,10 +57,13 @@ export function Heading({ title, children }: { title: string; children: React.Re
 export function SuggestedRow({
   starter,
   on,
+  added = false,
   onToggle,
 }: {
   starter: Starter;
   on: boolean;
+  /** The team has it already, from an earlier time through setting up: ticked and kept. */
+  added?: boolean;
   onToggle: () => void;
 }) {
   const id = `suggested-${starter.id}`;
@@ -70,13 +73,17 @@ export function SuggestedRow({
       title={starter.description}
       className={cn(
         "bg-surface hover:bg-muted flex cursor-pointer items-center gap-3 rounded-xl px-4 py-3 transition-colors",
-        on && "bg-primary/10 hover:bg-primary/15",
+        (on || added) && "bg-primary/10 hover:bg-primary/15",
+        added && "cursor-default",
       )}
     >
-      <Checkbox id={id} checked={on} onCheckedChange={onToggle} />
+      <Checkbox id={id} checked={on || added} disabled={added} onCheckedChange={onToggle} />
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium">
           {starter.name}
+          {added && (
+            <span className="text-muted-foreground text-xs font-normal">Added already</span>
+          )}
           {usesAi(starter) && (
             <span className="text-muted-foreground text-xs font-normal">AI picks the moments</span>
           )}

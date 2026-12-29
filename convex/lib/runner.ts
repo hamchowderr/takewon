@@ -142,6 +142,7 @@ async function finishRun(
     (step) =>
       step.status === "failed" &&
       !step.decidedBy &&
+      !step.decidedByClient &&
       !step.decidedAutomatically &&
       // Check Footage already told the team what was wrong.
       !step.footage?.stopped &&

@@ -387,6 +387,8 @@ export const runStepsTables = {
     reviewers: v.optional(v.array(v.string())),
     decideBy: v.optional(v.number()),
     decidedAutomatically: v.optional(v.boolean()),
+    // For an approval step the client decided from their portal: the name they gave.
+    decidedByClient: v.optional(v.string()),
     // How many times this step has tried again after failing.
     retries: v.optional(v.number()),
     // Set while the step waits to try again: when the next try starts, and why the

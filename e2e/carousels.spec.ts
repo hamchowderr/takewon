@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 
 import { expect, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // Carousels in a real browser: the ready-made automation and its look picker, then a
 // carousel drawn from slides written as text (as the agent and MCP clients draw them) on
@@ -47,6 +48,7 @@ test("a carousel is picked, drawn, swiped through and drawn again", async ({ pag
   await page.goto("/automations/new");
   await page.getByLabel("Find a ready-made automation").fill("carousel");
   await page.getByText("Carousel From A Video", { exact: true }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.locator(".react-flow__node-step").first().click();
   const looks = page.getByRole("radiogroup", { name: "Layout" });
