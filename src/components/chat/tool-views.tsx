@@ -11,6 +11,7 @@ import {
 import { CodeBlock, CodeBlockCopyButton } from '@/components/ai-elements/code-block';
 import { FileTree, FileTreeFile, FileTreeFolder } from '@/components/ai-elements/file-tree';
 import { Image } from '@/components/ai-elements/image';
+import { UploadChoiceTile, useUploadChoices } from '@/components/chat/upload-choices';
 import {
   InlineCitation,
   InlineCitationCard,
@@ -218,6 +219,8 @@ export function AskUserPrompt({
   const isMulti = selectionMode === 'multi_select';
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
+  // A question about which of the team's files to use shows the files themselves.
+  const files = useUploadChoices(hasOptions ? options.map((o) => o.label) : []);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // Focus the free-text input once when the prompt appears (ref+effect, not
@@ -283,6 +286,20 @@ export function AskUserPrompt({
         {hasOptions ? (
           isMulti ? (
             <div className="flex flex-col gap-2">
+              {files ? (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {options.map((o) => (
+                    <UploadChoiceTile
+                      key={o.label}
+                      label={o.label}
+                      file={files.get(o.label)!}
+                      picked={picked.includes(o.label)}
+                      onClick={() => toggle(o.label)}
+                      pressable
+                    />
+                  ))}
+                </div>
+              ) : (
               <div className="flex flex-wrap gap-2">
                 {options.map((o) => {
                   const on = picked.includes(o.label);
@@ -303,6 +320,7 @@ export function AskUserPrompt({
                   );
                 })}
               </div>
+              )}
               <div className="flex justify-end">
                 <button
                   type="button"
@@ -316,6 +334,20 @@ export function AskUserPrompt({
             </div>
           ) : (
             // single-select: clicking a choice answers immediately.
+            files ? (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {options.map((o) => (
+                  <UploadChoiceTile
+                    key={o.label}
+                    label={o.label}
+                    file={files.get(o.label)!}
+                    picked={false}
+                    onClick={() => onAnswer(o.label, toolCallId)}
+                    pressable={false}
+                  />
+                ))}
+              </div>
+            ) : (
             <div className="flex flex-wrap gap-2">
               {options.map((o) => (
                 <button
@@ -329,6 +361,7 @@ export function AskUserPrompt({
                 </button>
               ))}
             </div>
+            )
           )
         ) : (
           typedAnswer

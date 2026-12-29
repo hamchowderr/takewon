@@ -225,12 +225,9 @@ test("a question the agent is waiting on is still there after a reload, and typi
 // choices. Picking two sends both names back to the agent.
 const TRY_ASK = "Try my new chapters automation on my lessons.";
 const FILES_QUESTION = "Which recordings should I try it on?";
-const FILES = [
-  { label: "lesson-12-pricing.mp4", description: "video, 41 min" },
-  { label: "lesson-11-objections.mp4", description: "video, 38 min" },
-  { label: "lesson-10-intro.mp4", description: "video, 22 min" },
-];
-const TRYING = "Trying it on lesson-12-pricing.mp4 and lesson-10-intro.mp4.";
+// The team's own uploads, so the question shows the files themselves.
+const FILES = [{ label: "clip.webm" }, { label: "still.jpg" }];
+const TRYING = "Trying it on clip.webm and still.jpg.";
 
 async function standInForAFileQuestion(page: Page) {
   let answered: Record<string, unknown> | null = null;
@@ -295,6 +292,19 @@ test("asked which files to use, the person picks from the team's uploads", async
   await page.getByRole("button", { name: "Create team" }).click();
   await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible();
 
+  // Two files in the team's storage (a stand-in toolkit signs their links).
+  await page.goto("/settings/toolkit");
+  await page.locator("#baseUrl").fill("http://127.0.0.1:8767");
+  await page.locator("#apiKey").fill("stand-in-key-1234");
+  await page.getByRole("button", { name: "Test and connect" }).click();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
+  await page.goto("/library");
+  await page
+    .getByLabel("Choose files to upload")
+    .setInputFiles(["e2e/fixtures/clip.webm", "e2e/fixtures/still.jpg"]);
+  await expect(page.getByLabel(/^Open V\d+ clip$/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByLabel(/^Open [A-Z]\d+ still$/)).toBeVisible({ timeout: 30_000 });
+
   const agentServer = await standInForAFileQuestion(page);
   await page.goto("/automations");
   const agent = page.getByRole("complementary", { name: "Agent" });
@@ -303,18 +313,27 @@ test("asked which files to use, the person picks from the team's uploads", async
   await composer.fill(TRY_ASK);
   await composer.press("Enter");
   await expect(agent.getByText(FILES_QUESTION)).toBeVisible();
-  for (const file of FILES)
-    await expect(agent.getByRole("button", { name: file.label })).toBeVisible();
+  // Each choice is the file itself: the video's frame and the picture.
+  await expect(agent.getByTestId("upload-frame-video")).toBeVisible();
+  await expect(agent.getByTestId("upload-frame-image")).toBeVisible();
   await expect(agent.getByPlaceholder("Or type your own answer…")).toBeVisible();
 
-  await agent.getByRole("button", { name: FILES[0].label }).click();
-  await agent.getByRole("button", { name: FILES[2].label }).click();
+  await agent.getByRole("button", { name: "clip.webm" }).click();
+  await agent.getByRole("button", { name: "still.jpg" }).click();
+  // Let the video show its opening frame before the picture is taken.
+  await expect
+    .poll(() =>
+      agent
+        .getByTestId("upload-frame-video")
+        .evaluate((video: HTMLVideoElement) => video.readyState),
+    )
+    .toBeGreaterThanOrEqual(2);
   await agent.screenshot({ path: "test-results/agent-file-choices.png" });
   await agent.getByRole("button", { name: "Send (2)" }).click();
 
   await expect(agent.getByText(TRYING)).toBeVisible();
   expect(agentServer.answered()).toMatchObject({
-    answer: [FILES[0].label, FILES[2].label],
+    answer: ["clip.webm", "still.jpg"],
     toolCallId: "ask-files",
   });
   await agent.screenshot({ path: "test-results/agent-file-choices-sent.png" });
