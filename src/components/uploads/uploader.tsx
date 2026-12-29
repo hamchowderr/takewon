@@ -4,7 +4,7 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { Upload } from "lucide-react";
-import posthog from "posthog-js";
+import * as analytics from "@/lib/analytics";
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -50,10 +50,6 @@ import { UploadPanel } from "./upload-panel";
  */
 
 type InFlight = { name: string; percent: number };
-
-const posthogConfigured = Boolean(
-  process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST,
-);
 
 const SOURCES = [
   ["zoom", "Zoom"],
@@ -163,8 +159,8 @@ export function useUploader() {
         setInFlight((current) => ({ ...current, [id]: { name: record.name, percent } })),
       );
       await finishUpload({ uploadId: id });
-      if (posthogConfigured)
-        posthog.capture("file_upload_completed", { upload_method: "desktop_resume" });
+      if (analytics.analyticsConfigured)
+        analytics.capture("file_upload_completed", { upload_method: "desktop_resume" });
       refreshStopped();
     } catch (caught) {
       if (caught instanceof StoppedUpload) stoppedNotice(record.name);
@@ -228,8 +224,8 @@ export function useUploader() {
       remove: (uploadId) => removeUpload({ uploadId }),
       setInFlight,
       onSent: () => {
-        if (!posthogConfigured) return;
-        posthog.capture("file_upload_completed", {
+        if (!analytics.analyticsConfigured) return;
+        analytics.capture("file_upload_completed", {
           skipped_automation_count: skipped.length,
           upload_method: desktop ? "desktop" : "browser",
         });
