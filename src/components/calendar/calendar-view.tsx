@@ -3,9 +3,11 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useQuery } from "convex/react";
+import { History } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { usePhone, useTouch } from "@/hooks/use-narrow";
 import { readStored, writeStored } from "@/lib/stored";
 import { useActiveTeam } from "@/lib/team-context";
@@ -33,6 +35,26 @@ function keepView(view: View) {
   } catch {
     // Remembering the view is a convenience; the calendar works without it.
   }
+}
+
+/** The page's title, what it shows, and that posting is done by hand. */
+function CalendarHeader({ touch, onWentOut }: { touch: boolean; onWentOut: () => void }) {
+  return (
+    <div className="flex items-start gap-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight">Calendar</h1>
+        <p className="text-muted-foreground max-w-prose text-sm">
+          What goes out when, what is due, and when your automations run.
+          {touch ? "" : " Drag to plan."} takewon does not post for you: post each one yourself,
+          then mark it posted.
+        </p>
+      </div>
+      <Button variant="ghost" size="sm" onClick={onWentOut}>
+        <History />
+        What Went Out
+      </Button>
+    </div>
+  );
 }
 
 /** Which entry the side panel has open, as the grids name it. */
@@ -71,6 +93,11 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
     organizationId: team.id,
     ...client,
   });
+  // Kept while a post opened from it is shown, so an older posted post can still open.
+  const wentOut = useQuery(
+    api.storyboards.calendar.wentOut,
+    panel.mode === "out" || panel.mode === "post" ? { organizationId: team.id, ...client } : "skip",
+  );
   const slots = useQuery(api.storyboards.calendar.slots, { organizationId: team.id });
   const clients = useQuery(api.team.clients.list, { organizationId: team.id }) ?? [];
 
@@ -89,12 +116,13 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
   function onOpen(entry: Entry) {
     if (entry.type === "post") setPanel({ mode: "post", id: entry.post._id });
     else if (entry.type === "due") setPanel({ mode: "due", id: entry.due._id });
+    else if (entry.type === "rights") router.push(`/creators/${entry.rights.creator._id}`);
     else if (entry.type === "open")
       setPanel({ mode: "add", at: entry.at, platform: entry.platform });
     else router.push(`/automations/${entry.automationId}`);
   }
 
-  const posts = [...(shown?.posts ?? []), ...(waiting?.posts ?? [])];
+  const posts = [...(shown?.posts ?? []), ...(waiting?.posts ?? []), ...(wentOut ?? [])];
   const dues = [...(shown?.due ?? []), ...(waiting?.deliverables ?? [])];
   const shared = byDay && {
     byDay,
@@ -109,15 +137,7 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
   return (
     <>
       <StartCalendarTour ready={byDay !== null && waiting !== undefined} />
-      <div className="flex items-start gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Calendar</h1>
-          <p className="text-muted-foreground max-w-prose text-sm">
-            What goes out when, what is due, and when your automations run.
-            {touch ? "" : " Drag to plan."}
-          </p>
-        </div>
-      </div>
+      <CalendarHeader touch={touch} onWentOut={() => setPanel({ mode: "out" })} />
       <div className="flex flex-col gap-4 lg:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <CalendarToolbar
@@ -148,6 +168,7 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
           panel={panel}
           setPanel={setPanel}
           waiting={waiting}
+          wentOut={wentOut}
           posts={posts}
           dues={dues}
           clients={clients}

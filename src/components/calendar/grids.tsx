@@ -5,7 +5,7 @@ import { type DragEvent, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 import { dayKey, WEEKDAY_FORMAT } from "./dates";
-import { type Entry, EntryChip, type Dragged } from "./entries";
+import { type Dragged, type Entry, EntryChip, isAllDay } from "./entries";
 
 /** How many entries a month cell lists before "+ more". */
 const SHOWN = 4;
@@ -200,13 +200,9 @@ export function WeekGrid({ days, ...shared }: GridShared & { days: Date[] }) {
   }, []);
   const timed = (day: Date, hour: number) =>
     (shared.byDay.get(dayKey(day)) ?? []).filter(
-      (entry) =>
-        entry.type !== "due" && entry.type !== "repeat" && new Date(entry.at).getHours() === hour,
+      (entry) => !isAllDay(entry) && new Date(entry.at).getHours() === hour,
     );
-  const allDay = (day: Date) =>
-    (shared.byDay.get(dayKey(day)) ?? []).filter(
-      (entry) => entry.type === "due" || entry.type === "repeat",
-    );
+  const allDay = (day: Date) => (shared.byDay.get(dayKey(day)) ?? []).filter(isAllDay);
   const columns = "grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] gap-1";
   return (
     <div className="flex min-w-[36rem] flex-col gap-1">

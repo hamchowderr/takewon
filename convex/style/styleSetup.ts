@@ -21,6 +21,7 @@ import { action, mutation, query } from "../_generated/server";
 import { MANAGER_ROLES, requireMember } from "../lib/teamAuthz";
 import { checkedKit, TEAM_OWNER, teamKit, withValue, writeKit } from "../lib/brandKits";
 import { captionSetupOf } from "../lib/captions";
+import { moveTeamCaptionKit } from "../lib/kitPicks";
 import { motionSetupOf } from "../lib/motion";
 import { outboundProblem } from "../lib/outbound";
 import { DEFAULT_PARALLEL_JOBS } from "../lib/queue";
@@ -156,9 +157,10 @@ export const readWebsite = action({
 });
 
 /**
- * Saves what the team picked on the style board. Today that is the team's brand (logo,
- * colour, font), a caption style used for every shape, and the motion preset and handle.
- * Each part is saved only when it is sent. Owners and admins only.
+ * Saves what the team picked on the style board: the team's brand kit (logo, colours,
+ * fonts), a caption style used for every shape, and the motion preset and handle. The
+ * caption style becomes the team's caption look, the same one the brand kit and Settings
+ * show (lib/captions.ts). Each part is saved only when it is sent. Owners and admins only.
  */
 export const apply = mutation({
   args: {
@@ -167,7 +169,11 @@ export const apply = mutation({
       v.object({
         logo: v.optional(v.string()),
         color: v.optional(v.string()),
-        font: v.optional(v.string()),
+        accent: v.optional(v.string()),
+        background: v.optional(v.string()),
+        text: v.optional(v.string()),
+        heading: v.optional(v.string()),
+        body: v.optional(v.string()),
       }),
     ),
     captionStyle: v.optional(v.object({ name: v.string(), look: captionLookValidator })),
@@ -175,17 +181,21 @@ export const apply = mutation({
   },
   handler: async (ctx, args) => {
     const { userId } = await requireMember(ctx, args.organizationId, MANAGER_ROLES);
-    const existing = await ctx.db
-      .query("teamSettings")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .first();
     const changes: Record<string, unknown> = {};
 
     // The brand goes into the team's brand kit, keeping every part the board does not set.
     if (args.brand) {
       const saved = await teamKit(ctx, args.organizationId);
       let kit = saved;
-      const paths = { logo: "logos.full", color: "colors.primary", font: "fonts.heading" } as const;
+      const paths = {
+        logo: "logos.full",
+        color: "colors.primary",
+        accent: "colors.accent",
+        background: "colors.background",
+        text: "colors.text",
+        heading: "fonts.heading",
+        body: "fonts.body",
+      } as const;
       for (const [key, path] of Object.entries(paths)) {
         const value = args.brand[key as keyof typeof paths]?.trim();
         if (value) kit = withValue(kit, path, value);
@@ -195,6 +205,8 @@ export const apply = mutation({
     }
 
     if (args.captionStyle) {
+      // A caption kit picked on the team's brand kit would win over this style otherwise.
+      await moveTeamCaptionKit(ctx, args.organizationId, userId);
       const setup = await captionSetupOf(ctx, args.organizationId);
       const name = args.captionStyle.name.trim();
       const styles = setup.styles.filter(
@@ -227,6 +239,11 @@ export const apply = mutation({
     }
 
     if (Object.keys(changes).length === 0) return;
+    // Read now: moving the team's caption kit may have made the row.
+    const existing = await ctx.db
+      .query("teamSettings")
+      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
+      .first();
     if (existing) await ctx.db.patch(existing._id, changes);
     else {
       await ctx.db.insert("teamSettings", {
