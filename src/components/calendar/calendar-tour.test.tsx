@@ -13,7 +13,7 @@ import { CalendarView } from "./calendar-view";
 const NOW = new Date(2026, 10, 19, 9, 0).getTime();
 
 function answer({ ended = false, clients = [] as unknown[] } = {}) {
-  const range = { posts: [], due: [], openSlots: [], runs: [], repeating: [] };
+  const range = { posts: [], due: [], openSlots: [], runs: [], repeating: [], rights: [] };
   answerQuery(api.storyboards.calendar.range, range);
   answerQuery(api.storyboards.calendar.waiting, { posts: [], deliverables: [] });
   answerQuery(api.storyboards.calendar.slots, []);

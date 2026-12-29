@@ -1,4 +1,3 @@
-import type { Brand } from "../brand";
 import type { CaptionLook } from "../captions";
 import { getPreset } from "../motion-presets";
 import type { MotionBusy } from "../motion-pieces";
@@ -6,13 +5,14 @@ import type { MotionLook } from "../motion-pieces";
 import type { BrandColors, SocialPlatform, StyleFindings } from "./findings";
 
 /** Where a value in the proposal came from, shown beside it on the style board. */
-export type StyleSource = "website" | "guide" | "videos" | "questions" | "default";
+export type StyleSource = "website" | "guide" | "videos" | "questions" | "kit" | "default";
 
 export const SOURCE_WORDS: Record<StyleSource, string> = {
   website: "From your website",
   guide: "From your guide",
   videos: "From your example videos",
   questions: "From your answers",
+  kit: "From your brand kit",
   default: "takewon's starting choice",
 };
 
@@ -205,6 +205,40 @@ export function proposalFromFindings(
   return proposal;
 }
 
+/**
+ * What the team's brand kit already holds, as a proposal for the four questions to start
+ * from, so a saved name, logo, colours and fonts are kept rather than typed again. Each
+ * value the kit leaves empty is takewon's starting choice.
+ */
+export function proposalFromKit(saved: {
+  name?: string;
+  logo?: string;
+  colors?: BrandColors;
+  fonts?: { heading?: string; body?: string };
+}): StyleProposal {
+  const proposal = proposalFromFindings(
+    {
+      ...(saved.name ? { name: saved.name } : {}),
+      ...(saved.logo ? { logo: saved.logo } : {}),
+      logoCandidates: [],
+      colors: { ...saved.colors },
+      fonts: { ...saved.fonts },
+      handles: {},
+      avoid: [],
+    },
+    "guide",
+  );
+  const from = (found: unknown): StyleSource => (found ? "kit" : "default");
+  proposal.sources = {
+    ...proposal.sources,
+    ...(saved.name ? { name: "kit" as const } : {}),
+    ...(saved.logo ? { logo: "kit" as const } : {}),
+    colors: from(saved.colors?.primary),
+    fonts: from(saved.fonts?.heading ?? saved.fonts?.body),
+  };
+  return proposal;
+}
+
 /** The proposal from the four questions, kept on top of anything read before them. */
 export function proposalFromAnswers(answers: StyleAnswers, base?: StyleProposal): StyleProposal {
   const fonts = base?.fonts ?? { ...STYLE_DEFAULTS.fonts };
@@ -232,13 +266,23 @@ export function colorProblem(value: string): string | null {
   return /^#[0-9a-fA-F]{6}$/.test(value.trim()) ? null : "Use a hex value such as #5B3DF5.";
 }
 
+/** The parts of the team's brand kit a style board sets: its logo, colours and fonts. */
+export interface BoardBrand {
+  logo?: string;
+  color: string;
+  accent?: string;
+  background: string;
+  text: string;
+  heading: string;
+  body: string;
+}
+
 /**
- * What saving a proposal changes today: the team's brand (logo, colour, font), a caption
- * style named after the brand, and the motion preset and handle. When brand kits land,
- * the proposal is saved as the kit itself.
+ * What saving a proposal changes: the team's brand kit (logo, every colour and both fonts
+ * on the board), a caption style named after the brand, and the motion preset and handle.
  */
 export function teamChangesOf(proposal: StyleProposal): {
-  brand: Pick<Brand, "logo" | "color" | "font">;
+  brand: BoardBrand;
   captionStyle: { name: string; look: CaptionLook };
   motion: { preset: string; busy: MotionBusy; handle: string };
 } {
@@ -251,7 +295,11 @@ export function teamChangesOf(proposal: StyleProposal): {
     brand: {
       ...(proposal.logo && /^https:\/\//.test(proposal.logo) ? { logo: proposal.logo } : {}),
       color: proposal.colors.primary.toUpperCase(),
-      font: proposal.fonts.body,
+      ...(proposal.colors.accent ? { accent: proposal.colors.accent.toUpperCase() } : {}),
+      background: proposal.colors.background.toUpperCase(),
+      text: proposal.colors.text.toUpperCase(),
+      heading: proposal.fonts.heading,
+      body: proposal.fonts.body,
     },
     captionStyle: { name: captionStyleName(proposal.name), look: proposal.caption },
     motion: {
