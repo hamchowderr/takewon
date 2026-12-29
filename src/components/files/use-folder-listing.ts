@@ -5,7 +5,7 @@ import { useAction, useQuery } from "convex/react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 import { connectedArgs, type Listing, withDetails } from "./files-entries";
 

@@ -17,7 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useWakeLock } from "@/hooks/use-wake-lock";
-import { formatBytes } from "@/lib/catalog";
+import { formatBytes } from "@/lib/format";
 import { type DiskUpload, forgetDiskUpload, inDesktopApp, stoppedDiskUploads } from "@/lib/desktop";
 import {
   type FailedUpload,

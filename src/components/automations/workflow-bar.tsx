@@ -37,7 +37,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { PickList } from "@/components/ui/pick-list";
 import { Switch } from "@/components/ui/switch";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
