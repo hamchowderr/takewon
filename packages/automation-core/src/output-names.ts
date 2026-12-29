@@ -156,6 +156,8 @@ export function runOutputNames(
     outputs: string[];
     labels?: FileLabel[];
     input?: Record<string, unknown>;
+    /** The file each of the step's files was made from, by link, when it is known. */
+    from?: Record<string, string | null>;
   }[],
   platforms?: Record<string, string>,
 ): Record<string, string> {
@@ -164,12 +166,18 @@ export function runOutputNames(
   // The numbered pieces the last step made (clips, parts), so a step that works on each
   // of them in turn names its files after them: "Space interviews part 2 captioned".
   let pieces: string[] = [];
+  // Every numbered piece made so far, by link. A step that knows the file each of its
+  // files came from names it after that piece, so parallel branches each follow their own.
+  const pieceNames = new Map<string, string>();
   for (const step of steps) {
     const labels = new Map((step.labels ?? []).map((item) => [item.url, item.label]));
     const fresh = [...new Set(step.outputs)].filter((file) => !(file in names));
     const media = fresh.filter((file) => isMedia(file, step.stepId));
-    const follows = pieces.length > 1 && media.length === pieces.length;
-    const bases = follows ? fresh.map((file) => pieces[media.indexOf(file)] ?? "") : undefined;
+    const bases = step.from
+      ? fresh.map((file) => pieceNames.get(step.from?.[file] ?? "") ?? "")
+      : pieces.length > 1 && media.length === pieces.length
+        ? fresh.map((file) => pieces[media.indexOf(file)] ?? "")
+        : undefined;
     const made = nameFiles(stem, fresh, step.stepId, bases, platforms);
     made.forEach((name, at) => {
       const label = labels.get(fresh[at]);
@@ -179,6 +187,11 @@ export function runOutputNames(
       names[fresh[at]] = own;
     });
     if (media.length > 0) pieces = media.length > 1 ? media.map((file) => names[file]) : [];
+    // A file named after a piece is a piece too, as is each of several a step made.
+    for (const [at, file] of fresh.entries()) {
+      if (!isMedia(file, step.stepId)) continue;
+      if (media.length > 1 || bases?.[at]) pieceNames.set(file, names[file]);
+    }
   }
   return names;
 }
