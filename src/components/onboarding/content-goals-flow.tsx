@@ -85,7 +85,7 @@ export function ContentGoalsFlow({
   const saved = useQuery(api.storyboards.contentGoals.get, { organizationId });
   const save = useMutation(api.storyboards.contentGoals.save);
   const turnOn = useMutation(api.storyboards.contentGoals.turnOn);
-  const automations = useQuery(api.automations.automations.list, { organizationId });
+  const isAdded = useAddedStarters(organizationId);
   const [stage, setStage] = useState<Stage>("kinds");
   const [kinds, setKinds] = useState<string[] | null>(null);
   const [apps, setApps] = useState<PostingAppId[] | null>(null);
@@ -105,9 +105,6 @@ export function ContentGoalsFlow({
   const pickedKinds = kinds ?? saved.kinds;
   const pickedApps = apps ?? (saved.apps as PostingAppId[]);
   const suggested = suggestedStarters(pickedKinds);
-  // Ones the team has from an earlier time through setting up show ticked, not offered again.
-  const have = new Set((automations ?? []).map((automation) => starterOf(automation)));
-  const isAdded = (starter: Starter) => have.has(starter.id);
   const isOn = (starter: Starter) => picked.includes(starter.id) && !isAdded(starter);
   const chosen = suggested.filter(isOn);
   const step = stepsBefore + STAGES.indexOf(stage) + 1;
@@ -300,4 +297,14 @@ export function ContentGoalsFlow({
         ))}
     </div>
   );
+}
+
+/**
+ * Whether the team already has a ready-made: ones added on an earlier time through setting up
+ * show ticked, not offered again.
+ */
+function useAddedStarters(organizationId: string) {
+  const automations = useQuery(api.automations.automations.list, { organizationId });
+  const have = new Set((automations ?? []).map((automation) => starterOf(automation)));
+  return (starter: Starter) => have.has(starter.id);
 }
