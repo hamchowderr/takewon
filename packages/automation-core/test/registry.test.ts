@@ -135,6 +135,12 @@ describe("node registry", () => {
     expect(listed.some((nodeType) => nodeType.type === "agent")).toBe(true);
   });
 
+  it("lists Approval near the top, right after the logic steps", () => {
+    const groups = actionTypesByGroup().map((group) => group.group);
+    expect(groups.indexOf("people")).toBe(groups.indexOf("logic") + 1);
+    expect(getNodeType("approval")?.description).toMatch(/Slack, Discord, Microsoft Teams/);
+  });
+
   it("knows the type of every node in every template", () => {
     for (const starter of STARTERS) {
       for (const node of starter.nodes) expect(nodeTypeOf(node), starter.id).toBeDefined();

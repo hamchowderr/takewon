@@ -151,6 +151,11 @@ describe("the Slack card", () => {
     renderInApp(<SlackCard />);
     expect(screen.getByText("Salt House")).toBeInTheDocument();
     expect(screen.getByText(/posted to #video-team/)).toBeInTheDocument();
+    expect(screen.getByText(/Approvals can be decided here too/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Notifications" })).toHaveAttribute(
+      "href",
+      "/settings/notifications",
+    );
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Disconnect" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Change" })).not.toBeInTheDocument();
