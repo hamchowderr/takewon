@@ -90,7 +90,8 @@ export function ApprovalSettings({
           {named.length === 0
             ? "Nobody picked, so anyone on the team can approve."
             : `Only ${named.map((member) => member.name).join(" and ")} can approve, plus team owners and admins.`}{" "}
-          They are told in their Inbox and by email.
+          They are told in their Inbox and by email, and can approve or send it back in Slack,
+          Discord, Microsoft Teams or Telegram once they link it.
         </FieldDescription>
         {lock && <LockedFeature lock={lock} />}
         {members === undefined ? (
@@ -127,6 +128,24 @@ export function ApprovalSettings({
           </ul>
         )}
       </FieldSet>
+
+      <Field orientation="horizontal">
+        <Switch
+          id="approval-client"
+          checked={settings.client}
+          disabled={lock !== null && !settings.client}
+          onCheckedChange={(on) => change({ client: on ? true : undefined })}
+        />
+        <FieldContent>
+          <FieldLabel htmlFor="approval-client" className="font-normal">
+            The client approves
+          </FieldLabel>
+          <FieldDescription>
+            On an automation set For a client with a portal on, the files wait in the client&apos;s
+            portal and their answer decides. The team can still decide too.
+          </FieldDescription>
+        </FieldContent>
+      </Field>
 
       <Field orientation="horizontal">
         <Switch

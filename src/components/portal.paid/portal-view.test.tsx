@@ -34,6 +34,7 @@ const view = (over: Record<string, unknown> = {}) => ({
       updatedAt: 0,
     },
   ],
+  approvals: [],
   ...over,
 });
 
@@ -53,6 +54,33 @@ describe("a client's portal", () => {
     expect(within(rows[0]).getByText("2 ready for you")).toBeInTheDocument();
     expect(within(rows[0]).getByText(/1 piece approved of 7/)).toBeInTheDocument();
     expect(within(rows[1]).queryByText(/ready for you/)).not.toBeInTheDocument();
+  });
+
+  test("lists what waits for the client's approval, and opens it in a review room", async () => {
+    const user = userEvent.setup();
+    answerQuery(
+      api.paid.portal.view,
+      view({ approvals: [{ _id: "r1", title: "Launch teasers", at: Date.UTC(2026, 10, 20) }] }),
+    );
+    mutationOf(api.paid.portal.openApproval).mockResolvedValue("share-token");
+    render(<PortalView token={TOKEN} />);
+    const waiting = screen.getByRole("region", { name: "Waiting For Your Approval" });
+    await user.click(within(waiting).getByRole("button", { name: /Launch teasers/ }));
+    expect(mutationOf(api.paid.portal.openApproval)).toHaveBeenCalledWith({
+      token: TOKEN,
+      reviewId: "r1",
+    });
+    await waitFor(() =>
+      expect(pushed).toHaveBeenCalledWith(
+        `/share/share-token?back=${encodeURIComponent(`/portal/${TOKEN}`)}`,
+      ),
+    );
+  });
+
+  test("shows no approvals part when nothing waits", () => {
+    answerQuery(api.paid.portal.view, view());
+    render(<PortalView token={TOKEN} />);
+    expect(screen.queryByRole("region", { name: "Waiting For Your Approval" })).toBeNull();
   });
 
   test("says so when the link no longer works", () => {

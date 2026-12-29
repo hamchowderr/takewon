@@ -102,5 +102,6 @@ export const momentsTables = {
     .index("by_creator", ["creatorId"])
     .index("by_client", ["clientId"])
     .index("by_ends", ["endsOn"])
-    .index("by_organization", ["organizationId"]),
+    .index("by_organization", ["organizationId"])
+    .index("by_organization_and_endsOn", ["organizationId", "endsOn"]),
 };

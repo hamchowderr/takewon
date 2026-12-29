@@ -1,4 +1,5 @@
 import { expect, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // The home page in a real browser: a new team sees what is left to set up, with no
 // templates on Home and no scroll bar, and finds every template on the New automation
@@ -73,20 +74,21 @@ test("a new team's home shows getting set up, fits the window, and leaves templa
   // Getting started points to every template, on one page, by category, and searchable.
   await setup.getByRole("link", { name: /Switch on an automation/ }).click();
   await expect(page).toHaveURL(/\/automations\/new$/);
-  await expect(page.getByRole("button", { name: /^All 96$/ })).toHaveAttribute(
+  await expect(page.getByRole("button", { name: /^All 99$/ })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   await page.getByRole("button", { name: /^Music \d+$/ }).click();
   await expect(page.getByText("Lyric Video With Highlighted Words")).toBeVisible();
   await expect(page.getByText("Clips For Social")).toHaveCount(0);
-  await page.getByRole("button", { name: /^All 96$/ }).click();
+  await page.getByRole("button", { name: /^All 99$/ }).click();
   await page.getByLabel("Find a ready-made automation").fill("loudness");
   await expect(page.getByText("Even out loudness for platforms")).toBeVisible();
   await page.getByLabel("Find a ready-made automation").fill("");
 
   // Starting one there opens it on the canvas.
   await page.getByText("Podcast Master And Transcript").click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await expect(page.locator(".react-flow__node-step")).toHaveCount(2);
 });

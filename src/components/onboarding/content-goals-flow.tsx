@@ -8,6 +8,7 @@ import {
   type Starter,
   STARTERS,
   recordsMeetings,
+  starterOf,
   suggestedStarters,
 } from "@takewon/automation-core";
 import { useMutation, useQuery } from "convex/react";
@@ -84,6 +85,7 @@ export function ContentGoalsFlow({
   const saved = useQuery(api.storyboards.contentGoals.get, { organizationId });
   const save = useMutation(api.storyboards.contentGoals.save);
   const turnOn = useMutation(api.storyboards.contentGoals.turnOn);
+  const automations = useQuery(api.automations.automations.list, { organizationId });
   const [stage, setStage] = useState<Stage>("kinds");
   const [kinds, setKinds] = useState<string[] | null>(null);
   const [apps, setApps] = useState<PostingAppId[] | null>(null);
@@ -103,7 +105,10 @@ export function ContentGoalsFlow({
   const pickedKinds = kinds ?? saved.kinds;
   const pickedApps = apps ?? (saved.apps as PostingAppId[]);
   const suggested = suggestedStarters(pickedKinds);
-  const isOn = (starter: Starter) => picked.includes(starter.id);
+  // Ones the team has from an earlier time through setting up show ticked, not offered again.
+  const have = new Set((automations ?? []).map((automation) => starterOf(automation)));
+  const isAdded = (starter: Starter) => have.has(starter.id);
+  const isOn = (starter: Starter) => picked.includes(starter.id) && !isAdded(starter);
   const chosen = suggested.filter(isOn);
   const step = stepsBefore + STAGES.indexOf(stage) + 1;
 
@@ -202,8 +207,9 @@ export function ContentGoalsFlow({
       {stage === "apps" && (
         <>
           <Heading title="Where do you post?">
-            Clips are made to fit the first one you pick. The agent makes clips for all of them
-            without asking. You can change this later in Settings, under Agent.
+            Clips are made to fit the first one you pick, and the agent makes clips for these when
+            you ask it. Nothing is posted for you. You can change this later in Settings, under
+            Agent.
           </Heading>
           <div
             role="group"
@@ -239,8 +245,9 @@ export function ContentGoalsFlow({
       {stage === "turn-on" && (
         <>
           <Heading title="Suggest these on your uploads">
-            One for each kind of content you make, none ticked. Tick any you want. None of them runs
-            by itself: each shows on your uploads, ready to run with one press.
+            Picked for what you make. Tick any you want. None of them starts by itself: each shows
+            on your uploads, ready to run with one press, and is counted on Home as offered on
+            uploads.
           </Heading>
           <ul className="grid gap-2" aria-label="Ready-made automations for you">
             {suggested.map((starter) => (
@@ -248,6 +255,7 @@ export function ContentGoalsFlow({
                 <SuggestedRow
                   starter={starter}
                   on={isOn(starter)}
+                  added={isAdded(starter)}
                   onToggle={() => setPicked(toggle(picked, starter.id))}
                 />
               </li>

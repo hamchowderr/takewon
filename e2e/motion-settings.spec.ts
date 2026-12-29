@@ -1,4 +1,5 @@
 import { expect, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // Settings > Motion in a real browser against a real backend: the owner picks a preset,
 // changes a piece and sets the names, and it is all kept across a reload.
@@ -93,6 +94,7 @@ test("the team picks a motion style, changes it, and it is kept", async ({ page 
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.getByRole("button", { name: "Add step" }).click();
   await page.getByLabel("Search steps").fill("Plan Motion");

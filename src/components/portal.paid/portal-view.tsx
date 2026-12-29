@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
 
+import { PortalApprovals } from "./portal-approvals";
+
 /** The agency's mark, asking for an uploaded logo with the portal's secret. */
 function PortalMark({ token, agency }: { token: string; agency: Agency }) {
   const logoLink = useAction(api.paid.portal.logoLink);
@@ -81,6 +83,7 @@ export function PortalView({ token }: { token: string }) {
           From {view.agency.name}. Open a project to see each piece and review what is ready.
         </p>
       </div>
+      <PortalApprovals token={token} approvals={view.approvals} />
       {view.projects.length === 0 ? (
         <p className="text-muted-foreground rounded-xl bg-surface px-4 py-3 text-sm">
           Nothing here yet. Projects show up as soon as the team starts one for you.
