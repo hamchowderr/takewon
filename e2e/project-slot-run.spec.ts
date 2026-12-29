@@ -1,4 +1,5 @@
 import { CUSTOMER_TYPES, setUpAs, tagsFor } from "./customer-types";
+import { makeFromTemplate } from "./templates";
 import { expect, type Page, pick, test } from "./test";
 
 // An agency fills a project's empty slot by running an automation on another of the
@@ -23,6 +24,7 @@ test(
     await page.goto("/automations/new");
     await page.getByLabel("Find a ready-made automation").fill("every shape");
     await page.getByText("Every Shape From One Upload", { exact: true }).click();
+    await makeFromTemplate(page);
     await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
 
     await page.goto("/projects/new");
