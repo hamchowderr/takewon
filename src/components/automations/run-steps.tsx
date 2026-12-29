@@ -19,7 +19,7 @@ import { AgentTestResult } from "./agent-test-result";
 import { AgentToolAskCard } from "./agent-tool-ask";
 import { ApprovalWaitingNote, decidedSentence } from "./approval-status.paid";
 import { type WordFix, WordFixes } from "./word-fixes";
-import { StepFacts, StepFiles } from "./step-files";
+import { HandedOnFiles, StepFacts, StepFiles } from "./step-files";
 import { StepLog } from "./step-log";
 import { until } from "./step-sentence";
 import { nodeLook } from "./node-look";
@@ -224,7 +224,12 @@ function StepRow({
       {child && <StartedRunLink run={child} />}
       {/* A logic step reads its files only to decide; that is not news to anyone. */}
       {node.kind === "step" && <StepFacts facts={step.facts} />}
-      <StepFiles label={`Files from ${nodeTitle(node)}`} files={filesMadeBy(node, step)} />
+      {[...passed.keys()].some((line) => line.startsWith(`${node.id}>`)) ? (
+        // In-between files, on their way to the finished ones further down.
+        <HandedOnFiles label={`Files from ${nodeTitle(node)}`} files={filesMadeBy(node, step)} />
+      ) : (
+        <StepFiles label={`Files from ${nodeTitle(node)}`} files={filesMadeBy(node, step)} />
+      )}
       {(step.jobs.length > 0 || step.retries > 0) && (
         <StepLog runStepId={step._id} title={nodeTitle(node)} />
       )}

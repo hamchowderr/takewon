@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // The polish pass of 2026-11-29, in a real browser against a real backend: list rows stand
 // apart everywhere, runs say the day and time they started, pick lists read in Title Case,
@@ -34,6 +35,7 @@ async function gaps(rows: Locator) {
 async function quickAutomation(page: Page, name: string) {
   await page.goto("/automations/new");
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.getByLabel("Automation name").fill(name);
   // A step that is turned off finishes at once, so these runs need no toolkit.
@@ -74,6 +76,7 @@ test("lists, labels and the bars around them", async ({ page }) => {
   await runIt(page);
   await page.goto("/automations/new");
   await page.getByRole("button", { name: /Every Shape From One Upload/ }).click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
 
   // The editor: one slim row of name, views and what applies to the whole automation;

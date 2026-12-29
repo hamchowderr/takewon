@@ -205,6 +205,23 @@ const PLATFORMS: Platform[] = [
     ),
   },
   {
+    id: "codex",
+    name: "Codex",
+    logo: <SquareTerminal className="size-4" aria-hidden />,
+    steps: (url) => (
+      <Steps>
+        <Step>
+          <p>Run:</p>
+          <Line text={`codex mcp add ${SERVER_NAME} --url ${url}`} label="Copy the Codex command" />
+        </Step>
+        <Step>
+          <p>Then run this. It opens a page here to sign in and pick the team.</p>
+          <Line text={`codex mcp login ${SERVER_NAME}`} label="Copy the Codex sign-in command" />
+        </Step>
+      </Steps>
+    ),
+  },
+  {
     id: "n8n",
     name: "n8n",
     logo: <N8nLogo className="size-4" />,

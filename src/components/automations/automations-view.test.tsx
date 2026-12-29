@@ -1,9 +1,10 @@
 import { api } from "@convex/_generated/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { STARTERS } from "@takewon/automation-core";
 import { describe, expect, test } from "vitest";
 
-import { answerQuery, mutationOf, place } from "@/test/convex";
+import { answerQuery, mutationOf, place, toastSuccess } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
 import { AutomationsView } from "./automations-view";
@@ -57,6 +58,9 @@ function show(automations: unknown[], search = "") {
   answerQuery(api.automations.automations.list, automations);
   answerQuery(api.team.clients.list, CLIENTS);
   answerQuery(api.automations.automationFolders.list, FOLDERS);
+  answerQuery(api.automations.workflows.list, [
+    { workflowId: "w1", name: "Clip Package", automations: [{ automationId: "a1" }] },
+  ]);
   answerQuery(api.automations.runs.waitingApprovals, []);
   return renderInApp(<AutomationsView />);
 }
@@ -125,6 +129,8 @@ describe("the Automations page", () => {
     expect(reel).toHaveTextContent("Starts when you press Run now");
     // The client it works for shows as a badge; clients are not folders.
     expect(within(reel).getByText("Clio")).toBeInTheDocument();
+    // So is the workflow it is part of, by name.
+    expect(within(reel).getByText("Clip Package workflow")).toBeInTheDocument();
     expect(within(reel).getByText("Draft")).toBeInTheDocument();
     expect(within(reel).getByRole("switch", { name: "Daily reel is on" })).toBeChecked();
   });
@@ -217,6 +223,12 @@ describe("the Automations page", () => {
         enabled: true,
       }),
     );
+    // It says what starts it now.
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "Daily reel is on. It starts when you press Run now.",
+      ),
+    );
     await user.click(screen.getByRole("button", { name: "More for Daily reel" }));
     await user.click(await screen.findByRole("menuitem", { name: "Move to folder" }));
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Shorts" }));
@@ -234,5 +246,37 @@ describe("the Automations page", () => {
     expect(screen.getByRole("navigation", { name: "Pages of automations" })).toHaveTextContent(
       "Total 30",
     );
+  });
+});
+
+describe("ready-mades for what the team makes", () => {
+  test("offers the ones the team has not made yet, each opening its preview", () => {
+    const master = STARTERS.find((starter) => starter.id === "podcast-master")!;
+    answerQuery(api.storyboards.contentGoals.get, {
+      kinds: ["podcast"],
+      apps: [],
+      answered: true,
+      canEdit: true,
+    });
+    show([
+      automation("a1", { name: "Episode master", trigger: master.trigger, nodes: master.nodes }),
+    ]);
+    const forYou = screen.getByRole("region", { name: "Ready-made for what you make" });
+    // The master is made already; the clips are not.
+    expect(within(forYou).queryByText("Podcast Master And Transcript")).toBeNull();
+    expect(
+      within(forYou).getByRole("link", { name: /Clips That Follow The Speaker/ }),
+    ).toHaveAttribute("href", "/automations/new?template=clips-follow-speaker");
+  });
+
+  test("says nothing before the team has said what it makes", () => {
+    answerQuery(api.storyboards.contentGoals.get, {
+      kinds: [],
+      apps: [],
+      answered: false,
+      canEdit: true,
+    });
+    show([automation("a1")]);
+    expect(screen.queryByRole("region", { name: "Ready-made for what you make" })).toBeNull();
   });
 });

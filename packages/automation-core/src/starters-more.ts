@@ -11,7 +11,15 @@ import {
 } from "@takewon/step-catalog";
 import { clipsGraph } from "./setup";
 import type { Starter, StarterCategory } from "./starters";
-import { after, step, chain, approval, IMAGE_FIRST, shapeStep } from "./starters-parts";
+import {
+  after,
+  bestMoments,
+  step,
+  chain,
+  approval,
+  IMAGE_FIRST,
+  shapeStep,
+} from "./starters-parts";
 
 /**
  * Ready-made automations that carry on from another one: each starts by itself when a run
@@ -108,12 +116,14 @@ export const FOLLOW_ONS: Starter[] = [
     id: "clips-from-episode",
     category: "after",
     name: "Clips From The Episode",
+    keywords: ["podcast"],
     description:
-      "Starts when an episode, a recording pack or a cleaned-up recording is finished. The cleaned-up video is cut at pauses in speech into captioned clips that fit the platform you pick.",
+      "Starts when an episode, a recording pack or a cleaned-up recording is finished. The 5 best moments of the cleaned-up video become captioned clips that fit the platform you pick.",
     group: "workflow",
     trigger: after(),
     follows: ["podcast-package", "recording-pack", "clean-up-recording"],
-    ...clipsGraph({ platform: "Instagram Reels", captions: true, approve: false }),
+    nodes: [bestMoments(), step("caption_1", "video-caption", 1)],
+    edges: chain("moments_1", "caption_1"),
   },
   {
     id: "caption-cleaned-recording",

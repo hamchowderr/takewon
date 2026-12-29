@@ -36,6 +36,9 @@ export function UploadFrame({
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
+  // Whether a video has drawn its frame. Until it has (still loading, or a frame the browser
+  // cannot draw), the tile shows what the file is instead of a black box.
+  const [framed, setFramed] = useState(false);
 
   useEffect(() => {
     const element = video.current;
@@ -58,23 +61,27 @@ export function UploadFrame({
     <div
       className={cn(
         "bg-muted relative flex aspect-video items-center justify-center overflow-hidden",
-        kind === "video" && showsMedia && "bg-black",
+        kind === "video" && showsMedia && framed && "bg-black",
         className,
       )}
     >
       {showsMedia && kind === "video" ? (
-        <video
-          ref={video}
-          // The first frame, not a black one: browsers show the frame at this time.
-          src={`${url}#t=0.1`}
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          onError={() => setFailed(true)}
-          className="size-full object-cover"
-          data-testid="upload-frame-video"
-        />
+        <>
+          {!framed && <Icon className="text-muted-foreground absolute size-8" aria-hidden="true" />}
+          <video
+            ref={video}
+            // The first frame, not a black one: browsers show the frame at this time.
+            src={`${url}#t=0.1`}
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            onError={() => setFailed(true)}
+            onLoadedData={() => setFramed(true)}
+            className={cn("size-full object-cover", !framed && "opacity-0")}
+            data-testid="upload-frame-video"
+          />
+        </>
       ) : showsMedia && kind === "image" ? (
         // The file sits in the team's own storage, so there is nothing for Next to resize.
         // eslint-disable-next-line @next/next/no-img-element

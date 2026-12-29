@@ -112,6 +112,7 @@ export const GROUP_ORDER: NodeGroup[] = [
   "trigger",
   "ready-made",
   "logic",
+  "people",
   "video",
   "audio",
   "media",
@@ -121,5 +122,4 @@ export const GROUP_ORDER: NodeGroup[] = [
   "ffmpeg",
   "code",
   "storage",
-  "people",
 ];

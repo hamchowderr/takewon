@@ -32,9 +32,51 @@ export type TeamCaptions = {
   setup: CaptionSetup;
   builtIn: CaptionStyle[];
   builtInByShape: Record<CaptionShape, string>;
+  /** Whose brand kit picked the look, when it is not the team's own. */
+  from?: { kind: "team" } | { kind: "person" } | { kind: "client"; name: string; clientId: string };
 };
 
+/** Where the look a caption step uses is set, as a link. */
+function LookSource({ from }: { from: TeamCaptions["from"] }) {
+  if (from?.kind === "client") {
+    return (
+      <Link href={`/brand/clients/${from.clientId}`} className="underline underline-offset-2">
+        {from.name}&apos;s brand kit
+      </Link>
+    );
+  }
+  if (from?.kind === "person") {
+    return (
+      <Link href="/brand/me" className="underline underline-offset-2">
+        your brand kit
+      </Link>
+    );
+  }
+  return (
+    <Link href="/brand/team" className="underline underline-offset-2">
+      your team&apos;s caption look
+    </Link>
+  );
+}
+
 const MATCH_SHAPE = "__shape__";
+
+/** The look each shape of video gets from a caption setup, by name, as a run picks it. */
+export function shapeLooks({ setup, builtIn, builtInByShape }: TeamCaptions) {
+  const all = [...setup.styles, ...builtIn];
+  return CAPTION_SHAPES.map(({ shape, label }) => {
+    const picked = setup.byShape[shape];
+    const style =
+      (picked && all.find((one) => one.name === picked)) ||
+      all.find((one) => one.name === builtInByShape[shape]);
+    return {
+      shape,
+      label: label.replace(" videos", ""),
+      name: style?.name ?? builtInByShape[shape],
+      look: style?.look ?? null,
+    };
+  });
+}
 
 function without(input: Record<string, unknown>, key: string): Record<string, unknown> {
   return Object.fromEntries(Object.entries(input).filter(([name]) => name !== key));
@@ -82,7 +124,7 @@ export function CaptionStylePicker({
   captions: TeamCaptions;
   onChange: (input: Record<string, unknown>) => void;
 }) {
-  const { setup, builtIn, builtInByShape } = captions;
+  const { setup, builtIn } = captions;
   const all = [...setup.styles, ...builtIn];
   const pickedName = node.input[CAPTION_STYLE_SETTING];
   const picked =
@@ -92,10 +134,6 @@ export function CaptionStylePicker({
   const own = node.input.settings;
   const hasOwnLook =
     typeof own === "object" && own !== null && Object.values(own).some((value) => !isBlank(value));
-  const forShape = (shape: CaptionShape) => {
-    const name = setup.byShape[shape];
-    return name && all.some((style) => style.name === name) ? name : builtInByShape[shape];
-  };
   const id = `node-${node.id}-caption-style`;
 
   return (
@@ -135,16 +173,16 @@ export function CaptionStylePicker({
         </div>
       ) : (
         <p className="text-muted-foreground text-xs text-pretty">
-          {picked
-            ? "Used on every video, whatever its shape."
-            : CAPTION_SHAPES.map(
-                ({ shape, label }) => `${label.replace(" videos", "")}: ${forShape(shape)}`,
-              ).join(" · ")}{" "}
-          (
-          <Link href="/settings/captions" className="underline underline-offset-2">
-            Settings
-          </Link>
-          )
+          {picked ? (
+            "Used on every video, whatever its shape."
+          ) : (
+            <>
+              {shapeLooks(captions)
+                .map(({ label, name }) => `${label}: ${name}`)
+                .join(" · ")}
+              . From <LookSource from={captions.from} />.
+            </>
+          )}
         </p>
       )}
     </Field>

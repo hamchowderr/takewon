@@ -1,4 +1,5 @@
 import { expect, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // Clean Up Pauses And Retakes in a real browser against a real backend: both ready-mades
 // are in the one list, the UGC one starts from creators' folders and splits the hook takes
@@ -43,6 +44,7 @@ test("cleans up pauses and retakes before editing, splitting hook takes for UGC"
   await pause(2500);
 
   await page.getByText("Clean Up Takes For UGC Ads", { exact: true }).click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await expect(page.getByText("Splits hook takes you name")).toBeVisible();
   await pause(1500);
@@ -91,6 +93,7 @@ test("cleans up pauses and retakes before editing, splitting hook takes for UGC"
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.getByRole("button", { name: "Add step" }).click();
   await page.getByLabel("Search steps").fill("retakes");

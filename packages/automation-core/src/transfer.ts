@@ -21,6 +21,7 @@ import { nodeTypeOf } from "./registry";
 import { scheduleProblem } from "./schedule";
 import { MAX_TRIGGERS, type MoreTrigger, tidyTriggers } from "./triggers";
 import type { StarterTrigger } from "./starters";
+import { nameWords, UPLOAD_FROM, type UploadFrom } from "./upload-rule";
 
 export const AUTOMATION_FILE_FORMAT = "takewon-automation";
 export const AUTOMATION_FILE_VERSION = 1;
@@ -219,11 +220,18 @@ function readUploadTrigger(value: Record<string, unknown>, fileType: FileType): 
       ? { [name]: amount }
       : {};
   };
+  const words = Array.isArray(value.nameHas)
+    ? nameWords(value.nameHas.filter((word): word is string => typeof word === "string").join(","))
+    : [];
   return {
     kind: "upload",
     fileType,
     ...seconds("minSeconds"),
     ...seconds("maxSeconds"),
+    ...((UPLOAD_FROM as readonly unknown[]).includes(value.from)
+      ? { from: value.from as UploadFrom }
+      : {}),
+    ...(words.length > 0 ? { nameHas: words } : {}),
     ...(value.ask === true ? { ask: true } : {}),
   };
 }

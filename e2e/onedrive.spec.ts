@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "./test";
 
 import { MICROSOFT, MICROSOFT_USER } from "./microsoft-data.mjs";
+import { makeFromTemplate } from "./templates";
 
 // OneDrive files, in a real browser against a real backend: a member finds OneDrive under
 // Integrations > Files, connects it with one press (the Microsoft stand-in signs in at
@@ -133,6 +134,7 @@ test("finds OneDrive under Files, connects it, and brings in the folders ticked"
   // An automation switched to send its finished files to OneDrive, into a folder picked here.
   await page.goto("/automations/new");
   await page.getByRole("button", { name: /Vertical And Captioned From A Watched Folder/ }).click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const send = page.getByRole("switch", { name: "Send finished files to OneDrive" });
   await expect(send).not.toBeChecked();

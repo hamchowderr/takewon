@@ -1,4 +1,5 @@
 import { expect, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // The thumbnail kit in a real browser against a real backend: the ready-made Branded
 // Thumbnails automation runs Make Thumbnails on a video from its page, and the video's page
@@ -33,6 +34,7 @@ test("Make Thumbnails runs on a video and its thumbnails show on the video's pag
   await page.goto("/automations/new");
   await page.getByRole("button", { name: /^After another automation 11$/ }).click();
   await page.getByRole("button", { name: /Branded Thumbnails For Finished Videos/ }).click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await expect(page.getByText("Make Thumbnails").first()).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/automation.png` });

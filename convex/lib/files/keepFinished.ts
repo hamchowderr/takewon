@@ -3,6 +3,7 @@
 import { freeName, keyOfUrl, nameProblem, platformFolder } from "@takewon/automation-core";
 import type { Doc } from "../../_generated/dataModel";
 import { type Bucket, bucketOf, copyObject, listObjects, putText } from "../bucket";
+import { fileKindOf } from "../packages";
 import { AD_FILES_NAME, type AdFile, adFilesCsv, adFolder, takeFolder } from "../adFiles";
 import { copiedBefore } from "../keptCopies";
 import { FINISHED_FOLDER, endingOf } from "../teamFiles";
@@ -82,8 +83,9 @@ async function keepOne(keeping: Keeping, file: FinishedFile): Promise<void> {
     if (!copied) await copyObject(whole, from, `${config.root}${into}${sub}${name}`);
     done.kept.push(`${into}${sub}${name}`);
     done.placed.push({ link: file.link, key: `${into}${sub}${name}` });
-    // Hook and body takes are raw footage for ads, not ads, so they are not listed.
-    if (file.label && !takeFolder(file.label)) {
+    // Hook and body takes are raw footage for ads, not ads, and thumbnails are pictures
+    // for a video, so neither is listed.
+    if (file.label && !takeFolder(file.label) && fileKindOf(name) !== "image") {
       keeping.adFiles.push({ name, folder: sub, label: file.label, creator: found.creator });
     }
   } catch {

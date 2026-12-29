@@ -202,3 +202,28 @@ describe("what happened in a run", () => {
     expect(rows()[0].textContent).toContain("Started this run.");
   });
 });
+
+describe("files on their way to the finished ones", () => {
+  test("are folded away under the step that handed them on, the finished ones shown", () => {
+    const RAW = "https://files.example/out/clip-raw.mp4";
+    renderInApp(
+      <RunSteps
+        run={run({
+          edges: [{ id: "clips>caption", source: "clips", target: "caption" }],
+          steps: [
+            step({ nodeId: "if", branches: { yes: [], no: [] } }),
+            step({ nodeId: "clips", outputs: [RAW] }),
+            step({ nodeId: "caption", outputs: [CLIP] }),
+          ],
+        })}
+        highlighted={null}
+        busy={false}
+        onDecide={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("list", { name: "Files from Caption video" })).toBeVisible();
+    expect(screen.queryByRole("list", { name: /Files from Clips/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show the file it handed on" }));
+    expect(screen.getByRole("list", { name: /Files from Clips/ })).toBeVisible();
+  });
+});

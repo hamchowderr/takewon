@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 
-import { actionOf, answerQuery } from "@/test/convex";
+import { actionOf, answerQuery, mutationOf } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
 
 import { TriggerPanel } from "./trigger-panel";
@@ -22,6 +22,62 @@ describe("the Webhook trigger panel", () => {
     expect(screen.getByText(/Anything else you send is kept with the run/)).toBeTruthy();
     expect(document.body.textContent).not.toContain("{{");
     expect(document.body.textContent).not.toContain("trigger.body");
+  });
+});
+
+describe("the Webhook trigger's example and test call", () => {
+  const panel = () =>
+    renderInApp(
+      <TriggerPanel
+        trigger={{ kind: "webhook" }}
+        onChange={vi.fn()}
+        automationId="auto1"
+        hookToken="secret"
+      />,
+    );
+
+  test("shows a curl call to its own address and how to call it from n8n", () => {
+    panel();
+    const example = screen.getByLabelText("Example Call");
+    expect(example.textContent).toContain("curl -X POST");
+    expect(example.textContent).toContain("/automations/hook?id=auto1&token=secret");
+    expect(example.textContent).toContain("file_url");
+    expect(screen.getByText(/add an HTTP Request node/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /through MCP/ }).getAttribute("href")).toBe(
+      "/settings/integrations?tab=ai-apps",
+    );
+    expect(screen.getByRole("link", { name: /webhook reference/i }).getAttribute("href")).toMatch(
+      /docs\/webhooks\.md$/,
+    );
+  });
+
+  test("sends a test call with the typed body and links to its run", async () => {
+    const send = mutationOf(api.automations.hooks.sendTestCall);
+    send.mockResolvedValueOnce("run9");
+    const user = userEvent.setup();
+    panel();
+    const body = screen.getByLabelText("Test Call");
+    await user.clear(body);
+    fireEvent.change(body, { target: { value: '{"file_url": "https://files.example/a.mp4"}' } });
+    await user.click(screen.getByRole("button", { name: "Send test call" }));
+    expect(send).toHaveBeenCalledWith({
+      automationId: "auto1",
+      body: { file_url: "https://files.example/a.mp4" },
+    });
+    expect(
+      (await screen.findByRole("link", { name: /See the test run/ })).getAttribute("href"),
+    ).toBe("/automations/auto1/runs/run9");
+  });
+
+  test("says what is wrong when the body is not JSON, and sends nothing", async () => {
+    const send = mutationOf(api.automations.hooks.sendTestCall);
+    send.mockClear();
+    const user = userEvent.setup();
+    panel();
+    fireEvent.change(screen.getByLabelText("Test Call"), { target: { value: "{file_url:" } });
+    await user.click(screen.getByRole("button", { name: "Send test call" }));
+    expect(screen.getByText(/This is not JSON yet/)).toBeTruthy();
+    expect(send).not.toHaveBeenCalled();
   });
 });
 
@@ -280,6 +336,103 @@ describe("the New upload trigger panel", () => {
       screen.getByText("Each matching file added to the Library offers it on that file's page."),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("combobox", { name: "What starts it" }));
-    expect(screen.getByText("When a file is added to the Library")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "When a file comes into the Library, from here, Zoom, Teams, Meet or a drive",
+      ),
+    ).toBeTruthy();
+  });
+});
+
+describe("the upload trigger's sources", () => {
+  test("names each recording app, connected or with a link to connect it", () => {
+    answerQuery(api.integrations.zoom.forTeam, {
+      ready: true,
+      wholeAccount: null,
+      me: { zoomName: "Olu" },
+    });
+    answerQuery(api.integrations.googleMeet.forTeam, { ready: true, me: null });
+    answerQuery(api.integrations.microsoft.forTeam, { ready: true, me: null });
+    answerQuery(api.integrations.dropbox.forTeam, { ready: false, me: null });
+    answerQuery(api.integrations.googleDrive.forTeam, { ready: true, me: null });
+    answerQuery(api.integrations.oneDrive.forTeam, { ready: true, me: null });
+    renderInApp(
+      <TriggerPanel
+        trigger={{ kind: "upload", fileType: "video" }}
+        onChange={vi.fn()}
+        automationId="a"
+        hookToken="t"
+      />,
+    );
+    const list = screen.getByRole("list", { name: "Where uploads come from" });
+    const row = (name: string) => within(list).getByText(name).closest("li") as HTMLElement;
+    expect(within(row("Zoom")).getByText("Connected")).toBeTruthy();
+    expect(within(row("Zoom")).queryByRole("link")).toBeNull();
+    expect(
+      within(row("Microsoft Teams"))
+        .getByRole("link", { name: "Connect Microsoft Teams" })
+        .getAttribute("href"),
+    ).toBe("/settings/integrations/microsoft");
+    expect(
+      within(row("Google Drive"))
+        .getByRole("link", { name: "Connect Google Drive" })
+        .getAttribute("href"),
+    ).toBe("/settings/integrations/google-drive");
+    expect(within(row("Google Meet")).getByRole("link")).toBeTruthy();
+    expect(within(row("OneDrive")).getByRole("link")).toBeTruthy();
+    expect(within(row("Dropbox")).getByText("Not set up on this dashboard")).toBeTruthy();
+  });
+});
+
+describe("the upload trigger's rules", () => {
+  const panel = (trigger: Parameters<typeof TriggerPanel>[0]["trigger"]) => {
+    const onChange = vi.fn();
+    renderInApp(
+      <TriggerPanel trigger={trigger} onChange={onChange} automationId="mine" hookToken="t" />,
+    );
+    return onChange;
+  };
+
+  test("names another automation on every upload and asks for a rule", () => {
+    answerQuery(api.automations.automations.runOnUpload, [
+      { _id: "mine", name: "Lesson recap", fileTypes: ["video"], everyUpload: true },
+      { _id: "other", name: "Coaching Session Pack", fileTypes: ["any"], everyUpload: true },
+      { _id: "ruled", name: "Shorts", fileTypes: ["video"], everyUpload: false },
+    ]);
+    panel({ kind: "upload", fileType: "video" });
+    const shared = screen.getByRole("region", { name: "Other automations on these uploads" });
+    expect(within(shared).getByText("Another automation runs on every upload")).toBeTruthy();
+    expect(
+      within(shared)
+        .getByRole("link", { name: "Change Coaching Session Pack" })
+        .getAttribute("href"),
+    ).toBe("/automations/other");
+    expect(within(shared).queryByText("Shorts")).toBeNull();
+    expect(within(shared).queryByText("Lesson recap")).toBeNull();
+  });
+
+  test("says nothing when no other automation takes the same uploads", () => {
+    answerQuery(api.automations.automations.runOnUpload, [
+      { _id: "other", name: "Audiograms", fileTypes: ["audio"], everyUpload: true },
+    ]);
+    panel({ kind: "upload", fileType: "video" });
+    expect(screen.queryByRole("region", { name: "Other automations on these uploads" })).toBeNull();
+  });
+
+  test("keeps the place and the words picked", async () => {
+    answerQuery(api.automations.automations.runOnUpload, []);
+    const user = userEvent.setup();
+    const onChange = panel({ kind: "upload", fileType: "video" });
+    await user.click(screen.getByRole("combobox", { name: "Only uploads from" }));
+    await user.click(screen.getByRole("option", { name: "Zoom" }));
+    expect(onChange).toHaveBeenLastCalledWith({ kind: "upload", fileType: "video", from: "zoom" });
+    fireEvent.change(screen.getByLabelText("Only file names with"), {
+      target: { value: "call, coaching," },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({
+      kind: "upload",
+      fileType: "video",
+      nameHas: ["call", "coaching"],
+    });
   });
 });
