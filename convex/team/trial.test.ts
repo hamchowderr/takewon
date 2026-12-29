@@ -12,6 +12,7 @@ import {
 } from "../lib/trial";
 import { addPerson, addTeam, backend } from "../test.setup";
 import { startRun } from "../lib/runStart";
+import { outboundPool } from "../lib/pools";
 
 // The 3-day free trial on the hosted dashboard: no card, it starts when the team is made,
 // and once it is over nothing new runs while everything made is kept.
@@ -216,6 +217,7 @@ describe("making a team", () => {
       runAction: vi.fn(),
       scheduler: { runAfter: vi.fn(async (...args: unknown[]) => scheduled.push(args)) },
     };
+    const pooled = vi.spyOn(outboundPool, "enqueueAction").mockResolvedValue("work_1" as never);
     const options = createAuthOptions(ctx as never);
     const organization = options.plugins.find(
       (plugin) => plugin.id === "organization",
@@ -244,8 +246,14 @@ describe("making a team", () => {
         internal.integrations.toolkitConnections.lendOurs,
         { organizationId: "team_9", userId: "user_1" },
       ],
-      // And a welcome, once the trial has started.
-      [5_000, internal.team.email.sendWelcome, { organizationId: "team_9", userId: "user_1" }],
     ]);
+    // And a welcome, once the trial has started, through the email pool.
+    expect(pooled).toHaveBeenCalledWith(
+      ctx,
+      internal.team.email.sendWelcome,
+      { organizationId: "team_9", userId: "user_1" },
+      expect.objectContaining({ retry: false, runAfter: 5_000 }),
+    );
+    pooled.mockRestore();
   });
 });

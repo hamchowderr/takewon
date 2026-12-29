@@ -1,6 +1,7 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import { internal } from "../_generated/api";
 import type { MutationCtx } from "../_generated/server";
+import { queueEmail } from "./emailQueue";
 
 /** An alert as it is written, without what the database adds or who has seen it. */
 export type NewAlert = Omit<Doc<"alerts">, "_id" | "_creationTime" | "seenBy">;
@@ -14,7 +15,7 @@ export type NewAlert = Omit<Doc<"alerts">, "_id" | "_creationTime" | "seenBy">;
  */
 export async function notify(ctx: MutationCtx, alert: NewAlert): Promise<Id<"alerts">> {
   const alertId = await ctx.db.insert("alerts", { ...alert, seenBy: [] });
-  await ctx.scheduler.runAfter(0, internal.team.email.sendAlert, { alertId });
+  await queueEmail(ctx, internal.team.email.sendAlert, { alertId });
   await ctx.scheduler.runAfter(0, internal.review.chatAlerts.deliver, { alertId });
   return alertId;
 }

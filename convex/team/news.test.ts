@@ -4,6 +4,9 @@ import { api, internal } from "../_generated/api";
 import { forgetNews, SIGN_UP_WORDING, SETTINGS_WORDING, WEBSITE_WORDING } from "../lib/news";
 import { newsToken } from "../lib/newsToken";
 import { addPerson, backend } from "../test.setup";
+import { watchQueuedEmails } from "../lib/emailQueue.testkit";
+
+const queuedEmails = watchQueuedEmails();
 
 // Product news consent: an unticked box at sign-up, a Subscribe button in Settings that confirms by email, a website box
 // that confirms by email, one-click unsubscribe, and a record of every change.
@@ -33,7 +36,7 @@ describe("my product news", () => {
     const waiting = await maya.as.query(api.team.news.mine, {});
     expect(waiting.status).toBe("pending");
     expect(waiting.since).toBeNull();
-    const booked = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+    const booked = queuedEmails();
     expect(booked.map((job) => job.name)).toContain("team/broadcasts:sendConfirmation");
 
     const token = await newsToken({
@@ -109,7 +112,7 @@ describe("the website's newsletter box", () => {
       await t.mutation(internal.team.news.requestFromWebsite, { email: " Ana@Example.com " }),
     ).toBe("ok");
     expect((await subscriber(t, "ana@example.com"))?.status).toBe("pending");
-    const booked = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+    const booked = queuedEmails();
     expect(booked.map((job) => job.name)).toContain("team/broadcasts:sendConfirmation");
 
     const token = await newsToken({
@@ -159,7 +162,7 @@ describe("the website's newsletter box", () => {
       email: "maya.ortiz@example.test",
     });
     await t.mutation(internal.team.news.requestFromWebsite, { email: "maya.ortiz@example.test" });
-    const booked = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+    const booked = queuedEmails();
     expect(booked.map((job) => job.name)).not.toContain("team/broadcasts:sendConfirmation");
   });
 

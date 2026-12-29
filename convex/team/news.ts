@@ -19,6 +19,7 @@ import {
 } from "../lib/news";
 import { readNewsToken } from "../lib/newsToken";
 import { requireOperator } from "../lib/operator";
+import { queueEmail } from "../lib/emailQueue";
 
 // Product news (newsletters). People agree at sign-up (an unticked box), in Settings,
 // Notifications (Email Preferences), or on the website (confirmed by email first). The rules are in
@@ -78,7 +79,7 @@ export const subscribeMine = mutation({
       source: "settings",
       wording: SETTINGS_WORDING,
     });
-    await ctx.scheduler.runAfter(0, internal.team.broadcasts.sendConfirmation, { email });
+    await queueEmail(ctx, internal.team.broadcasts.sendConfirmation, { email });
     return "sent";
   },
 });
@@ -144,7 +145,7 @@ export const requestFromWebsite = internalMutation({
       wording: WEBSITE_WORDING,
     });
     if (needsConfirming) {
-      await ctx.scheduler.runAfter(0, internal.team.broadcasts.sendConfirmation, { email });
+      await queueEmail(ctx, internal.team.broadcasts.sendConfirmation, { email });
     }
     return "ok";
   },

@@ -6,6 +6,9 @@ import { encryptSecret } from "../lib/crypto";
 import { api, internal } from "../_generated/api";
 import { addPerson, addTeam, backend } from "../test.setup";
 import { PREVIEW_WAIT_MS, previewRequest, tipTimes } from "./trialTips";
+import { watchQueuedEmails } from "../lib/emailQueue.testkit";
+
+const queuedEmails = watchQueuedEmails();
 
 // The tips between the welcome and the trial's end: each gives one next step, and only
 // goes while that step is still undone, once, to the team's owner.
@@ -30,12 +33,9 @@ async function freshTrial(t: Backend) {
 }
 
 async function booked(t: Backend) {
-  return await t.run(async (ctx) => {
-    const all = await ctx.db.system.query("_scheduled_functions").collect();
-    return all
-      .filter((job) => job.name.includes("sendTrialTip"))
-      .map((job) => [job.args[0].tip, job.scheduledTime] as const);
-  });
+  return queuedEmails()
+    .filter((job) => job.name.includes("sendTrialTip"))
+    .map((job) => [job.args[0].tip, job.scheduledTime] as const);
 }
 
 async function upload(t: Backend, team: string, by: string, purpose?: "brand") {
@@ -359,10 +359,8 @@ describe("the clips-ready tip shows the person's own clips", () => {
     expect((await booked(t)).filter(([tip]) => tip === "clips_ready")).toHaveLength(0);
     await finishJob(t, jobs[2]._id, true, "https://files.example/out/preview-3.gif");
 
-    const sends = await t.run(async (ctx) =>
-      (await ctx.db.system.query("_scheduled_functions").collect()).filter(
-        (job) => job.name.includes("sendTrialTip") && job.args[0].tip === "clips_ready",
-      ),
+    const sends = queuedEmails().filter(
+      (job) => job.name.includes("sendTrialTip") && job.args[0].tip === "clips_ready",
     );
     expect(sends).toHaveLength(1);
     expect(sends[0].args[0]).toMatchObject({
@@ -390,10 +388,8 @@ describe("the clips-ready tip shows the person's own clips", () => {
     await t.mutation(internal.team.trialTips.previewsDue, due!.args[0] as never);
     const [job] = await previewJobs(t);
     await finishJob(t, job._id, true, "https://files.example/out/late.gif");
-    const sends = await t.run(async (ctx) =>
-      (await ctx.db.system.query("_scheduled_functions").collect()).filter(
-        (one) => one.name.includes("sendTrialTip") && one.args[0].tip === "clips_ready",
-      ),
+    const sends = queuedEmails().filter(
+      (one) => one.name.includes("sendTrialTip") && one.args[0].tip === "clips_ready",
     );
     expect(sends).toHaveLength(1);
     expect(sends[0].args[0].previews).toEqual([]);

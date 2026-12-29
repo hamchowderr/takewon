@@ -15,6 +15,7 @@ import { isEmailAddress } from "@takewon/email";
 import { limiter } from "../lib/limits";
 import { normalEmail, requestConsent } from "../lib/news";
 import { requireOperator } from "../lib/operator";
+import { queueEmail } from "../lib/emailQueue";
 
 // The beta. The website's "Join the beta" form sends each sign-up here, server to server
 // (POST /beta/apply in http.ts, with BETA_SIGNUP_SECRET). The operator reads them on the
@@ -107,7 +108,7 @@ export const apply = internalMutation({
           ...(args.userAgent ? { userAgent: clip(args.userAgent, 300) } : {}),
         });
         if (needsConfirming) {
-          await ctx.scheduler.runAfter(0, internal.team.broadcasts.sendConfirmation, { email });
+          await queueEmail(ctx, internal.team.broadcasts.sendConfirmation, { email });
         }
       }
     }
@@ -138,9 +139,14 @@ export const joined = internalMutation({
       joinedAt: now,
       updatedAt: now,
     });
-    await ctx.scheduler.runAfter(CHECK_IN_AFTER_MS, internal.team.email.sendBetaCheckIn, {
-      testerId: tester._id,
-    });
+    await queueEmail(
+      ctx,
+      internal.team.email.sendBetaCheckIn,
+      {
+        testerId: tester._id,
+      },
+      { runAfter: CHECK_IN_AFTER_MS },
+    );
     return true;
   },
 });
@@ -296,7 +302,7 @@ export const invite = mutation({
       const tester = await ctx.db.get(testerId);
       if (!tester || tester.status === "joined") continue;
       await ctx.db.patch(testerId, { status: "invited", invitedAt: now, updatedAt: now });
-      await ctx.scheduler.runAfter(0, internal.team.email.sendBetaInvite, { testerId });
+      await queueEmail(ctx, internal.team.email.sendBetaInvite, { testerId });
       sent += 1;
     }
     return sent;

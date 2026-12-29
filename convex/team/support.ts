@@ -26,6 +26,7 @@ import {
   staffTicket,
   staffView,
 } from "../lib/supportTickets/views";
+import { queueEmail } from "../lib/emailQueue";
 
 // Support tickets. Customers ask for help from the Get help page (/help) and see the
 // answers there; whoever runs this copy (the operator, OPERATOR_EMAILS) answers from the
@@ -312,7 +313,7 @@ export const answer = mutation({
     await support.markRead(ctx, args.ticketId, "staff");
     if (!args.private) {
       const { ticket } = found;
-      await ctx.scheduler.runAfter(0, internal.team.email.send, {
+      await queueEmail(ctx, internal.team.email.send, {
         to: ticket.requesterEmail,
         ...supportReplyEmail(
           {
