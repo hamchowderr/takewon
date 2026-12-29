@@ -230,7 +230,7 @@ describe("the ready-made list", () => {
   });
 
   it("has every ready-made step and the researched workflows", () => {
-    expect(STARTERS.filter((starter) => starter.group === "workflow")).toHaveLength(47);
+    expect(STARTERS.filter((starter) => starter.group === "workflow")).toHaveLength(49);
     expect(STARTERS.filter((starter) => starter.group === "recipe")).toHaveLength(49);
   });
 

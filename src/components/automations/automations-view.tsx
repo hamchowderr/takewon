@@ -2,7 +2,7 @@
 
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { type Starter } from "@takewon/automation-core";
+import { type Starter, suggestedStarters } from "@takewon/automation-core";
 import { useMutation, useQuery } from "convex/react";
 import { ChevronLeft, FolderOpen, FolderPlus, Plus, Workflow } from "lucide-react";
 import Link from "next/link";
@@ -21,6 +21,7 @@ import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
 import { TeamFollowOns } from "./follow-ons";
+import { SuggestedTemplates } from "./suggested-templates";
 
 import { TemplateGallery } from "./template-gallery";
 import { AutomationFolderRow, FolderDialog, type FolderDialogState } from "./automation-folders";
@@ -35,6 +36,7 @@ export function AutomationsView() {
   const create = useMutation(api.automations.automations.create);
   const setEnabled = useMutation(api.automations.automations.setEnabled);
   const clients = useQuery(api.team.clients.list, { organizationId: team.id });
+  const goals = useQuery(api.storyboards.contentGoals.get, { organizationId: team.id });
   const teamFolders = useQuery(api.automations.automationFolders.list, { organizationId: team.id });
   const moveTo = useMutation(api.automations.automationFolders.moveAutomation);
   const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
@@ -142,7 +144,12 @@ export function AutomationsView() {
               </p>
             </div>
           </div>
-          <TemplateGallery disabled={pending} emptyCanvas={false} onCreate={onCreate} />
+          <TemplateGallery
+            disabled={pending}
+            emptyCanvas={false}
+            suggested={suggestedStarters(goals?.kinds ?? [])}
+            onCreate={onCreate}
+          />
         </div>
       ) : (
         <div className="flex flex-col gap-4">
@@ -207,6 +214,7 @@ export function AutomationsView() {
             </ItemList>
           )}
           <Pager {...pager} noun="automations" />
+          {!folder && <SuggestedTemplates organizationId={team.id} automations={automations} />}
           {/* Templates that follow on from the ones the team has, moved here from Home. */}
           {!folder && <TeamFollowOns organizationId={team.id} />}
         </div>

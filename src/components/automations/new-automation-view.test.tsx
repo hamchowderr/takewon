@@ -1,11 +1,11 @@
 import { api } from "@convex/_generated/api";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { DashboardTour } from "@/components/app-shell/dashboard-tour";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import { answerQuery, mutationOf, replaced, toastError } from "@/test/convex";
+import { answerQuery, mutationOf, place, replaced, toastError } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
 
 import { NewAutomationView } from "./new-automation-view";
@@ -76,6 +76,28 @@ describe("the new automation page", () => {
     await user.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(replaced).not.toHaveBeenCalled();
+  });
+});
+
+describe("ready-mades shown first", () => {
+  test("puts the ones for what the team makes before the rest", () => {
+    answerQuery(api.storyboards.contentGoals.get, {
+      kinds: ["podcast"],
+      apps: [],
+      answered: true,
+      canEdit: true,
+    });
+    renderInApp(<NewAutomationView />);
+    const forYou = screen.getByRole("region", { name: /^For what you make/ });
+    expect(within(forYou).getByText("Podcast Master And Transcript")).toBeInTheDocument();
+    expect(within(forYou).getByText("Clips That Follow The Speaker")).toBeInTheDocument();
+  });
+
+  test("opens the preview of the ready-made the address names", () => {
+    place.search = "?template=webinar-highlights";
+    renderInApp(<NewAutomationView />);
+    expect(screen.getByRole("region", { name: "Webinar Highlights" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toHaveValue("Webinar Highlights");
   });
 });
 

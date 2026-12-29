@@ -6,6 +6,7 @@ export * from "./agent-tools";
 export * from "./schedule";
 export * from "./stock";
 export * from "./starters";
+export * from "./starter-search";
 export * from "./templates";
 export * from "./insert-data";
 export * from "./clips";

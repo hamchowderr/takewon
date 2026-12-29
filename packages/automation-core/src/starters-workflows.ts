@@ -68,6 +68,7 @@ export const WORKFLOWS: Starter[] = [
     id: "clips-follow-speaker",
     category: "clips",
     name: "Clips That Follow The Speaker",
+    keywords: ["podcast", "interview", "episode"],
     description:
       "Every long video that arrives is cut at pauses in speech into vertical clips. In each clip the frame follows whoever is talking and cuts across when someone else speaks, then captions go on.",
     group: "workflow",
@@ -285,6 +286,7 @@ export const WORKFLOWS: Starter[] = [
     name: "Sermon, Webinar Or Lecture Pack",
     description:
       "Upload the full recording. Its sound is evened out, then you get an MP3 for the podcast feed, a transcript and a thumbnail.",
+    keywords: ["talk", "keynote", "panel", "zoom", "meeting", "church"],
     group: "workflow",
     trigger: { kind: "upload", fileType: "video" },
     nodes: [
@@ -303,6 +305,7 @@ export const WORKFLOWS: Starter[] = [
     id: "coaching-session-pack",
     category: "clips",
     name: "Coaching Session Pack",
+    keywords: ["lesson", "course", "class", "zoom", "meeting", "call"],
     description:
       "Upload a full coaching session, call or webinar. It is split into chapters with show notes, you get a transcript, and the best moments are cut as captioned clips for the platform you pick. The AI reads the transcript once to pick; the cutting is plain editing.",
     group: "workflow",
@@ -324,9 +327,49 @@ export const WORKFLOWS: Starter[] = [
     ],
   },
   {
+    id: "lesson-chapters",
+    category: "captions",
+    name: "Lesson Chapters",
+    description:
+      "Upload a lesson or class recording. It is split into chapters with a title and a start time for each, ready for the course page or the video description. Nothing is cut.",
+    keywords: ["course", "class", "module", "lecture", "timestamps"],
+    group: "workflow",
+    trigger: { kind: "upload", fileType: "video" },
+    nodes: [{ id: "chapters_1", kind: "chapters", input: {}, position: { x: 0, y: 0 } }],
+    edges: [],
+  },
+  {
+    id: "webinar-highlights",
+    category: "clips",
+    name: "Webinar Highlights",
+    description:
+      "Upload a webinar or panel recording. It is split into chapters, the 5 best moments are cut as captioned clips for LinkedIn, and you get a transcript and a thumbnail for the replay. The AI reads the transcript once to pick the moments; the cutting is plain editing.",
+    keywords: ["panel", "zoom", "meeting", "live", "event", "talk"],
+    group: "workflow",
+    trigger: { kind: "upload", fileType: "video" },
+    nodes: [
+      { id: "chapters_1", kind: "chapters", input: {}, position: { x: 0, y: 0 } },
+      {
+        id: "moments_1",
+        kind: "moments",
+        input: { platform: "LinkedIn", count: 5, minSeconds: 20, maxSeconds: 90 },
+        position: { x: NODE_GAP, y: 0 },
+      },
+      step("caption_1", "video-caption", 2),
+      step("transcribe_1", "media-transcribe", 1, 1),
+      step("thumbnail_1", "video-thumbnail", 1, 2),
+    ],
+    edges: [
+      ...chain("chapters_1", "moments_1", "caption_1"),
+      ...chain("chapters_1", "transcribe_1"),
+      ...chain("chapters_1", "thumbnail_1"),
+    ],
+  },
+  {
     id: "old-talk-to-posts",
     category: "clips",
     name: "Old Talk To Posts",
+    keywords: ["panel", "lecture", "sermon"],
     description:
       "Upload an old talk, webinar or keynote of 10 minutes or more. The best moments, each one whole point of 20 to 90 seconds ending on the speaker's closing line, are cut as vertical clips that follow the speaker, or show the whole slide when the talk is on a slide, with the clip's title as a hook where the captions sit for its first 3 seconds and captions after it, and the sound brought to the loudness Reels and TikTok play at. Moments on slides too crowded to read on a phone are skipped. A carousel is written from the same talk in your brand. You also get chapters and a transcript. The AI reads the transcript to pick the moments and write the slides; the cutting is plain editing.",
     group: "workflow",

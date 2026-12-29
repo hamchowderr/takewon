@@ -29,7 +29,11 @@ export const CUSTOMER_TYPES: CustomerType[] = [
     team: "Northside Edit Co",
     makes: ["Podcast", "Client Work"],
     posts: ["TikTok", "Instagram", "YouTube"],
-    suggested: ["Podcast Master And Transcript", "Every Shape From One Upload"],
+    suggested: [
+      "Podcast Master And Transcript",
+      "Clips That Follow The Speaker",
+      "Every Shape From One Upload",
+    ],
   },
   {
     id: "podcast",
@@ -38,7 +42,7 @@ export const CUSTOMER_TYPES: CustomerType[] = [
     team: "The Long Table Podcast",
     makes: ["Podcast"],
     posts: ["YouTube", "TikTok", "Instagram"],
-    suggested: ["Podcast Master And Transcript"],
+    suggested: ["Podcast Master And Transcript", "Clips That Follow The Speaker"],
   },
   {
     id: "coach",
@@ -56,7 +60,7 @@ export const CUSTOMER_TYPES: CustomerType[] = [
     team: "Brightline Marketing",
     makes: ["Talks and Webinars", "Business Videos"],
     posts: ["LinkedIn", "YouTube", "X"],
-    suggested: ["Sermon, Webinar Or Lecture Pack", "Captioned Video With Your Logo"],
+    suggested: ["Webinar Highlights", "Captioned Video With Your Logo"],
   },
   {
     id: "builder",

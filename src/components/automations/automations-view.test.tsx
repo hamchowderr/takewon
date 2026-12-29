@@ -1,6 +1,7 @@
 import { api } from "@convex/_generated/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { STARTERS } from "@takewon/automation-core";
 import { describe, expect, test } from "vitest";
 
 import { answerQuery, mutationOf, place } from "@/test/convex";
@@ -234,5 +235,37 @@ describe("the Automations page", () => {
     expect(screen.getByRole("navigation", { name: "Pages of automations" })).toHaveTextContent(
       "Total 30",
     );
+  });
+});
+
+describe("ready-mades for what the team makes", () => {
+  test("offers the ones the team has not made yet, each opening its preview", () => {
+    const master = STARTERS.find((starter) => starter.id === "podcast-master")!;
+    answerQuery(api.storyboards.contentGoals.get, {
+      kinds: ["podcast"],
+      apps: [],
+      answered: true,
+      canEdit: true,
+    });
+    show([
+      automation("a1", { name: "Episode master", trigger: master.trigger, nodes: master.nodes }),
+    ]);
+    const forYou = screen.getByRole("region", { name: "Ready-made for what you make" });
+    // The master is made already; the clips are not.
+    expect(within(forYou).queryByText("Podcast Master And Transcript")).toBeNull();
+    expect(
+      within(forYou).getByRole("link", { name: /Clips That Follow The Speaker/ }),
+    ).toHaveAttribute("href", "/automations/new?template=clips-follow-speaker");
+  });
+
+  test("says nothing before the team has said what it makes", () => {
+    answerQuery(api.storyboards.contentGoals.get, {
+      kinds: [],
+      apps: [],
+      answered: false,
+      canEdit: true,
+    });
+    show([automation("a1")]);
+    expect(screen.queryByRole("region", { name: "Ready-made for what you make" })).toBeNull();
   });
 });

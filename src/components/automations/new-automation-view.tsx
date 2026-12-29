@@ -1,11 +1,11 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import type { Starter } from "@takewon/automation-core";
-import { useMutation } from "convex/react";
+import { type Starter, STARTERS, suggestedStarters } from "@takewon/automation-core";
+import { useMutation, useQuery } from "convex/react";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -25,8 +25,12 @@ export function NewAutomationView() {
   const team = useActiveTeam();
   const router = useRouter();
   const create = useMutation(api.automations.automations.create);
+  const goals = useQuery(api.storyboards.contentGoals.get, { organizationId: team.id });
+  // ?template= opens that ready-made's preview, as the Automations page links to it.
+  const templateId = useSearchParams().get("template");
+  const initial = STARTERS.find((starter) => starter.id === templateId);
   const [pending, setPending] = useState(false);
-  const [previewing, setPreviewing] = useState(false);
+  const [previewing, setPreviewing] = useState(initial !== undefined);
 
   async function onCreate(starter: Starter | null, name: string) {
     setPending(true);
@@ -61,7 +65,13 @@ export function NewAutomationView() {
       </div>
       {/* No tour starts over a preview, or over a page on its way out. */}
       <StartPageTour tourId="new-automation" ready={!pending && !previewing} />
-      <TemplateGallery disabled={pending} onPreview={setPreviewing} onCreate={onCreate} />
+      <TemplateGallery
+        disabled={pending}
+        suggested={suggestedStarters(goals?.kinds ?? [])}
+        initial={initial}
+        onPreview={setPreviewing}
+        onCreate={onCreate}
+      />
     </>
   );
 }
