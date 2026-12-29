@@ -146,6 +146,16 @@ describe("recipes", () => {
     expect(() => toRequest(crop, { ...minimalInput(crop), across: 2 })).toThrow();
   });
 
+  it("draws an on-screen ad label only when one is picked", () => {
+    const fill = getStep("recipe-blur-fill")!;
+    const filter = (extra: Record<string, unknown>) =>
+      toRequest(fill, { ...minimalInput(fill), ...extra }).filters[0].filter;
+    expect(filter({})).not.toContain("drawtext");
+    expect(filter({ on_screen_label: "#ad" })).toContain("text='#ad'");
+    expect(filter({ on_screen_label: "Paid partnership" })).toContain(":x=54:y=288");
+    expect(() => fill.input.parse({ ...minimalInput(fill), on_screen_label: "x':y" })).toThrow();
+  });
+
   it("refuses odd sizes, which H.264 cannot make", () => {
     const fill = getStep("recipe-blur-fill")!;
     expect(() => fill.input.parse({ ...minimalInput(fill), width: 1081 })).toThrow();
@@ -317,6 +327,27 @@ describe.skipIf(!hasFfmpeg)("recipes on a real FFmpeg", () => {
       "crop-small",
     );
     expect(size(small)).toBe("1080,1080");
+  });
+
+  it("writes an ad label on the fitted video when one is picked", () => {
+    const fill = getStep("recipe-blur-fill")!;
+    // The corner the label sits in, as grey levels.
+    const corner = (file: string) =>
+      execFileSync("ffmpeg", [
+        ...["-hide_banner", "-loglevel", "error", "-nostdin", "-ss", "0.5", "-i", file],
+        ...["-vf", "crop=360:200:40:270", "-frames:v", "1", "-f", "rawvideo"],
+        ...["-pix_fmt", "gray", "-"],
+      ]);
+    const input = { ...minimalInput(fill), width: 1080, height: 1920 };
+    const plain = corner(run(toRequest(fill, input), "fill-plain"));
+    const labelled = corner(
+      run(toRequest(fill, { ...input, on_screen_label: "Paid partnership" }), "fill-labelled"),
+    );
+    let changed = 0;
+    for (let at = 0; at < plain.length; at++) {
+      if (Math.abs(plain[at] - labelled[at]) > 40) changed += 1;
+    }
+    expect(changed).toBeGreaterThan(2000);
   });
 
   it("draws an audiogram's wave in full colour, on a blurred fill", () => {

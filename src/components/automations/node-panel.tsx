@@ -268,16 +268,23 @@ function MoreOptions({
   );
 }
 
+const NONE_SET: Record<string, string> = {};
+
 /** The toolkit settings of a step, split into those asked for first and the rest. */
-function useStepSettings(node: NodeContent, onChange: (patch: Partial<NodeContent>) => void) {
+function useStepSettings(
+  node: NodeContent,
+  onChange: (patch: Partial<NodeContent>) => void,
+  setByTrigger: Record<string, string>,
+) {
   const step = node.kind === "step" ? getStep(node.stepId ?? "") : undefined;
   const nodeType = nodeTypeOf(node);
   const allFields = useStepFields(node.stepId ?? "");
-  // Settings taken from the file that started the run are never filled in by hand.
-  // The saved look is picked by name from the team's looks, never typed.
+  // Settings taken from the file or the folders that started the run are never filled in
+  // by hand. The saved look is picked by name from the team's looks, never typed.
   const picksLook = node.kind === "step" && node.stepId === SAVED_LOOK_STEP;
   const fields = allFields?.filter(
-    ({ name }) => !nodeType?.fromStart?.[name] && !(picksLook && name === LOOK_SETTING),
+    ({ name }) =>
+      !nodeType?.fromStart?.[name] && !setByTrigger[name] && !(picksLook && name === LOOK_SETTING),
   );
   const [values, setValues] = useState(() => fromInput(node.input));
   const [problem, setProblem] = useState<string | null>(null);
@@ -315,6 +322,7 @@ export function NodePanel({
   before,
   startGivesFile,
   filled,
+  setByTrigger = NONE_SET,
   brand,
   music,
   onChange,
@@ -335,6 +343,8 @@ export function NodePanel({
   startGivesFile: boolean;
   /** Settings an earlier step fills in by itself, with a line saying from where. */
   filled: Record<string, string>;
+  /** Settings the trigger fills in on every run, which are never asked for here. */
+  setByTrigger?: Record<string, string>;
   /** The team's logo, colour, font and music from Settings. */
   brand: Brand;
   /** The team's music library, to pick a track from by name. */
@@ -365,6 +375,7 @@ export function NodePanel({
   const { step, fields, picksLook, values, problem, change, replace } = useStepSettings(
     node,
     onChange,
+    setByTrigger,
   );
   const [moreOpen, setMoreOpen] = useShownPart(show, node.id);
 
@@ -382,7 +393,7 @@ export function NodePanel({
   const { handled, unset } = handledFor({
     node,
     automaticField,
-    filled,
+    filled: { ...filled, ...setByTrigger },
     captions: captionStep,
     brandFields,
     brand,

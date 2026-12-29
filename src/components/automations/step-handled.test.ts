@@ -42,4 +42,18 @@ describe("what a step handles by itself", () => {
     expect(unset).toEqual(["logo"]);
     expect(handled.some((line) => line.label === "Logo")).toBe(false);
   });
+
+  test("numbered settings filled the same way share one line", () => {
+    const note = "each run takes the creator's hook takes from their hooks folder";
+    const { handled } = handledFor({
+      ...BASE,
+      node: { id: "variants_1", kind: "step", stepId: "recipe-hook-variants", input: {} },
+      filled: { hook_1_url: note, hook_2_url: note, hook_3_url: note },
+      captions: undefined,
+      required: () => false,
+    });
+    expect(handled.filter((line) => line.text.includes("hooks folder"))).toEqual([
+      { label: "Hooks", text: note },
+    ]);
+  });
 });

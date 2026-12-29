@@ -11,7 +11,7 @@ import {
 } from "@takewon/step-catalog";
 import { clipsGraph } from "./setup";
 import type { Starter, StarterCategory } from "./starters";
-import { after, step, chain, approval, IMAGE_FIRST } from "./starters-parts";
+import { after, step, chain, approval, IMAGE_FIRST, shapeStep } from "./starters-parts";
 
 /**
  * Ready-made automations that carry on from another one: each starts by itself when a run
@@ -71,9 +71,9 @@ export const FOLLOW_ONS: Starter[] = [
     trigger: after(),
     follows: ["caption-uploads", "talking-head-broll", "clip-with-end-card"],
     nodes: [
-      step("vertical_1", "recipe-blur-fill", 0, 0, { width: 1080, height: 1920 }),
-      step("square_1", "recipe-blur-fill", 0, 1, { width: 1080, height: 1080 }),
-      step("feed_1", "recipe-blur-fill", 0, 2, { width: 1080, height: 1350 }),
+      shapeStep("vertical_1", 0, 0, [1080, 1920]),
+      shapeStep("square_1", 0, 1, [1080, 1080]),
+      shapeStep("feed_1", 0, 2, [1080, 1350]),
     ],
     edges: [],
   },

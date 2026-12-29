@@ -45,6 +45,19 @@ export const AD_SHAPES: [number, number][] = [
   [1080, 1350],
   [1920, 1080],
 ];
+/** "9:16" for 1080 by 1920: the shape a step makes, for its name on the canvas. */
+function shapeName(width: number, height: number): string {
+  const divisor = (a: number, b: number): number => (b === 0 ? a : divisor(b, a % b));
+  const common = divisor(width, height);
+  return `${width / common}:${height / common}`;
+}
+
+/** Fit With A Blurred Background to one ad shape, named for it so the rows tell apart. */
+export const shapeStep = (id: string, column: number, row: number, [width, height]: number[]) => ({
+  ...step(id, "recipe-blur-fill", column, row, { width, height }),
+  label: `Fit to ${shapeName(width, height)}`,
+});
+
 /** Captions in the middle, clear of the top 14% and bottom 35% that ad buttons cover. */
 export const AD_CAPTIONS = { settings: { position: "middle_center" } };
 
@@ -57,18 +70,28 @@ export const AD_CAPTIONS = { settings: { position: "middle_center" } };
  */
 export function adFinishes(after: string, column: number) {
   const id = (name: string, row: number) => `${name}_${row + 1}`;
+  const named = (node: AutomationNode, words: string, row: number) => ({
+    ...node,
+    label: `${words} ${shapeName(...AD_SHAPES[row])}`,
+  });
   const nodes: AutomationNode[] = [
-    ...AD_SHAPES.map(([width, height], row) =>
-      step(id("shape", row), "recipe-blur-fill", column, row * 2 + 0.5, { width, height }),
+    ...AD_SHAPES.map((shape, row) => shapeStep(id("shape", row), column, row * 2 + 0.5, shape)),
+    ...AD_SHAPES.map((_, row) =>
+      named(
+        step(id("caption", row), "video-caption", column + 1, row * 2, AD_CAPTIONS),
+        "Captions",
+        row,
+      ),
     ),
     ...AD_SHAPES.map((_, row) =>
-      step(id("caption", row), "video-caption", column + 1, row * 2, AD_CAPTIONS),
+      named(step(id("music", row), VARIANT_MUSIC_STEP, column + 1, row * 2 + 1), "Music", row),
     ),
     ...AD_SHAPES.map((_, row) =>
-      step(id("music", row), VARIANT_MUSIC_STEP, column + 1, row * 2 + 1),
-    ),
-    ...AD_SHAPES.map((_, row) =>
-      step(id("caption_music", row), VARIANT_MUSIC_STEP, column + 2, row * 2),
+      named(
+        step(id("caption_music", row), VARIANT_MUSIC_STEP, column + 2, row * 2),
+        "Captions and music",
+        row,
+      ),
     ),
   ];
   const edges = AD_SHAPES.flatMap((_, row) => [
