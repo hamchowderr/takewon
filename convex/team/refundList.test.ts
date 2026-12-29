@@ -67,7 +67,7 @@ describe("the daily refund list check", () => {
     expect((await plan(t)).features).toContain("client_review");
 
     expect(await check(t)).toBe("kept");
-    expect(asked).toEqual(["https://mcp.takewon.com/licence/revocations"]);
+    expect(asked).toEqual(["https://license.takewon.com/licence/revocations"]);
     const after = await plan(t);
     expect(after.edition).toBe("community");
     expect(after.features).toEqual([]);

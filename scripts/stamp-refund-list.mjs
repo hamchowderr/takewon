@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Writes the licence service's refund list into convex/lib/releaseRefundList.ts, so a key
 // refunded before this release runs as Community in it, even offline. The list comes from
-// TAKEWON_LICENSE_SERVICE_URL (default https://mcp.takewon.com), GET /licence/revocations.
+// TAKEWON_LICENSE_SERVICE_URL (default https://license.takewon.com), GET /licence/revocations.
 // When it can't be read the release goes on without one and this prints a warning: the
 // daily check still finds refunds on copies that go online.
 //
@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 export const FILE = fileURLToPath(new URL("../convex/lib/releaseRefundList.ts", import.meta.url));
-export const DEFAULT_SERVICE = "https://mcp.takewon.com";
+export const DEFAULT_SERVICE = "https://license.takewon.com";
 
 const LIST = /^TKWR1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 

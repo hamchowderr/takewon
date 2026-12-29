@@ -23,7 +23,7 @@ import { ownsCopy } from "./licence";
  */
 
 /** takewon's licence service, where every copy asks for its free key. */
-export const DEFAULT_LICENCE_SERVICE_URL = "https://mcp.takewon.com";
+export const DEFAULT_LICENCE_SERVICE_URL = "https://license.takewon.com";
 
 async function offerRow(ctx: QueryCtx | MutationCtx) {
   return await ctx.db.query("freeKeyOffer").first();
