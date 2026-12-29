@@ -158,11 +158,30 @@ function slotKindsFor(url: string, videos: number): DeliverableKind[] {
 }
 
 /**
- * A finished run for a project hands its files to the project. One file that fits the
- * slot the run started from becomes that slot's next version, such as a captioned cut of
- * the episode. Otherwise each file fills the next empty slot it fits: pictures go to
- * thumbnails, sound to the audio slot, several videos to the shorts and one video to the
- * full video first. Files with nowhere to go stay in the run's outputs.
+ * The thumbnail slot that belongs to a video or short slot: the first thumbnail slot after
+ * it in the list, before the next video or short. "Short 1 thumbnail" for "Short 1".
+ */
+export function pairedThumbnail(
+  slots: Doc<"deliverables">[],
+  slot: Doc<"deliverables">,
+): Doc<"deliverables"> | null {
+  if (slot.kind === "thumbnail") return slot;
+  const after = slots.filter((other) => other.order > slot.order);
+  for (const other of after) {
+    if (other.kind === "thumbnail") return other;
+    if (other.kind === "video" || other.kind === "short") return null;
+  }
+  return null;
+}
+
+/**
+ * A finished run for a project hands its files to the project. A run started from one slot
+ * fills only that slot's own: one file that fits it becomes its next version, such as a
+ * captioned cut of the episode, and its first picture goes to the slot's own thumbnail, so
+ * thumbnails made for Short 1 never land in Short 3's. Otherwise each file fills the next
+ * empty slot it fits: pictures go to thumbnails, sound to the audio slot, several videos to
+ * the shorts and one video to the full video first. Files with nowhere to go stay in the
+ * run's outputs.
  */
 export async function fillProjectSlots(ctx: MutationCtx, run: Doc<"runs">): Promise<void> {
   if (!run.projectId) return;
@@ -193,13 +212,21 @@ export async function fillProjectSlots(ctx: MutationCtx, run: Doc<"runs">): Prom
   };
 
   const origin = run.deliverableId ? slots.find((slot) => slot._id === run.deliverableId) : null;
-  if (files.length === 1 && origin && fileKindOf(files[0]) && !slotProblem(origin.kind, files[0])) {
-    await put(origin, files[0]);
-    return;
+  let rest = files;
+  if (origin) {
+    // The first picture is the best pick; the others stay in the run's outputs.
+    const pictures = files.filter((url) => fileKindOf(url) === "image");
+    const thumbnail = pairedThumbnail(slots, origin);
+    if (thumbnail && pictures.length > 0) await put(thumbnail, pictures[0]!);
+    rest = files.filter((url) => fileKindOf(url) !== "image");
+    if (rest.length === 1 && fileKindOf(rest[0]!) && !slotProblem(origin.kind, rest[0]!)) {
+      await put(origin, rest[0]!);
+      return;
+    }
   }
-  const videos = files.filter((url) => fileKindOf(url) === "video").length;
+  const videos = rest.filter((url) => fileKindOf(url) === "video").length;
   const used = new Set<string>();
-  for (const url of files) {
+  for (const url of rest) {
     for (const kind of slotKindsFor(url, videos)) {
       const empty = slots.find(
         (slot) => slot.kind === kind && slot.versions.length === 0 && !used.has(slot._id),
