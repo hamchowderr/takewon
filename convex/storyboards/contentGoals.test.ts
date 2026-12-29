@@ -198,7 +198,7 @@ describe("turning on the ready-made automations that fit", () => {
       starterIds: ["clips-follow-speaker"],
     });
     const automation = await t.run((ctx) => ctx.db.get(made.automationId!));
-    expect(automation?.nodes.find((node) => node.kind === "moments")?.input.platform).toBe(
+    expect(automation?.nodes.find((node) => node.kind === "clips")?.input.platform).toBe(
       "LinkedIn",
     );
   });
@@ -213,7 +213,7 @@ describe("turning on the ready-made automations that fit", () => {
     const automationId = await owner.as.mutation(api.automations.automations.create, {
       organizationId: team,
       name: "Episode clips",
-      starterId: "clips-follow-speaker",
+      starterId: "best-clips-follow-speaker",
     });
     const automation = await t.run((ctx) => ctx.db.get(automationId));
     expect(automation?.nodes.find((node) => node.kind === "moments")?.input).toMatchObject({
@@ -230,7 +230,7 @@ describe("turning on the ready-made automations that fit", () => {
       starterId: "social-clips",
     });
     const automation = await t.run((ctx) => ctx.db.get(automationId));
-    expect(automation?.nodes.find((node) => node.kind === "moments")?.input.platform).toBe(
+    expect(automation?.nodes.find((node) => node.kind === "clips")?.input.platform).toBe(
       "Instagram Reels",
     );
   });
