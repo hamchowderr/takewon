@@ -12,8 +12,16 @@ import { connectedArgs, type Listing, withDetails } from "./files-entries";
 type Storage = ReturnType<typeof useQuery<typeof api.library.storage.get>>;
 
 /**
+ * A folder read from the bucket this recently is shown as saved, without reading it again:
+ * going back and forth between folders costs no bucket reads. Changes made here, and the
+ * Refresh button, always read it again.
+ */
+export const FRESH_FOR_MS = 60_000;
+
+/**
  * One folder of the team's storage: the last saved listing at once, the bucket's own
- * listing once read, and each file's details as soon as they are known.
+ * listing once read (only when the saved one is older than FRESH_FOR_MS, or on refresh),
+ * and each file's details as soon as they are known.
  */
 export function useFolderListing(organizationId: string, prefix: string, storage: Storage) {
   // Live, so a file's details appear as soon as they are read, without reading the folder again.
@@ -32,11 +40,12 @@ export function useFolderListing(organizationId: string, prefix: string, storage
 
   const [version, setVersion] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
-  const { loaded, setLoaded, failed } = useBucketRead(
+  const { loaded, setLoaded, failed, reading } = useBucketRead(
     organizationId,
     prefix,
     storage !== undefined && storage !== null,
     version,
+    saved === undefined ? undefined : (saved?.readAt ?? null),
   );
 
   const live = loaded?.prefix === prefix ? loaded.listing : null;
@@ -76,7 +85,7 @@ export function useFolderListing(organizationId: string, prefix: string, storage
     listing,
     live,
     // Still reading the bucket, with the last listing on screen.
-    refreshing: !live && !!saved,
+    refreshing: reading && !!listing,
     error: failed?.prefix === prefix ? failed.message : null,
     refresh: () => setVersion((current) => current + 1),
     loadMore,
@@ -84,33 +93,50 @@ export function useFolderListing(organizationId: string, prefix: string, storage
   };
 }
 
-/** Reads the folder from the bucket itself, again each time `version` changes. */
+/**
+ * Reads the folder from the bucket itself, once the saved listing's age is known: when it
+ * is older than FRESH_FOR_MS (or missing) as the folder is opened, and again each time
+ * `version` changes. `savedAt` is undefined while still loading, null when nothing is saved.
+ */
 function useBucketRead(
   organizationId: string,
   prefix: string,
   connected: boolean,
   version: number,
+  savedAt: number | null | undefined,
 ) {
   const list = useAction(api.library.files.list);
   const [loaded, setLoaded] = useState<{ prefix: string; listing: Listing } | null>(null);
   const [failed, setFailed] = useState<{ prefix: string; message: string } | null>(null);
+  const [tried, setTried] = useState<string | null>(null);
+  const now = useClock();
+  const key = `${organizationId}|${prefix}|${version}`;
+  const stale = savedAt === null || (savedAt !== undefined && now - savedAt >= FRESH_FOR_MS);
+  // Read at most once per folder and refresh: the read saves the listing, which then looks
+  // fresh, and must not start another read.
+  const wanted =
+    connected && savedAt !== undefined && (version > 0 || stale) && tried !== key ? key : null;
   useEffect(() => {
-    if (!connected) return;
-    let live = true;
+    if (!wanted) return;
     list({ organizationId, prefix })
       .then((listing) => {
-        if (!live) return;
         setLoaded({ prefix, listing });
         setFailed(null);
       })
       .catch((caught) => {
-        if (live) {
-          setFailed({ prefix, message: errorMessage(caught, "Your storage could not be read.") });
-        }
-      });
-    return () => {
-      live = false;
-    };
-  }, [connected, list, prefix, organizationId, version]);
-  return { loaded, setLoaded, failed };
+        setFailed({ prefix, message: errorMessage(caught, "Your storage could not be read.") });
+      })
+      .finally(() => setTried(wanted));
+  }, [wanted, list, prefix, organizationId]);
+  return { loaded, setLoaded, failed, reading: wanted !== null };
+}
+
+/** The time, to within 15 seconds: enough to judge a saved listing's age by. */
+function useClock() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
 }
