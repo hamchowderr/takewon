@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { PickList } from "@/components/ui/pick-list";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { useMatchTakes } from "./match-takes";

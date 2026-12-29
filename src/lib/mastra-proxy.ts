@@ -116,3 +116,27 @@ export async function forward(
     },
   });
 }
+
+/**
+ * Read several Mastra server endpoints for one request: the user is looked up and signed
+ * once, and the reads run side by side. Each answer is its JSON, or null when that read
+ * failed, so one slow or broken panel never holds up the others.
+ */
+export async function readMany<K extends string>(
+  request: Request,
+  paths: Record<K, string>,
+): Promise<Record<K, unknown> | Response> {
+  const auth = await serverHeaders(request);
+  if (auth instanceof Response) return auth;
+  const entries = await Promise.all(
+    (Object.entries(paths) as [K, string][]).map(async ([name, path]) => {
+      try {
+        const upstream = await fetch(`${SERVER_URL}${path}`, { cache: "no-store", headers: auth });
+        return [name, upstream.ok ? await upstream.json() : null] as const;
+      } catch {
+        return [name, null] as const;
+      }
+    }),
+  );
+  return Object.fromEntries(entries) as Record<K, unknown>;
+}

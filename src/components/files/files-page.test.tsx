@@ -1,5 +1,5 @@
 import { api } from "@convex/_generated/api";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { navMain } from "@/components/app-shell/app-sidebar";
@@ -70,5 +70,33 @@ describe("Files", () => {
     renderInApp(<FilesPage />);
     expect(await screen.findByText("Finished")).toBeInTheDocument();
     expect(screen.queryByText("Uploads")).not.toBeInTheDocument();
+  });
+
+  test("does not read the bucket again when the folder was read under a minute ago", async () => {
+    answerQuery(api.library.files.savedListing, {
+      folders: [{ key: "Uploads/", name: "Uploads" }],
+      files: [],
+      next: null,
+      readAt: Date.now() - 10_000,
+    });
+    const list = actionOf(api.library.files.list);
+    renderInApp(<FilesPage />);
+    expect(await screen.findByText("Uploads")).toBeInTheDocument();
+    expect(list).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
+  });
+
+  test("Refresh reads the bucket even when the saved folder is recent", async () => {
+    answerQuery(api.library.files.savedListing, {
+      folders: [{ key: "Uploads/", name: "Uploads" }],
+      files: [],
+      next: null,
+      readAt: Date.now() - 10_000,
+    });
+    const list = actionOf(api.library.files.list);
+    renderInApp(<FilesPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh" }));
+    expect(await screen.findByText("Finished")).toBeInTheDocument();
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
   });
 });

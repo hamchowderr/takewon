@@ -26,7 +26,7 @@ import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 import { AUDIENCES, type Audience, OperatorOnly } from "./operator-only";
 

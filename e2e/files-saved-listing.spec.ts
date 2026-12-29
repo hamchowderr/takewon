@@ -1,8 +1,8 @@
 import { expect, test } from "./test";
 
-// Files shows a folder as it was last read at once on the next visit and reads the
-// bucket again behind it, in a real browser against a real local backend and the
-// stand-in toolkit.
+// Files shows a folder as it was last read at once on the next visit, reads the bucket
+// again behind it when that listing is over a minute old, and on Refresh, in a real
+// browser against a real local backend and the stand-in toolkit.
 
 const stamp = Date.now().toString(36);
 const TOOLKIT = "http://127.0.0.1:8767";
@@ -55,6 +55,11 @@ test("a folder opened before shows at once on the next visit", async ({ page }) 
     });
   }
   await expect(page.locator("[aria-busy='false']")).toBeVisible();
+  // Read under a minute ago, so the bucket is not read again until Refresh is pressed.
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(page.getByRole("checkbox", { name: "Select Uploads" })).toBeVisible();
+  await expect(page.locator("[aria-busy='false']")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Refresh" })).toBeEnabled();
 
   // What automations made is in the Library, on its own tab.
   await page.goto("/library?tab=made");

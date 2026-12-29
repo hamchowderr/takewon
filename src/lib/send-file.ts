@@ -7,7 +7,7 @@ import { useAction } from "convex/react";
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo } from "react";
 import { toast } from "sonner";
 
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 import {
   beginDiskUpload,

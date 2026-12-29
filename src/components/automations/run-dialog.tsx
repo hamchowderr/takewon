@@ -24,7 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { errorMessage, formatBytes } from "@/lib/catalog";
+import { errorMessage, formatBytes } from "@/lib/format";
 import { useActiveTeam } from "@/lib/team-context";
 import { useSendFile } from "@/lib/send-file";
 import { cn } from "@/lib/utils";
