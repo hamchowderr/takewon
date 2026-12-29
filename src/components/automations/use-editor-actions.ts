@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 import { type TriggerSet } from "./editor-triggers";
 import type { Loaded } from "./use-automation-editor";

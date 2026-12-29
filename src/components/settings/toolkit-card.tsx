@@ -18,7 +18,7 @@ import {
 import { ConnectToolkitForm, FORK_REPO } from "@/components/onboarding/connect-toolkit-form";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { useActiveTeam } from "@/lib/team-context";
 import {
   AGENT_CONNECTORS,

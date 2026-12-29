@@ -8,7 +8,7 @@ import { useQuery } from "convex/react";
 import { ItemList, ItemRow, MetaLine } from "@/components/ui/item-list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RUN_TRIGGER_LABELS } from "@/lib/automations";
-import { formatDuration } from "@/lib/catalog";
+import { formatDuration } from "@/lib/format";
 import { dayAndTime, exactly } from "@/lib/when";
 
 import { RunStatusBadge } from "./run-status";

@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 /** What the page says when Discord sends the person back. */
 const RESULTS: Record<string, string> = {
