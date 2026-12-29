@@ -4,7 +4,7 @@ import { detailsKind, formatDuration, type FileDetails } from "@takewon/automati
 import { Clock, FileVideo, Film, HardDrive, Scan, Volume2, VolumeX } from "lucide-react";
 import type { ComponentType } from "react";
 
-import { formatBytes } from "@/lib/catalog";
+import { formatBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type Fact = { name: string; value: string; icon: ComponentType<{ className?: string }> };

@@ -46,6 +46,8 @@ jobs:
         env:
           FALLOW_AUDIT_BASE: ${{ github.event.pull_request.base.sha }}
       - run: pnpm build
+      # Fails when Home loads more script before it shows than its budget (scripts/first-load-budget.mjs).
+      - run: node scripts/first-load-budget.mjs
 
   # `pnpm test`, in four parts on four machines. Together they run every test `pnpm test` runs:
   # the agent's own tests (the longest part) in two halves, the other packages, and the

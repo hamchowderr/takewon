@@ -18,7 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDuration } from "@/lib/catalog";
+import { formatDuration } from "@/lib/format";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 

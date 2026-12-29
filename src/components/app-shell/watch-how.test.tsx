@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, test } from "vitest";
 
@@ -35,14 +35,15 @@ describe("Watch How", () => {
     expect(screen.queryByRole("button", { name: "Watch How" })).toBeNull();
   });
 
-  test("plays the page's first video in a dialog over the page, and closes", () => {
+  test("plays the page's first video in a dialog over the page, and closes", async () => {
     render(<Page pathname="/jobs" />);
     expect(video()).toBeNull();
     const button = screen.getByRole("button", { name: "Watch How" });
     expect(button.getAttribute("aria-haspopup")).toBe("dialog");
     fireEvent.click(button);
     const dialog = screen.getByRole("dialog", { name: "Jobs" });
-    expect(dialog.querySelector("media-controller")).toBeTruthy();
+    // The player loads when a video is first opened, not with the page.
+    await waitFor(() => expect(dialog.querySelector("media-controller")).toBeTruthy());
     expect(video()?.getAttribute("src")).toBe("https://takewon.com/watch/26-jobs.mp4");
     expect(video()?.hasAttribute("autoplay")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Close the video" }));
@@ -58,7 +59,7 @@ describe("Watch How", () => {
     expect(video()).toBeNull();
   });
 
-  test("switches to another of the page's videos", () => {
+  test("switches to another of the page's videos", async () => {
     render(<Page pathname="/automations/abc/runs/xyz" />);
     fireEvent.click(screen.getByRole("button", { name: "Watch How" }));
     const list = screen.getByRole("navigation", { name: "Videos for this page" });
@@ -67,8 +68,10 @@ describe("Watch How", () => {
     fireEvent.click(items[1]);
     expect(screen.getByRole("dialog", { name: "A Backup Plan When A Step Fails" })).toBeTruthy();
     expect(items[1].getAttribute("aria-current")).toBe("true");
-    expect(video()?.getAttribute("src")).toBe(
-      "https://takewon.com/watch/13-a-backup-plan-when-a-step-fails.mp4",
+    await waitFor(() =>
+      expect(video()?.getAttribute("src")).toBe(
+        "https://takewon.com/watch/13-a-backup-plan-when-a-step-fails.mp4",
+      ),
     );
   });
 

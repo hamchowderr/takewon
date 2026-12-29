@@ -12,7 +12,7 @@ import { WithSettingsLink } from "@/components/uploads/paste-link";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDuration } from "@/lib/catalog";
+import { formatDuration } from "@/lib/format";
 
 import { MediaPreview } from "./media-preview";
 import { StatusBadge } from "./status-badge";

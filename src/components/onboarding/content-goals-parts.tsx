@@ -13,10 +13,6 @@ import { cn } from "@/lib/utils";
 export const tile =
   "choice-tile focus-visible:ring-ring/50 flex items-center gap-3 rounded-xl p-3.5 text-left focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-60";
 
-export const posthogConfigured = Boolean(
-  process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST,
-);
-
 export type Made = {
   starterId: string;
   name: string;

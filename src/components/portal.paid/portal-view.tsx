@@ -14,7 +14,7 @@ import { SlotFile } from "@/components/projects/slot-panel";
 import { KindIcon } from "@/components/projects/slot-status";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 /** The agency's mark, asking for an uploaded logo with the portal's secret. */
 function PortalMark({ token, agency }: { token: string; agency: Agency }) {
