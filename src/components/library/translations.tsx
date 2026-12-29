@@ -28,7 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { SubtitleText } from "./transcript-files";

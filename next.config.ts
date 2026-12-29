@@ -18,6 +18,11 @@ const nextConfig: NextConfig = {
     "@takewon/style-library",
   ],
   partialPrefetching: true,
+  // Pages load only the parts of the shared packages they use: without this, one import
+  // from @takewon/automation-core brought in the whole step catalog (about 270 KB).
+  experimental: {
+    optimizePackageImports: ["@takewon/automation-core", "@takewon/step-catalog"],
+  },
   async headers() {
     return [
       // Every page but the chat apps' upload pages, which they show inside themselves.

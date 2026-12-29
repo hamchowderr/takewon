@@ -23,7 +23,7 @@ import { ItemList, ItemRow, MetaLine } from "@/components/ui/item-list";
 import { readStored, writeStored } from "@/lib/stored";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
-import { formatDuration } from "@/lib/catalog";
+import { formatDuration } from "@/lib/format";
 import { dayAndTime, exactly } from "@/lib/when";
 
 const plural = (count: number, one: string, many = `${one}s`) =>

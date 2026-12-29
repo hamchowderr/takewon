@@ -14,7 +14,7 @@ import { SlotFile } from "@/components/projects/slot-panel";
 import { KindIcon } from "@/components/projects/slot-status";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 import { PortalApprovals } from "./portal-approvals";
 

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Attachment, AttachmentPreview, Attachments } from "@/components/ai-elements/attachments";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { useSendFile } from "@/lib/send-file";
 import { useActiveTeam } from "@/lib/team-context";
 
