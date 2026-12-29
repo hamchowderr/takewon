@@ -86,7 +86,7 @@ describe("Send Me a Free Key", () => {
       sentTo: "rosa@saltwater.test",
     });
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.url).toBe("https://mcp.takewon.com/licence/register");
+    expect(calls[0]!.url).toBe("https://license.takewon.com/licence/register");
     expect(calls[0]!.body).toMatchObject({
       email: "Rosa@Saltwater.test",
       copyUrl: "https://clips.saltwater.test",
