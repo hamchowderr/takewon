@@ -42,7 +42,7 @@ export async function signForDashboard(secret: string, now = Date.now()): Promis
 }
 
 /** What the dashboard answered: its JSON, a 404, or nothing usable (not set up, unreachable, an error). */
-export type DashboardAnswer<T> =
+type DashboardAnswer<T> =
   { kind: "ok"; body: T } | { kind: "not-found" } | { kind: "unavailable"; error?: unknown };
 
 /**

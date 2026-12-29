@@ -10,13 +10,12 @@ const env = vi.hoisted(() => ({
 vi.mock("../../src/lib/env", () => ({ env }));
 
 import { TURN_USER_KEY } from "../../src/mastra/lib/turn-user";
+import { convexSiteUrl, signForDashboard } from "../../src/mastra/takewon/dashboard-site";
 import { forgetSessions, sessionOf } from "../../src/mastra/takewon/session-store";
 import {
   asTheWriter,
-  convexSiteUrl,
   linkCodeIn,
   slackRefusal,
-  signForDashboard,
   type SlackPerson,
   teamIdOfBody,
   useSlackDashboardForTests,
