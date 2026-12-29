@@ -153,7 +153,15 @@ describe("saving the style board", () => {
     });
     await owner.as.mutation(api.style.styleSetup.apply, {
       organizationId: id,
-      brand: { logo: "https://example.com/icon.svg", color: "#E4572E", font: "Lato" },
+      brand: {
+        logo: "https://example.com/icon.svg",
+        color: "#E4572E",
+        accent: "#FFB400",
+        background: "#FFFFFF",
+        text: "#111111",
+        heading: "Oswald",
+        body: "Lato",
+      },
       captionStyle: { name: "Example Studio brand", look },
       motion: { preset: "bold-hook", busy: "busy", handle: "@examplestudio" },
     });
@@ -168,8 +176,16 @@ describe("saving the style board", () => {
     expect(brandOfKit(kit)).toEqual({
       logo: "https://example.com/icon.svg",
       color: "#E4572E",
-      font: "Lato",
+      font: "Oswald",
     });
+    // Every colour and font on the board reaches the kit.
+    expect(kit.colors).toEqual({
+      primary: "#E4572E",
+      accent: "#FFB400",
+      background: "#FFFFFF",
+      text: "#111111",
+    });
+    expect(kit.fonts).toEqual({ heading: "Oswald", body: "Lato" });
     expect(settings?.captions?.styles.map((style) => style.name)).toEqual(["Example Studio brand"]);
     expect(settings?.captions?.byShape).toEqual({
       vertical: "Example Studio brand",
