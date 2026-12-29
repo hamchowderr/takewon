@@ -1,5 +1,5 @@
 import { api } from "@convex/_generated/api";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { barTitle } from "@/components/app-shell/app-shell";
@@ -177,6 +177,22 @@ describe("Get Help", () => {
     );
     expect(screen.getByRole("link", { name: /Webhook Reference/ }).getAttribute("href")).toMatch(
       /docs\/webhooks\.md$/,
+    );
+  });
+
+  test("says takewon runs on your own computer or server, with the guide and the licence", () => {
+    place.pathname = "/help";
+    place.search = "";
+    answerQuery(api.team.support.mine, []);
+    renderInApp(<HelpView />);
+    const section = screen.getByRole("region", { name: "Running takewon Yourself" });
+    expect(within(section).getByRole("link", { name: /Self-Hosting Guide/ })).toHaveAttribute(
+      "href",
+      "https://github.com/hamchowderr/takewon/blob/main/docs/self-hosting.md",
+    );
+    expect(within(section).getByRole("link", { name: /The Licence/ })).toHaveAttribute(
+      "href",
+      "https://github.com/hamchowderr/takewon/blob/main/docs/licensing.md",
     );
   });
 

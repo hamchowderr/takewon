@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveTeam } from "@/lib/team-context";
 
 import { OtherWays, Topics, YourQuestions } from "./help-home";
+import { RunItYourself } from "./run-it-yourself";
 import { NewRequest, RequestConversation } from "./help-request";
 
 export { describeBrowser } from "./help-parts";
@@ -116,6 +117,8 @@ export function HelpView() {
       <Topics onPick={ask} />
 
       <OtherWays email={contact?.email ?? null} />
+
+      <RunItYourself />
     </div>
   );
 }
