@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 
 /** What a drive's `forAutomation` query says about one automation's send. */
 type DriveSendState = {

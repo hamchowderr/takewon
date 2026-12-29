@@ -23,7 +23,8 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { nodeTitle, RUN_TRIGGER_LABELS } from "@/lib/automations";
-import { errorMessage, stepTitle } from "@/lib/catalog";
+import { stepTitle } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { useActiveTeam } from "@/lib/team-context";
 
 import { MediaPreview, OutputNamesProvider } from "@/components/jobs/media-preview";

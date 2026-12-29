@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatBytes } from "@/lib/catalog";
+import { formatBytes } from "@/lib/format";
 import { when } from "./meeting-recordings";
 
 type Standing = "new" | "brought" | "duplicate";

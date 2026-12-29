@@ -18,7 +18,7 @@ import {
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { FolderRow, MetaLine } from "@/components/ui/item-list";
 import { Input } from "@/components/ui/input";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { dayAndTime, dayOf, exactly } from "@/lib/when";
 
 import type { Folder } from "./automation-row";

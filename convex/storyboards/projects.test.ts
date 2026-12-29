@@ -473,6 +473,38 @@ describe("automations and projects", () => {
     ]);
   });
 
+  test("thumbnails made from a short go to that short's own thumbnail, one only", async () => {
+    const { t, dev, projectId, slot } = await podcast();
+    const automationId = await waitingFor(t, "unused", "nobody", {
+      kind: "slot",
+      status: "approved",
+      slotKind: "any",
+    });
+    const team = (await dev.as.query(api.storyboards.projects.get, { projectId }))!.organizationId;
+    await t.run((ctx) => ctx.db.patch(automationId, { organizationId: team, enabled: false }));
+    const pictures = [1, 2, 3].map((at) => `https://files.example/thumb-${at}.png`);
+    const runFrom = async (label: string) => {
+      const deliverableId = slot(label)._id;
+      await dev.as.mutation(api.storyboards.projects.addVersion, { deliverableId, url: VIDEO });
+      const runId = await dev.as.mutation(api.storyboards.projects.runOnSlot, {
+        deliverableId,
+        automationId,
+      });
+      await finish(t, runId, pictures);
+    };
+    await runFrom("Full episode");
+    await runFrom("Short 2");
+
+    const project = (await dev.as.query(api.storyboards.projects.get, { projectId }))!;
+    const shown = Object.fromEntries(project.slots.map((entry) => [entry.label, entry]));
+    expect(shown["Episode thumbnail"]).toMatchObject({ url: pictures[0], versions: 1 });
+    expect(shown["Short 2 thumbnail"]).toMatchObject({ url: pictures[0], versions: 1 });
+    // The other shorts' thumbnails stay empty for their own runs.
+    for (const other of ["Short 1 thumbnail", "Short 3 thumbnail", "Short 4 thumbnail"]) {
+      expect(shown[other]?.versions ?? 0).toBe(0);
+    }
+  });
+
   test("one file that fits the slot a run started from becomes its next version", async () => {
     const { t, dev, projectId, slot } = await podcast();
     const automationId = await waitingFor(t, "unused", "nobody", {

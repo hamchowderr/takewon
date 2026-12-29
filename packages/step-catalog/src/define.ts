@@ -227,6 +227,36 @@ export function userInputSchema(step: StepDefinition): z.ZodObject {
   return z.object(shape);
 }
 
+/**
+ * A step's settings that do not fit it, in plain words naming the setting: "The step still
+ * needs an opening line, such as a question or a bold claim. Open the automation and fill
+ * it in." for one left empty, rather than the schema's own wording.
+ */
+export function inputProblem(
+  step: StepDefinition,
+  issues: readonly { path: readonly PropertyKey[]; message: string }[],
+  input: Record<string, unknown>,
+): string {
+  const issue = issues[0];
+  if (!issue) return "The step's settings do not fit it.";
+  const name = String(issue.path[0] ?? "");
+  const field = userInputSchema(step).shape[name] as { description?: string } | undefined;
+  const what = firstSentence(field?.description ?? name.replaceAll("_", " "));
+  const value = input[name];
+  if (name && (value === undefined || value === null || value === "")) {
+    return `${step.title} still needs ${lowerFirst(what)}. Open the automation and fill it in.`;
+  }
+  return name ? `${step.title}: ${what}: ${issue.message}` : `${step.title}: ${issue.message}`;
+}
+
+function firstSentence(text: string): string {
+  return text.split(/\.(\s|$)/)[0]!.trim();
+}
+
+function lowerFirst(text: string): string {
+  return /^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+}
+
 /** JSON Schema for building a form or describing the step to a model. */
 export function userInputJsonSchema(step: StepDefinition) {
   const shape = { ...userInputSchema(step).shape };

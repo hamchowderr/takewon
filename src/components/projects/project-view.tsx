@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { StartPageTour } from "@/components/tours/page-tour";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { errorMessage } from "@/lib/catalog";
+import { errorMessage } from "@/lib/format";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
