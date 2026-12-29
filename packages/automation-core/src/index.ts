@@ -27,6 +27,7 @@ export * from "./wiring";
 export * from "./brand";
 export * from "./broll";
 export * from "./details";
+export * from "./upload-rule";
 export * from "./logic";
 export * from "./send";
 export * from "./join";

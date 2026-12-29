@@ -319,7 +319,9 @@ export function TriggerPanel({
         </Field>
       )}
 
-      {trigger.kind === "upload" && <UploadTriggerFields trigger={trigger} onChange={onChange} />}
+      {trigger.kind === "upload" && (
+        <UploadTriggerFields trigger={trigger} onChange={onChange} automationId={automationId} />
+      )}
 
       {trigger.kind === "schedule" && (
         <ScheduleFields

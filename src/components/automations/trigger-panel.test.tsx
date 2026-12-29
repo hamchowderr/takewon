@@ -383,3 +383,56 @@ describe("the upload trigger's sources", () => {
     expect(within(row("Dropbox")).getByText("Not set up on this dashboard")).toBeTruthy();
   });
 });
+
+describe("the upload trigger's rules", () => {
+  const panel = (trigger: Parameters<typeof TriggerPanel>[0]["trigger"]) => {
+    const onChange = vi.fn();
+    renderInApp(
+      <TriggerPanel trigger={trigger} onChange={onChange} automationId="mine" hookToken="t" />,
+    );
+    return onChange;
+  };
+
+  test("names another automation on every upload and asks for a rule", () => {
+    answerQuery(api.automations.automations.runOnUpload, [
+      { _id: "mine", name: "Lesson recap", fileTypes: ["video"], everyUpload: true },
+      { _id: "other", name: "Coaching Session Pack", fileTypes: ["any"], everyUpload: true },
+      { _id: "ruled", name: "Shorts", fileTypes: ["video"], everyUpload: false },
+    ]);
+    panel({ kind: "upload", fileType: "video" });
+    const shared = screen.getByRole("region", { name: "Other automations on these uploads" });
+    expect(within(shared).getByText("Another automation runs on every upload")).toBeTruthy();
+    expect(
+      within(shared)
+        .getByRole("link", { name: "Change Coaching Session Pack" })
+        .getAttribute("href"),
+    ).toBe("/automations/other");
+    expect(within(shared).queryByText("Shorts")).toBeNull();
+    expect(within(shared).queryByText("Lesson recap")).toBeNull();
+  });
+
+  test("says nothing when no other automation takes the same uploads", () => {
+    answerQuery(api.automations.automations.runOnUpload, [
+      { _id: "other", name: "Audiograms", fileTypes: ["audio"], everyUpload: true },
+    ]);
+    panel({ kind: "upload", fileType: "video" });
+    expect(screen.queryByRole("region", { name: "Other automations on these uploads" })).toBeNull();
+  });
+
+  test("keeps the place and the words picked", async () => {
+    answerQuery(api.automations.automations.runOnUpload, []);
+    const user = userEvent.setup();
+    const onChange = panel({ kind: "upload", fileType: "video" });
+    await user.click(screen.getByRole("combobox", { name: "Only uploads from" }));
+    await user.click(screen.getByRole("option", { name: "Zoom" }));
+    expect(onChange).toHaveBeenLastCalledWith({ kind: "upload", fileType: "video", from: "zoom" });
+    fireEvent.change(screen.getByLabelText("Only file names with"), {
+      target: { value: "call, coaching," },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({
+      kind: "upload",
+      fileType: "video",
+      nameHas: ["call", "coaching"],
+    });
+  });
+});

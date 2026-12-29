@@ -6,6 +6,7 @@ import {
   followOnTrigger,
   isFollowOn,
   withinLength,
+  fitsUploadRule,
   OperationError,
   outline,
   STARTERS,
@@ -266,7 +267,8 @@ export function pickUpload(
     (upload) =>
       !wants ||
       ((wants.fileType === "any" || upload.contentType.split("/")[0] === wants.fileType) &&
-        withinLength(wants, upload.details)),
+        withinLength(wants, upload.details) &&
+        fitsUploadRule(wants, upload)),
   );
   if (fits.length > 0) return fits[0];
   return ready.length === 0

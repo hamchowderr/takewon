@@ -5,17 +5,23 @@ import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import type { Trigger } from "@/lib/automations";
 
+import { UploadRules } from "./upload-rules";
 import { UploadSources } from "./upload-sources";
 
 type UploadTrigger = Extract<Trigger, { kind: "upload" }>;
 
-/** An upload trigger's own settings: run by itself or ask, how long, and where files come from. */
+/**
+ * An upload trigger's own settings: run by itself or ask, how long, which uploads, and
+ * where files come from.
+ */
 export function UploadTriggerFields({
   trigger,
   onChange,
+  automationId,
 }: {
   trigger: UploadTrigger;
   onChange: (trigger: Trigger) => void;
+  automationId: string;
 }) {
   return (
     <>
@@ -73,6 +79,7 @@ export function UploadTriggerFields({
         </Field>
       )}
 
+      <UploadRules trigger={trigger} onChange={onChange} automationId={automationId} />
       <UploadSources />
     </>
   );
