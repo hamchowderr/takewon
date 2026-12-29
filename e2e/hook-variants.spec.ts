@@ -1,4 +1,5 @@
 import { expect, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // Hook variants and length cuts in a real browser: they sit together in the one list of
 // ready-mades, and UGC Ad Variants opens as variants, length cuts, three ad shapes,
@@ -53,6 +54,7 @@ test("UGC Ad Variants opens as variants, cuts, shapes and captions, with its tak
   await pause(2500);
 
   await variants.getByText("UGC Ad Variants", { exact: true }).click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   // Variants, length cuts, three shapes and a captioned copy of each, then each of those
   // again with the team's music under it.
@@ -118,6 +120,7 @@ test("UGC Ad Variants From Creator Folders starts by itself from each creator's 
   await page.getByRole("button", { name: /^Hooks, lengths and ad variants \d+$/ }).click();
   const variants = page.getByRole("region", { name: /^Hooks, lengths and ad variants/ });
   await variants.getByText("UGC Ad Variants From Creator Folders", { exact: true }).click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await expect(page.locator(".react-flow__node-step")).toHaveCount(15);
   await pause(1500);

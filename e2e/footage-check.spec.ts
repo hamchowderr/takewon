@@ -1,4 +1,5 @@
 import { expect, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // Check Footage in a real browser against a real backend: both UGC ready-mades that start
 // from creators' folders check every take first, the step says what it wants and what it
@@ -39,6 +40,7 @@ test("checks creator footage before editing", async ({ page }) => {
   await expect(page.getByText(/every take is checked \(vertical, sharp enough/)).toBeVisible();
   await pause(2000);
   await page.getByText("UGC Ad Variants From Creator Folders", { exact: true }).click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const check = page.locator(".react-flow__node-step").filter({ hasText: "Check Footage" });
   await expect(check).toContainText("Vertical, stops on a problem");
@@ -66,6 +68,7 @@ test("checks creator footage before editing", async ({ page }) => {
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.getByRole("button", { name: "Add step" }).click();
   await page.getByLabel("Search steps").fill("footage");
