@@ -1,8 +1,7 @@
 "use client";
 
 import { KINDS, STATUSES } from "@convex/lib/packages";
-import { Check, Copy, Plus, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { Plus, Trash2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -15,11 +14,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { hookUrl, type Trigger, TRIGGER_LABELS, type TriggerKind } from "@/lib/automations";
+import { type Trigger, TRIGGER_LABELS, type TriggerKind } from "@/lib/automations";
 
 import { AutomationPicker } from "./automation-picker";
 import { RunsAtOnce } from "./runs-at-once";
 import { UploadTriggerFields } from "./upload-trigger";
+import { WebhookTriggerFields } from "./webhook-trigger";
 
 import { TimeZonePicker, zoneCity } from "./time-zone-picker";
 import { LocalFolder } from "./local-folder";
@@ -67,25 +67,6 @@ function defaultFor(kind: TriggerKind): Trigger {
   return { kind: kind as "manual" | "webhook" };
 }
 
-function CopyButton({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      onClick={async () => {
-        await navigator.clipboard.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1500);
-      }}
-    >
-      {copied ? <Check /> : <Copy />}
-      {copied ? "Copied" : label}
-    </Button>
-  );
-}
-
 function TriggerName({ kind }: { kind: TriggerKind }) {
   const Icon = TRIGGER_ICONS[kind];
   return (
@@ -126,8 +107,6 @@ export function TriggerPanel({
   /** How many of the automation's runs go at once (null: no limit); left out to hide it. */
   runsAtOnce?: number | null;
 }) {
-  const address = hookUrl(automationId, hookToken);
-
   return (
     <FieldGroup>
       <Field>
@@ -169,25 +148,7 @@ export function TriggerPanel({
       </Field>
 
       {trigger.kind === "webhook" && (
-        <Field>
-          <FieldLabel htmlFor="trigger-address">Address</FieldLabel>
-          <Input id="trigger-address" readOnly value={address} className="font-mono text-xs" />
-          <div>
-            <CopyButton text={address} label="Copy address" />
-          </div>
-          <FieldDescription>
-            Send a POST here to start a run once the automation is switched on. To hand it a file,
-            send JSON with the file&apos;s link as <code>file_url</code>, or several links as{" "}
-            <code>files</code>. Anything else you send is kept with the run. Treat the address like
-            a password.
-          </FieldDescription>
-          <FieldDescription>
-            The answer says where to read how the run went. Add <code>callback_url</code> to be sent
-            its end when it finishes, signed with the token. Send the same{" "}
-            <code>Idempotency-Key</code> header again and no second run starts. The token can go in
-            an <code>X-Takewon-Token</code> header instead of the address.
-          </FieldDescription>
-        </Field>
+        <WebhookTriggerFields automationId={automationId} hookToken={hookToken} />
       )}
 
       {trigger.kind === "finished" && (

@@ -167,6 +167,19 @@ describe("Get Help", () => {
     expect(localStorage.getItem("takewon-agent-open")).toBe("1");
   });
 
+  test("links the docs and the webhook reference", () => {
+    place.pathname = "/help";
+    place.search = "";
+    answerQuery(api.team.support.mine, []);
+    renderInApp(<HelpView />);
+    expect(screen.getByRole("link", { name: /Read the Docs/ }).getAttribute("href")).toBe(
+      "https://github.com/hamchowderr/takewon/tree/main/docs",
+    );
+    expect(screen.getByRole("link", { name: /Webhook Reference/ }).getAttribute("href")).toMatch(
+      /docs\/webhooks\.md$/,
+    );
+  });
+
   test("lists open questions with where each stands, and solved ones behind Solved", () => {
     place.pathname = "/help";
     place.search = "";

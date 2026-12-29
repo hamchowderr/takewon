@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 
-import { actionOf, answerQuery } from "@/test/convex";
+import { actionOf, answerQuery, mutationOf } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
 
 import { TriggerPanel } from "./trigger-panel";
@@ -22,6 +22,62 @@ describe("the Webhook trigger panel", () => {
     expect(screen.getByText(/Anything else you send is kept with the run/)).toBeTruthy();
     expect(document.body.textContent).not.toContain("{{");
     expect(document.body.textContent).not.toContain("trigger.body");
+  });
+});
+
+describe("the Webhook trigger's example and test call", () => {
+  const panel = () =>
+    renderInApp(
+      <TriggerPanel
+        trigger={{ kind: "webhook" }}
+        onChange={vi.fn()}
+        automationId="auto1"
+        hookToken="secret"
+      />,
+    );
+
+  test("shows a curl call to its own address and how to call it from n8n", () => {
+    panel();
+    const example = screen.getByLabelText("Example Call");
+    expect(example.textContent).toContain("curl -X POST");
+    expect(example.textContent).toContain("/automations/hook?id=auto1&token=secret");
+    expect(example.textContent).toContain("file_url");
+    expect(screen.getByText(/add an HTTP Request node/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /through MCP/ }).getAttribute("href")).toBe(
+      "/settings/integrations?tab=ai-apps",
+    );
+    expect(screen.getByRole("link", { name: /webhook reference/i }).getAttribute("href")).toMatch(
+      /docs\/webhooks\.md$/,
+    );
+  });
+
+  test("sends a test call with the typed body and links to its run", async () => {
+    const send = mutationOf(api.automations.hooks.sendTestCall);
+    send.mockResolvedValueOnce("run9");
+    const user = userEvent.setup();
+    panel();
+    const body = screen.getByLabelText("Test Call");
+    await user.clear(body);
+    fireEvent.change(body, { target: { value: '{"file_url": "https://files.example/a.mp4"}' } });
+    await user.click(screen.getByRole("button", { name: "Send test call" }));
+    expect(send).toHaveBeenCalledWith({
+      automationId: "auto1",
+      body: { file_url: "https://files.example/a.mp4" },
+    });
+    expect(
+      (await screen.findByRole("link", { name: /See the test run/ })).getAttribute("href"),
+    ).toBe("/automations/auto1/runs/run9");
+  });
+
+  test("says what is wrong when the body is not JSON, and sends nothing", async () => {
+    const send = mutationOf(api.automations.hooks.sendTestCall);
+    send.mockClear();
+    const user = userEvent.setup();
+    panel();
+    fireEvent.change(screen.getByLabelText("Test Call"), { target: { value: "{file_url:" } });
+    await user.click(screen.getByRole("button", { name: "Send test call" }));
+    expect(screen.getByText(/This is not JSON yet/)).toBeTruthy();
+    expect(send).not.toHaveBeenCalled();
   });
 });
 

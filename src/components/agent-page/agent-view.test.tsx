@@ -59,6 +59,15 @@ describe("the Agent page", () => {
     expect(screen.queryByRole("link", { name: /Open In Studio/ })).toBeNull();
   });
 
+  test("points to the AI Apps page, where Claude, Codex and n8n connect", () => {
+    hosted();
+    serve();
+    renderInApp(<AgentView />);
+    expect(screen.getByRole("link", { name: "Connect AI Apps" }).getAttribute("href")).toBe(
+      "/settings/integrations?tab=ai-apps",
+    );
+  });
+
   test("an owner publishes the draft with a note", async () => {
     hosted();
     serve();
