@@ -6,7 +6,7 @@ import { type Starter, suggestedStarters } from "@takewon/automation-core";
 import { useMutation, useQuery } from "convex/react";
 import { ChevronLeft, FolderOpen, FolderPlus, Plus, Workflow } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -28,16 +28,14 @@ import { TemplateGallery } from "./template-gallery";
 import { AutomationFolderRow, FolderDialog, type FolderDialogState } from "./automation-folders";
 import { ImportAutomation, RemoveAutomationDialog } from "./automation-dialogs";
 import { AutomationRow } from "./automation-row";
+import { useCreateAutomation } from "./use-create-automation";
 import { WaitingApprovals } from "./waiting-approvals";
 
 export function AutomationsView() {
   const team = useActiveTeam();
-  const router = useRouter();
   const automations = useQuery(api.automations.automations.list, { organizationId: team.id });
-  const create = useMutation(api.automations.automations.create);
   const setEnabled = useMutation(api.automations.automations.setEnabled);
   const clients = useQuery(api.team.clients.list, { organizationId: team.id });
-  const goals = useQuery(api.storyboards.contentGoals.get, { organizationId: team.id });
   const teamFolders = useQuery(api.automations.automationFolders.list, { organizationId: team.id });
   const moveTo = useMutation(api.automations.automationFolders.moveAutomation);
   const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
@@ -56,23 +54,8 @@ export function AutomationsView() {
   }, [automations, folders, folderId]);
   const { shown, pager } = usePages(here, "automations");
 
-  const [pending, setPending] = useState(false);
+  const { pending, setPending, onCreate } = useCreateAutomation("push");
   const [removing, setRemoving] = useState<{ id: Id<"automations">; name: string } | null>(null);
-
-  async function onCreate(starter: Starter | null, name: string) {
-    setPending(true);
-    try {
-      const id = await create({
-        organizationId: team.id,
-        name,
-        starterId: starter?.id,
-      });
-      router.push(`/automations/${id}`, { transitionTypes: ["nav-forward"] });
-    } catch (caught) {
-      toast.error(errorMessage(caught, "The automation could not be created. Try again."));
-      setPending(false);
-    }
-  }
 
   return (
     <>
@@ -132,26 +115,7 @@ export function AutomationsView() {
       {automations === undefined ? (
         <Skeleton className="h-48 rounded-xl" />
       ) : automations.length === 0 && folders.length === 0 ? (
-        <div className="grid gap-5">
-          <div className="flex items-center gap-3">
-            <div className="bg-muted flex size-10 shrink-0 items-center justify-center rounded-lg">
-              <Workflow className="size-5" aria-hidden="true" />
-            </div>
-            <div className="grid gap-0.5">
-              <h2 className="font-medium">Start from a template</h2>
-              <p className="text-muted-foreground text-sm">
-                Pick one to see what it does and name it. Change it on the canvas, switch it on, and
-                it runs by itself.
-              </p>
-            </div>
-          </div>
-          <TemplateGallery
-            disabled={pending}
-            emptyCanvas={false}
-            suggested={suggestedStarters(goals?.kinds ?? [])}
-            onCreate={onCreate}
-          />
-        </div>
+        <FirstTemplates organizationId={team.id} disabled={pending} onCreate={onCreate} />
       ) : (
         <div className="flex flex-col gap-4">
           {folderId && !folder ? (
@@ -232,5 +196,40 @@ export function AutomationsView() {
 
       <RemoveAutomationDialog removing={removing} onClose={() => setRemoving(null)} />
     </>
+  );
+}
+
+/** A team with no automations yet starts from a template, suggested ones first. */
+function FirstTemplates({
+  organizationId,
+  disabled,
+  onCreate,
+}: {
+  organizationId: string;
+  disabled: boolean;
+  onCreate: (starter: Starter | null, name: string) => Promise<void>;
+}) {
+  const goals = useQuery(api.storyboards.contentGoals.get, { organizationId });
+  return (
+    <div className="grid gap-5">
+      <div className="flex items-center gap-3">
+        <div className="bg-muted flex size-10 shrink-0 items-center justify-center rounded-lg">
+          <Workflow className="size-5" aria-hidden="true" />
+        </div>
+        <div className="grid gap-0.5">
+          <h2 className="font-medium">Start from a template</h2>
+          <p className="text-muted-foreground text-sm">
+            Pick one to see what it does and name it. Change it on the canvas, switch it on, and it
+            runs by itself.
+          </p>
+        </div>
+      </div>
+      <TemplateGallery
+        disabled={disabled}
+        emptyCanvas={false}
+        suggested={suggestedStarters(goals?.kinds ?? [])}
+        onCreate={onCreate}
+      />
+    </div>
   );
 }
