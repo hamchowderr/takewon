@@ -11,6 +11,8 @@ import { expect, test } from "./test";
 const stamp = Date.now().toString(36);
 const SHOTS = process.env.CREATOR_SHOTS;
 
+test.use(SHOTS ? { deviceScaleFactor: 2, viewport: { width: 1440, height: 900 } } : {});
+
 const MONTHS = [
   "January",
   "February",
@@ -110,5 +112,23 @@ test("a creator's deals are kept on their page, and the team hears a week before
   ).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/Rights Ending In Inbox.png` });
   await alert.click();
+  await expect(page).toHaveURL(creatorUrl, { timeout: 30_000 });
+
+  // The Calendar shows the last day too, marked because it is within a week.
+  await page.goto("/calendar");
+  await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
+  const last = new Date();
+  last.setDate(last.getDate() + 3);
+  const shownUntil = await page.locator("[data-day]").last().getAttribute("data-day");
+  if (new Date(`${shownUntil}T23:59:59`) < last) {
+    await page.getByRole("button", { name: "Next Month" }).click();
+  }
+  const ending = page.getByRole("button", {
+    name: "Usage rights end for Ana Ruiz, for Acme, paid ads",
+  });
+  await expect(ending).toBeVisible();
+  await expect(ending).toHaveText(/Rights end: Ana Ruiz/);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/Rights Ending On The Calendar.png` });
+  await ending.click();
   await expect(page).toHaveURL(creatorUrl, { timeout: 30_000 });
 });

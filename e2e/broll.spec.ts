@@ -1,4 +1,5 @@
 import { expect, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // B-Roll in a real browser: the settings page says where footage comes from, the
 // ready-made is in the one list, and its step asks for nothing to be typed in.
@@ -36,6 +37,7 @@ test("B-Roll is set up in Settings and the ready-made needs nothing filled in", 
   await page.getByLabel("Find a ready-made automation").fill("b-roll");
   await expect(page.getByText("Clips With B-Roll", { exact: true })).toBeVisible();
   await page.getByText("Talking Head With B-Roll", { exact: true }).click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const steps = page.locator(".react-flow__node-step");
   await expect(steps).toHaveCount(2);

@@ -2,6 +2,16 @@
 
 import { FAILURE_WAY, triggersOf } from "@takewon/automation-core";
 
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { useNarrow } from "@/hooks/use-narrow";
 import { nodeTitle } from "@/lib/automations";
 
 import { StepSettings } from "./step-settings";
@@ -102,7 +112,28 @@ function SelectedTrigger({
   );
 }
 
-/** The right-hand column: the chosen step's or trigger's settings. */
+/** What is chosen: its settings, or the trigger's. */
+function SelectedSettings({
+  editor,
+  automation,
+  selected,
+}: {
+  editor: EditorState;
+  automation: Loaded;
+  selected: Selected;
+}) {
+  return selected.type === "step" ? (
+    <SelectedStep editor={editor} automation={automation} selected={selected} />
+  ) : (
+    <SelectedTrigger editor={editor} automation={automation} id={selected.id} />
+  );
+}
+
+/**
+ * The chosen step's or trigger's settings: a column beside the canvas on a wide screen,
+ * and a sheet that rises from the bottom on a phone or a narrow window, where a column
+ * under the canvas would open out of sight. Closing the sheet lets go of the step.
+ */
 export function SelectedPanel({
   editor,
   automation,
@@ -112,6 +143,43 @@ export function SelectedPanel({
   automation: Loaded;
   selected: Selected;
 }) {
+  const narrow = useNarrow();
+  if (narrow) {
+    const letGo = () =>
+      editor.setNodes((current) =>
+        current.map((node) => (node.selected ? { ...node, selected: false } : node)),
+      );
+    return (
+      <Sheet open onOpenChange={(open) => !open && letGo()}>
+        <SheetContent
+          side="bottom"
+          showCloseButton={false}
+          className="max-h-[85svh] gap-0 rounded-t-2xl"
+          data-testid="step-sheet"
+        >
+          <SheetHeader className="flex-row items-center justify-between gap-3 pb-2">
+            <SheetTitle>
+              {selected.type === "step" ? "Step settings" : "Trigger settings"}
+            </SheetTitle>
+            <SheetDescription className="sr-only">
+              Change how this part of the automation works.
+            </SheetDescription>
+            <SheetClose asChild>
+              <Button type="button" variant="ghost">
+                Done
+              </Button>
+            </SheetClose>
+          </SheetHeader>
+          <aside
+            aria-label="Settings for this step"
+            className="min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-4"
+          >
+            <SelectedSettings editor={editor} automation={automation} selected={selected} />
+          </aside>
+        </SheetContent>
+      </Sheet>
+    );
+  }
   return (
     <aside
       aria-label="Settings for this step"
@@ -121,11 +189,7 @@ export function SelectedPanel({
           from the settings instead of pushing them past the column's edge. Nothing
           here ever scrolls sideways. */}
       <div className="h-full overflow-x-hidden overflow-y-auto overscroll-contain p-4 lg:w-[22rem]">
-        {selected.type === "step" ? (
-          <SelectedStep editor={editor} automation={automation} selected={selected} />
-        ) : (
-          <SelectedTrigger editor={editor} automation={automation} id={selected.id} />
-        )}
+        <SelectedSettings editor={editor} automation={automation} selected={selected} />
       </div>
     </aside>
   );

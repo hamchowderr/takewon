@@ -137,3 +137,33 @@ export function lastNodeIds(
   );
   return new Set(nodeIds.filter((id) => !feeding.has(id)));
 }
+
+/** How close a phone's canvas is drawn: near full size, so each step's name can be read. */
+export const PHONE_ZOOM = 0.9;
+
+/**
+ * Where the canvas looks. A wide screen fits the whole automation in view. A phone would
+ * shrink a long automation until no name could be read, so it shows the first step near
+ * full size at the left, with the next one peeking in at the right edge to swipe to.
+ */
+export function canvasFit<T extends object>(
+  fit: T,
+  phone: boolean,
+  nodes: { id: string; position: { x: number }; hidden?: boolean }[],
+) {
+  if (!phone) return fit;
+  const first = nodes
+    .filter((node) => !node.hidden)
+    .reduce<(typeof nodes)[number] | undefined>(
+      (left, node) => (!left || node.position.x < left.position.x ? node : left),
+      undefined,
+    );
+  if (!first) return fit;
+  return {
+    ...fit,
+    nodes: [{ id: first.id }],
+    minZoom: PHONE_ZOOM,
+    maxZoom: PHONE_ZOOM,
+    padding: { left: "16px", right: "50%", top: "40px", bottom: "90px" },
+  };
+}

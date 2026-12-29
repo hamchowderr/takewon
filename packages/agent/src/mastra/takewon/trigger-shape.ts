@@ -25,6 +25,10 @@ const TRIGGERS = {
     fileType,
     minSeconds: z.number().optional(),
     maxSeconds: z.number().optional(),
+    from: z
+      .enum(["zoom", "microsoft", "google_meet", "google_drive", "dropbox", "onedrive", "here"])
+      .optional(),
+    nameHas: z.array(z.string()).optional(),
   }),
   folder: z.object({
     kind: z.literal("folder"),

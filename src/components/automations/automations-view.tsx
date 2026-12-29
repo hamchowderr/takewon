@@ -2,7 +2,7 @@
 
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { type Starter } from "@takewon/automation-core";
+import { type Starter, suggestedStarters } from "@takewon/automation-core";
 import { useMutation, useQuery } from "convex/react";
 import { ChevronLeft, FolderOpen, FolderPlus, Plus, Workflow } from "lucide-react";
 import Link from "next/link";
@@ -18,9 +18,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import { errorMessage } from "@/lib/catalog";
 
+import { switchedSentence } from "@/lib/automations";
 import { useActiveTeam } from "@/lib/team-context";
 
 import { TeamFollowOns } from "./follow-ons";
+import { SuggestedTemplates } from "./suggested-templates";
 
 import { TemplateGallery } from "./template-gallery";
 import { AutomationFolderRow, FolderDialog, type FolderDialogState } from "./automation-folders";
@@ -35,6 +37,7 @@ export function AutomationsView() {
   const create = useMutation(api.automations.automations.create);
   const setEnabled = useMutation(api.automations.automations.setEnabled);
   const clients = useQuery(api.team.clients.list, { organizationId: team.id });
+  const goals = useQuery(api.storyboards.contentGoals.get, { organizationId: team.id });
   const teamFolders = useQuery(api.automations.automationFolders.list, { organizationId: team.id });
   const workflows = useQuery(api.automations.workflows.list, { organizationId: team.id });
   const moveTo = useMutation(api.automations.automationFolders.moveAutomation);
@@ -57,12 +60,12 @@ export function AutomationsView() {
   const [pending, setPending] = useState(false);
   const [removing, setRemoving] = useState<{ id: Id<"automations">; name: string } | null>(null);
 
-  async function onPick(starter: Starter | null) {
+  async function onCreate(starter: Starter | null, name: string) {
     setPending(true);
     try {
       const id = await create({
         organizationId: team.id,
-        name: starter?.name ?? "New automation",
+        name,
         starterId: starter?.id,
       });
       router.push(`/automations/${id}`, { transitionTypes: ["nav-forward"] });
@@ -138,12 +141,17 @@ export function AutomationsView() {
             <div className="grid gap-0.5">
               <h2 className="font-medium">Start from a template</h2>
               <p className="text-muted-foreground text-sm">
-                Pick one to open it on the canvas. Change it there, switch it on, and it runs by
-                itself.
+                Pick one to see what it does and name it. Change it on the canvas, switch it on, and
+                it runs by itself.
               </p>
             </div>
           </div>
-          <TemplateGallery disabled={pending} emptyCanvas={false} onPick={onPick} />
+          <TemplateGallery
+            disabled={pending}
+            emptyCanvas={false}
+            suggested={suggestedStarters(goals?.kinds ?? [])}
+            onCreate={onCreate}
+          />
         </div>
       ) : (
         <div className="flex flex-col gap-4">
@@ -194,6 +202,7 @@ export function AutomationsView() {
                   onSwitch={async (enabled) => {
                     try {
                       await setEnabled({ automationId: automation._id, enabled });
+                      toast.success(switchedSentence(automation.name, automation.trigger, enabled));
                     } catch (caught) {
                       toast.error(errorMessage(caught, "It could not be switched on."));
                     }
@@ -213,6 +222,7 @@ export function AutomationsView() {
             </ItemList>
           )}
           <Pager {...pager} noun="automations" />
+          {!folder && <SuggestedTemplates organizationId={team.id} automations={automations} />}
           {/* Templates that follow on from the ones the team has, moved here from Home. */}
           {!folder && <TeamFollowOns organizationId={team.id} />}
         </div>

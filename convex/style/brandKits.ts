@@ -1,3 +1,4 @@
+import { BUILT_IN_BY_SHAPE, BUILT_IN_STYLES } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, query, type QueryCtx } from "../_generated/server";
@@ -17,7 +18,7 @@ import {
   teamKit,
   writeKit,
 } from "../lib/brandKits";
-import { checkKitPicks } from "../lib/kitPicks";
+import { captionSetupForWork, checkKitPicks, moveTeamCaptionKit } from "../lib/kitPicks";
 import { membersOf } from "../lib/members";
 import { brandKitValidator } from "../tables/validators";
 
@@ -101,6 +102,12 @@ export const get = query({
   },
   handler: async (ctx, args) => {
     const { role, userId } = await requireMember(ctx, args.organizationId);
+    // The team's caption look (lib/captions.ts), which a kit without its own pick uses.
+    const captions = {
+      setup: await captionSetupForWork(ctx, { organizationId: args.organizationId }),
+      builtIn: BUILT_IN_STYLES,
+      builtInByShape: BUILT_IN_BY_SHAPE,
+    };
     if (args.mine) {
       const finished = await resolveBrandKit(ctx, {
         organizationId: args.organizationId,
@@ -116,6 +123,7 @@ export const get = query({
         team: await teamKit(ctx, args.organizationId),
         // What lower thirds show when the kit leaves the name or title empty.
         onCamera: await personOnCamera(ctx, args.organizationId, userId),
+        captions,
         canEdit: true,
       };
     }
@@ -138,6 +146,7 @@ export const get = query({
       sources: finished.sources,
       team: client ? await teamKit(ctx, args.organizationId) : null,
       onCamera: null,
+      captions,
       // A client's kit is changed like the rest of the client: by anyone on the team.
       canEdit: client ? true : MANAGER_ROLES.includes(role),
     };
@@ -183,6 +192,8 @@ export const save = mutation({
     const kit = await checkedKit(ctx, args.organizationId, input, saved);
     await checkKitPicks(ctx, args.organizationId, kit, saved);
     await writeKit(ctx, args.organizationId, owner, kit, userId);
+    // The team's caption look is kept in one place: a kit picked here moves into it.
+    if (owner === TEAM_OWNER) await moveTeamCaptionKit(ctx, args.organizationId, userId);
   },
 });
 
@@ -200,6 +211,45 @@ export const picker = query({
       canUseMine: members.length > 1,
       you: userId,
       people: members.map(({ userId: id, name }) => ({ userId: id, name })),
+    };
+  },
+});
+
+/**
+ * The caption look an automation's runs get, for its caption steps: the team's, or the one
+ * picked in the brand kit of the client (or the person) it is for. Null when the
+ * automation is gone or is another team's.
+ */
+export const captionsFor = query({
+  args: { organizationId: v.string(), automationId: v.id("automations") },
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.organizationId);
+    const automation = await ctx.db.get(args.automationId);
+    if (!automation || automation.organizationId !== args.organizationId) return null;
+    const work = {
+      organizationId: args.organizationId,
+      clientId: automation.clientId ?? null,
+      brandUserId: automation.clientId ? null : (automation.brandUserId ?? null),
+    };
+    const client = work.clientId ? await ctx.db.get(work.clientId) : null;
+    const team = await teamKit(ctx, args.organizationId);
+    const finished = await resolveBrandKit(ctx, {
+      organizationId: args.organizationId,
+      clientId: work.clientId,
+      asUserId: work.brandUserId,
+    });
+    // Whose brand kit picked the look: a client's or a person's own pick, else the team's.
+    const ownPick =
+      finished.kit.kits?.captions && finished.kit.kits.captions !== team.kits?.captions;
+    return {
+      setup: await captionSetupForWork(ctx, work),
+      builtIn: BUILT_IN_STYLES,
+      builtInByShape: BUILT_IN_BY_SHAPE,
+      from: ownPick
+        ? client
+          ? { kind: "client" as const, name: client.name, clientId: client._id }
+          : { kind: "person" as const }
+        : { kind: "team" as const },
     };
   },
 });
