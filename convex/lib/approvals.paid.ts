@@ -32,7 +32,8 @@ export function approvalView(
     decideBy: step.decideBy ?? null,
     // What happens when the time is up.
     whenTimeUp: node ? approvalSettings(node.input).whenTimeUp : "reject",
-    decidedBy: nameOf(step.decidedBy),
+    decidedBy:
+      nameOf(step.decidedBy) ?? (step.decidedByClient ? `${step.decidedByClient} (client)` : null),
     decidedAutomatically: step.decidedAutomatically ?? false,
   };
 }

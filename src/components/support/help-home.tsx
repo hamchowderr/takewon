@@ -1,12 +1,13 @@
 "use client";
 
 import { SUPPORT_CATEGORIES, type SupportCategory } from "@convex/lib/supportCategories";
-import { ArrowRight, Bot, type LucideIcon, Mail, PlayCircle } from "lucide-react";
+import { ArrowRight, BookOpen, Bot, type LucideIcon, Mail, PlayCircle } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { LIST_ROW_LINK, LIST_ROWS } from "@/components/ui/item-list";
 import { Segmented } from "@/components/ui/segmented";
 import { showAgent } from "@/lib/agent-open";
+import { DOCS_URL, WEBHOOK_REFERENCE } from "@/lib/docs-links";
 import { cn } from "@/lib/utils";
 import { EXPLAINERS, lengthOf, videoUrl } from "@/lib/watch-how";
 
@@ -200,7 +201,12 @@ export function OtherWays({ email }: { email: string | null }) {
   return (
     <section aria-labelledby="other-ways" className="grid gap-6" data-other-ways>
       <SectionHeading id="other-ways" title="Other Ways to Reach Us" />
-      <div className="grid gap-x-10 gap-y-8 sm:grid-cols-3">
+      <div
+        className={cn(
+          "grid gap-x-10 gap-y-8",
+          email ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3",
+        )}
+      >
         <Way
           icon={Bot}
           title="The Assistant"
@@ -233,6 +239,25 @@ export function OtherWays({ email }: { email: string | null }) {
           }
         >
           Short videos on every part of takewon, from your first automation to approvals.
+        </Way>
+        <Way
+          icon={BookOpen}
+          title="Docs and API"
+          action={
+            <span className="flex flex-col items-start gap-1">
+              <a href={DOCS_URL} target="_blank" rel="noopener" className={linkClass}>
+                Read the Docs
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </a>
+              <a href={WEBHOOK_REFERENCE} target="_blank" rel="noopener" className={linkClass}>
+                Webhook Reference
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </a>
+            </span>
+          }
+        >
+          How takewon works, calling an automation from another app, and connecting AI apps through
+          MCP.
         </Way>
         {email && (
           <Way

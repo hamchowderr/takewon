@@ -1,4 +1,5 @@
 import { expect, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // Clips say which platform they were made for, in a real browser against a real local
 // backend and the stand-in toolkit (real FFmpeg): a team that posts on TikTok makes an
@@ -32,6 +33,7 @@ test("a clip cut for TikTok says so everywhere it shows", async ({ page }) => {
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.getByLabel("Automation name").fill("TikTok clips");
   await page.getByRole("button", { name: "Add step" }).click();

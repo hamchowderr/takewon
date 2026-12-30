@@ -26,6 +26,9 @@ const {
  * sample values turned into blanks.
  */
 
+/** The shapes Crop to vertical makes, as width:height. */
+const CROP_SHAPES = ["9:16", "4:5", "1:1"] as const;
+
 export const recipes: StepDefinition[] = [
   recipe({
     id: "recipe-join-videos",
@@ -88,25 +91,34 @@ export const recipes: StepDefinition[] = [
     id: "recipe-crop-vertical",
     title: "Crop to vertical",
     description:
-      "Cuts a tall slice out of a wide video and scales it up for Shorts, Reels and TikTok. The defaults take the middle of a 1920 by 1080 video.",
+      "Cuts a tall slice out of a wide video and scales it up for Shorts, Reels and TikTok. The slice is as tall as the video, whatever its size, and sits in the middle unless you move it.",
     primaryInput: "video_url",
     blanks: {
       video_url: url("The wide video"),
-      crop_width: whole("Width of the slice to keep, in pixels", 2, 8000).default(608),
-      crop_height: whole("Height of the slice to keep, in pixels", 2, 8000).default(1080),
-      crop_x: whole("How far from the left the slice starts", 0, 8000).default(656),
-      crop_y: whole("How far from the top the slice starts", 0, 8000).default(0),
-      out_width: whole("Width of the finished video", 2, 8000).default(1080),
-      out_height: whole("Height of the finished video", 2, 8000).default(1920),
+      shape: z
+        .enum(CROP_SHAPES)
+        .default("9:16")
+        .describe("Shape of the finished video: 9:16 tall, 4:5 portrait or 1:1 square"),
+      across: number(
+        "Where the slice sits across the picture: 0 the left edge, 0.5 the middle, 1 the right edge",
+        0,
+        1,
+      ).default(0.5),
+      width: whole("Width of the finished video, in pixels", 2, 4000).default(1080),
     },
-    toRequest: (b) =>
-      request(
+    toRequest: (b) => {
+      const [w, h] = b.shape.split(":").map(Number);
+      // Even sides, which H.264 needs.
+      const width = Math.round(b.width / 2) * 2;
+      const height = Math.round((width * h) / w / 2) * 2;
+      return request(
         [b.video_url],
         [
-          `[0:v]crop=${b.crop_width}:${b.crop_height}:${b.crop_x}:${b.crop_y},scale=${b.out_width}:${b.out_height}[v]`,
+          `[0:v]crop=w='min(iw,ih*${w}/${h})':h='min(ih,iw*${h}/${w})':x='(iw-ow)*${b.across}':y='(ih-oh)/2',scale=${width}:${height},setsar=1[v]`,
         ],
-        [opt("-map", "[v]"), opt("-map", "0:a"), opt("-c:a", "copy")],
-      ),
+        [opt("-map", "[v]"), opt("-map", "0:a?"), opt("-c:a", "copy")],
+      );
+    },
   }),
   recipe({
     id: "recipe-frame",

@@ -10,7 +10,9 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/server";
 import { requireMember } from "../lib/authz";
+import { dayOf } from "../lib/creatorRights";
 import { teamEnabledWithTrigger, triggersOfKind } from "../lib/triggers";
+import { calendarPostStatus } from "../tables/validators";
 
 // The content calendar: posts planned for a day and time, repeating slots that queued
 // posts fill, project slots that are due, and the times scheduled automations run.
@@ -133,10 +135,48 @@ async function shownPost(ctx: QueryCtx, post: Doc<"calendarPosts">) {
     at: post.at,
     queued: post.queued,
     status: post.status,
+    postedAt: post.postedAt ?? null,
     fromSlot: post.slotId !== undefined,
     file: await fileOf(ctx, post.organizationId, post.libraryItemId),
     client: client ? { _id: client._id, name: client.name } : null,
   };
+}
+
+/**
+ * Creator deals whose usage rights end on a day between `from` and `to`, a day either
+ * side, since a deal's last day is a plain date the viewer's calendar places locally.
+ */
+async function rightsEnding(
+  ctx: QueryCtx,
+  organizationId: string,
+  from: number,
+  to: number,
+  clientId?: Id<"clients">,
+) {
+  const deals = await ctx.db
+    .query("creatorRights")
+    .withIndex("by_organization_and_endsOn", (q) =>
+      q
+        .eq("organizationId", organizationId)
+        .gte("endsOn", dayOf(from - DAY))
+        .lte("endsOn", dayOf(to + DAY)),
+    )
+    .take(MAX_POSTS);
+  const rows = [];
+  for (const deal of deals) {
+    if (clientId && deal.clientId !== clientId) continue;
+    const creator = await ctx.db.get(deal.creatorId);
+    if (!creator) continue;
+    const client = await clientOf(ctx, organizationId, deal.clientId);
+    rows.push({
+      _id: deal._id,
+      endsOn: deal.endsOn,
+      usage: deal.usage,
+      creator: { _id: creator._id, name: creator.name },
+      client: client ? { _id: client._id, name: client.name } : null,
+    });
+  }
+  return rows;
 }
 
 /** Project slots with a due date between `from` and `to`, with their project. */
@@ -254,6 +294,7 @@ export const range = query({
       openSlots: openSlots.sort((a, b) => a.at - b.at),
       runs: runs.sort((a, b) => a.at - b.at),
       repeating,
+      rights: await rightsEnding(ctx, args.organizationId, args.from, args.to, args.clientId),
     };
   },
 });
@@ -287,6 +328,25 @@ export const waiting = query({
     ).filter((slot) => slot.status !== "published");
     const deliverables = (await shownDeliverables(ctx, open, args.clientId)).slice(0, LISTED);
     return { posts, deliverables };
+  },
+});
+
+/** What went out: the posts marked posted, the latest first. */
+export const wentOut = query({
+  args: { organizationId: v.string(), clientId: v.optional(v.id("clients")) },
+  handler: async (ctx, { organizationId, clientId }) => {
+    await requireMember(ctx, organizationId);
+    const posted = ctx.db
+      .query("calendarPosts")
+      .withIndex("by_organization_and_postedAt", (q) =>
+        q.eq("organizationId", organizationId).gt("postedAt", 0),
+      )
+      .order("desc");
+    const shown = [];
+    for (const post of await posted.take(LISTED)) {
+      if (!clientId || post.clientId === clientId) shown.push(await shownPost(ctx, post));
+    }
+    return shown;
   },
 });
 
@@ -451,13 +511,16 @@ export const queuePost = mutation({
   },
 });
 
-/** Renames a post, changes where it goes, or marks it posted (by hand, for now). */
+/**
+ * Renames a post, changes where it goes, or moves it between planned, approved and posted.
+ * takewon does not post: someone posts it by hand and marks it posted here.
+ */
 export const updatePost = mutation({
   args: {
     postId: v.id("calendarPosts"),
     title: v.optional(v.string()),
     platform: v.optional(v.string()),
-    posted: v.optional(v.boolean()),
+    status: v.optional(calendarPostStatus),
   },
   handler: async (ctx, args) => {
     const { post } = await loadPost(ctx, args.postId);
@@ -469,7 +532,10 @@ export const updatePost = mutation({
       // A slot is for one platform, so the post leaves it but keeps its time.
       patch.slotId = undefined;
     }
-    if (args.posted !== undefined) patch.status = args.posted ? "posted" : "planned";
+    if (args.status !== undefined && args.status !== post.status) {
+      patch.status = args.status;
+      patch.postedAt = args.status === "posted" ? patch.updatedAt : undefined;
+    }
     await ctx.db.patch(post._id, patch);
   },
 });

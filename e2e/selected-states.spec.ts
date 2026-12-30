@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // What a picked or opened control looks like: the Schedule trigger's options in the
 // automation editor, a pick list opened, and the canvas with a step selected.
@@ -30,6 +31,7 @@ test("the Schedule trigger's options are laid out as clear choices", async ({ pa
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.getByLabel("Automation name").fill("Weekly clips");
 
