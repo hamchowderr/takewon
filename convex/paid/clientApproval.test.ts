@@ -3,7 +3,9 @@ import { describe, expect, test } from "vitest";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { startRun } from "../lib/runStart";
-import { addPerson, addTeam, backend } from "../test.setup";
+import { addPerson, addTeam, backend, licensedCopy } from "../test.setup";
+
+licensedCopy();
 
 // An Approval step that lets the client decide: the files wait in the client's portal,
 // and the client's answer there decides the step.
