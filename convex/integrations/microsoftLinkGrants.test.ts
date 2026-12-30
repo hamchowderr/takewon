@@ -34,30 +34,50 @@ describe("keptFrom", () => {
 });
 
 describe("grantsOf", () => {
-  it("is nothing when nothing was allowed", () => {
-    expect(grantsOf({}, null, 9)).toEqual({});
+  const none = { files: true, oneDrive: false, shared: false, channels: false };
+
+  it("is nothing when nothing more was allowed", () => {
+    expect(grantsOf(none, null, 9)).toEqual({
+      result: "connected",
+      fields: {
+        sharedGranted: undefined,
+        channelsGranted: undefined,
+        includeShared: undefined,
+        sharedSince: undefined,
+      },
+    });
   });
 
-  it("counts shared files from now when first allowed", () => {
-    expect(grantsOf({ shared: true, channels: true }, null, 9)).toEqual({
-      sharedGranted: true,
-      channelsGranted: true,
-      includeShared: true,
-      sharedSince: 9,
+  it("an account that allowed shared files before connects with them off", () => {
+    const { result, fields } = grantsOf({ ...none, shared: true }, null, 9);
+    expect(result).toBe("connected");
+    expect(fields).toMatchObject({ sharedGranted: true, includeShared: undefined });
+  });
+
+  it("switches shared files on from now when the same account first allows them", () => {
+    const fresh = { ...old, sharedGranted: undefined, channelsGranted: undefined };
+    const off = { ...fresh, includeShared: undefined } as Doc<"microsoftConnections">;
+    expect(grantsOf({ ...none, shared: true }, off, 9)).toEqual({
+      result: "shared",
+      fields: {
+        sharedGranted: true,
+        channelsGranted: undefined,
+        includeShared: true,
+        sharedSince: 9,
+      },
     });
+  });
+
+  it("says channels when the same account first allows them", () => {
+    const fresh = { ...old, channelsGranted: undefined } as Doc<"microsoftConnections">;
+    const grants = { ...none, shared: true, channels: true };
+    expect(grantsOf(grants, fresh, 9).result).toBe("channels");
   });
 
   it("keeps the same account's grants and when shared files started", () => {
-    expect(grantsOf({}, old, 9)).toEqual({
-      sharedGranted: true,
-      channelsGranted: true,
-      includeShared: true,
-      sharedSince: 3,
+    expect(grantsOf(none, old, 9)).toEqual({
+      result: "connected",
+      fields: { sharedGranted: true, channelsGranted: true, includeShared: true, sharedSince: 3 },
     });
-  });
-
-  it("starts shared files now when the same account had them off", () => {
-    const off = { ...old, includeShared: undefined } as Doc<"microsoftConnections">;
-    expect(grantsOf({ shared: true }, off, 9).sharedSince).toBe(9);
   });
 });

@@ -111,7 +111,8 @@ describe("linking a team's Microsoft organization", () => {
     const microsoft = await setup.t.fetch("/microsoft/callback?error=access_denied", {
       method: "GET",
     });
-    expect(microsoft.headers.get("location")).toContain("/settings/integrations/microsoft?");
+    // Microsoft 365 and OneDrive sign-ins go on to Better Auth.
+    expect(microsoft.headers.get("location")).toContain("/api/auth/callback/microsoft?");
   });
 
   test("without a bot set up, Settings says so and nothing starts", async () => {

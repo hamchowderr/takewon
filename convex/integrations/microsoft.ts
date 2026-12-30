@@ -3,8 +3,9 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type ActionCtx, action, internalAction, mutation, query } from "../_generated/server";
 import { requireMember } from "../lib/authz";
+import { attachMicrosoft } from "../lib/microsoftAttach";
 import { latestOnTeam, requireConnection, teamConnections } from "../lib/connections";
-import { decryptSecret, randomHex } from "../lib/crypto";
+import { randomHex } from "../lib/crypto";
 import { type DriveItem, pickRecording, RENEW_WATCH_MS, WATCH_MS } from "../lib/microsoft";
 import {
   GRACE_MS,
@@ -17,17 +18,12 @@ import {
   findMine,
   forgetChannels,
   graph,
-  graphBase,
   itemKey,
-  loginBase,
   mineFor,
   pastRecordingsOf,
   ready,
   recordingsIn,
-  redirectUri,
-  scopesFor,
   sharedRecordingsIn,
-  tokens,
 } from "../lib/microsoftGraph";
 
 /** What Settings shows: the viewer's own account, the team's, and what came in. */
@@ -80,51 +76,21 @@ export const forTeam = query({
 });
 
 /**
- * Starts a Microsoft sign-in from Settings and returns the address to open. With shared,
- * it also asks to read files shared with the member, and switches those on once done.
+ * Back from Microsoft: puts the Microsoft account the member just linked to their own
+ * account on this team for recordings. Says "shared" or "channels" when that sign-in
+ * newly allowed shared files or Teams channels. Returns how it went, for Settings.
  */
-export const startLink = mutation({
-  args: {
-    organizationId: v.string(),
-    shared: v.optional(v.boolean()),
-    channels: v.optional(v.boolean()),
-  },
+export const attach = action({
+  args: { organizationId: v.string() },
   returns: v.string(),
-  handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    if (!ready()) {
-      throw new ConvexError({
-        code: "not_ready",
-        message: "Microsoft 365 is not set up on this dashboard yet.",
-      });
-    }
-    const nonce = randomHex();
-    await ctx.db.insert("microsoftLinkStarts", {
-      nonce,
+  handler: async (ctx, args): Promise<string> =>
+    await attachMicrosoft(ctx, {
       organizationId: args.organizationId,
-      userId,
-      createdAt: Date.now(),
-      ...(args.shared ? { shared: true } : {}),
-      ...(args.channels ? { channels: true } : {}),
-    });
-    // Someone who already allowed shared files or channels keeps that when they sign in again.
-    const mine = await findMine(ctx, args.organizationId, userId);
-    const url = new URL(`${loginBase()}/oauth2/v2.0/authorize`);
-    url.searchParams.set("client_id", process.env.MICROSOFT_CLIENT_ID!);
-    url.searchParams.set("response_type", "code");
-    url.searchParams.set("redirect_uri", redirectUri());
-    url.searchParams.set("response_mode", "query");
-    url.searchParams.set(
-      "scope",
-      scopesFor({
-        shared: args.shared || mine?.sharedGranted,
-        channels: args.channels || mine?.channelsGranted,
-      }),
-    );
-    url.searchParams.set("state", nonce);
-    url.searchParams.set("prompt", "select_account");
-    return url.toString();
-  },
+      needs: (grants) => grants.files,
+      linker: () => ctx.runQuery(internal.integrations.microsoftLink.linker, args),
+      save: (account) =>
+        ctx.runMutation(internal.integrations.microsoftLink.saveConnection, account),
+    }),
 });
 
 /** Whether new recordings of the caller's Microsoft account come in by themselves. */
@@ -176,32 +142,12 @@ export const disconnect = mutation({
     if (!mine) return;
     await forgetChannels(ctx, mine._id);
     await ctx.db.delete(mine._id);
-    // Microsoft is asked to stop watching the OneDrive too.
-    if (mine.subscriptionId) {
-      await ctx.scheduler.runAfter(0, internal.integrations.microsoft.unwatch, {
-        subscriptionId: mine.subscriptionId,
-        refreshTokenCipher: mine.refreshTokenCipher,
+    // Microsoft is asked to stop watching the OneDrive, and the account is let go.
+    if (mine.authAccountId) {
+      await ctx.scheduler.runAfter(0, internal.integrations.microsoftAccount.letGo, {
+        authAccountId: mine.authAccountId,
+        ...(mine.subscriptionId ? { subscriptionId: mine.subscriptionId } : {}),
       });
-    }
-  },
-});
-
-export const unwatch = internalAction({
-  args: { subscriptionId: v.string(), refreshTokenCipher: v.string() },
-  handler: async (_ctx, args) => {
-    if (!ready()) return;
-    try {
-      const token = await tokens({
-        grant_type: "refresh_token",
-        refresh_token: await decryptSecret(args.refreshTokenCipher),
-      });
-      if (!token) return;
-      await fetch(`${graphBase()}/subscriptions/${encodeURIComponent(args.subscriptionId)}`, {
-        method: "DELETE",
-        headers: { authorization: `Bearer ${token.access_token}` },
-      });
-    } catch {
-      // A watch nobody renews ends by itself within 30 days.
     }
   },
 });

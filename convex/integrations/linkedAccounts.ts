@@ -28,6 +28,45 @@ async function tokenContext(ctx: ActionCtx): Promise<TokenContext> {
 /** Raised inside the lease when the service refused the sign-in itself. */
 class RenewalRefused extends Error {}
 
+/** The provider's own scopes and the account's (stored comma-separated), space-separated. */
+function scopeList(own: string[], stored: string): string {
+  return [...new Set([...own, ...stored.split(/[\s,]+/).filter(Boolean)])].join(" ");
+}
+
+/**
+ * The scopes a renewal asks for again, for services that want them (Microsoft): the
+ * provider's own and every one the account was granted.
+ */
+function renewalScope(
+  provider: { scopes: string[]; renewWithScopes?: true },
+  row: AuthAccount,
+): { extraParams?: Record<string, string> } {
+  if (!provider.renewWithScopes || !row.scope) return {};
+  return { extraParams: { scope: scopeList(provider.scopes, row.scope) } };
+}
+
+/** The new tokens as the account row stores them, encrypted. */
+async function storedTokens(
+  tokens: {
+    accessToken: string;
+    refreshToken?: string;
+    accessTokenExpiresAt?: Date;
+    refreshTokenExpiresAt?: Date;
+  },
+  context: TokenContext,
+) {
+  return {
+    accessToken: await setTokenUtil(tokens.accessToken, context),
+    ...(tokens.refreshToken
+      ? { refreshToken: await setTokenUtil(tokens.refreshToken, context) }
+      : {}),
+    accessTokenExpiresAt: tokens.accessTokenExpiresAt,
+    ...(tokens.refreshTokenExpiresAt
+      ? { refreshTokenExpiresAt: tokens.refreshTokenExpiresAt }
+      : {}),
+  };
+}
+
 /**
  * How long a service may take to answer a renewal: well under the lease, so a slow answer
  * is given up on before another call may take the account over and renew it too.
@@ -68,6 +107,7 @@ async function renewAccount(ctx: ActionCtx, row: AuthAccount, context: TokenCont
         refreshToken: await decryptOAuthToken(row.refreshToken, context),
         options: { clientId: provider.clientId, clientSecret: provider.clientSecret },
         tokenEndpoint: provider.tokenUrl,
+        ...renewalScope(provider, row),
       }),
       RENEWAL_TIMEOUT_MS,
     );
@@ -82,16 +122,11 @@ async function renewAccount(ctx: ActionCtx, row: AuthAccount, context: TokenCont
   if (!tokens.accessToken) throw new Error("No access token came back.");
   if (!(await lease.stillHeld())) throw new Error("The renewal ran past its lease.");
   const internalAdapter = (await createAuth(ctx).$context).internalAdapter;
-  await internalAdapter.updateAccount(row._id, {
-    accessToken: await setTokenUtil(tokens.accessToken, context),
-    ...(tokens.refreshToken
-      ? { refreshToken: await setTokenUtil(tokens.refreshToken, context) }
-      : {}),
-    accessTokenExpiresAt: tokens.accessTokenExpiresAt,
-    ...(tokens.refreshTokenExpiresAt
-      ? { refreshTokenExpiresAt: tokens.refreshTokenExpiresAt }
-      : {}),
-  });
+  const accessToken = tokens.accessToken;
+  await internalAdapter.updateAccount(
+    row._id,
+    await storedTokens({ ...tokens, accessToken }, context),
+  );
   return { ...tokens, accessToken: tokens.accessToken };
 }
 

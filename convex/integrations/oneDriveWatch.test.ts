@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { encryptSecret } from "../lib/crypto";
+import { addLinked } from "../lib/linkAccount.testkit";
 import { addPerson, addTeam, backend } from "../test.setup";
 import { connectToolkit } from "../test.toolkit";
 
@@ -125,7 +125,14 @@ async function setUp({ toolkit = true } = {}) {
   const team = await addTeam(t, "Salt House");
   const owner = await addPerson(t, "Jordan Lee", [team], "owner");
   if (toolkit) await connectToolkit(t, team, owner.id);
-  const refreshTokenCipher = await encryptSecret("refresh-1");
+  const authAccountId = await addLinked(t, {
+    userId: owner.id,
+    providerId: "microsoft",
+    accountId: "ms-user-jordan",
+    accessToken: "access-1",
+    refreshToken: "refresh-1",
+    scope: "offline_access,User.Read,Files.ReadWrite",
+  });
   const connectionId = await t.run((ctx) =>
     ctx.db.insert("oneDriveConnections", {
       organizationId: team,
@@ -133,9 +140,7 @@ async function setUp({ toolkit = true } = {}) {
       msUserId: "ms-user-jordan",
       email: "jordan@salthouse.test",
       name: "Jordan Lee",
-      accessTokenCipher: refreshTokenCipher,
-      refreshTokenCipher,
-      expiresAt: 0,
+      authAccountId,
       connectedAt: Date.now(),
       autoImport: true,
     }),
@@ -293,9 +298,9 @@ describe("watching a OneDrive for new files", () => {
     await owner.as.mutation(api.integrations.oneDrive.disconnect, { organizationId: team });
     const [ending] = (
       await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect())
-    ).filter((one) => one.name === "integrations/oneDriveWatch:unwatch");
+    ).filter((one) => one.name === "integrations/microsoftAccount:letGo");
     expect(ending.args[0]).toMatchObject({ subscriptionId: "sub-1" });
-    await t.action(internal.integrations.oneDriveWatch.unwatch, ending.args[0] as never);
+    await t.action(internal.integrations.microsoftAccount.letGo, ending.args[0] as never);
     expect(subscriptions.at(-1)).toMatchObject({
       method: "DELETE",
       url: `${GRAPH}/subscriptions/sub-1`,

@@ -1,23 +1,27 @@
 import { describe, expect, test } from "vitest";
-import { api, internal } from "../_generated/api";
+import { api, components, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { pickRecording, topicOf } from "../lib/microsoft";
+import { expireLinked, linkedAccounts } from "../lib/linkAccount.testkit";
+import { beginMicrosoft, microsoftBack } from "../lib/microsoftLink.testkit";
 import { addPerson, addTeam } from "../test.setup";
 import {
   LOGIN,
   GRAPH,
+  codes,
   refreshes,
+  tokenScopes,
   toolkitCalls,
   subscriptions,
   JORDAN,
   recording,
   setUp,
-  comeBack,
   connect,
+  expireMicrosoft,
   runScheduled,
   uploads,
   jobs,
-  setRefuseRefresh,
+  setRefreshAnswer,
   setFiles,
   setHasFolder,
 } from "./microsoft.testkit";
@@ -48,16 +52,19 @@ describe("reading OneDrive", () => {
 describe("connecting Microsoft 365", () => {
   test("a member signs in, Settings shows the account, and the OneDrive is watched", async () => {
     const setup = await setUp();
-    const url = await setup.owner.as.mutation(api.integrations.microsoft.startLink, {
-      organizationId: setup.team,
-    });
-    const start = new URL(url);
+    const begun = await beginMicrosoft(setup.t, setup.owner, "microsoft");
+    const start = new URL(begun.url);
     expect(start.origin + start.pathname).toBe(`${LOGIN}/oauth2/v2.0/authorize`);
     expect(start.searchParams.get("client_id")).toBe("ms-client-id");
     expect(start.searchParams.get("redirect_uri")).toBe("https://site.test/microsoft/callback");
-    expect(start.searchParams.get("scope")).toBe("offline_access User.Read Files.Read");
+    expect(start.searchParams.get("prompt")).toBe("select_account");
+    expect(new Set(start.searchParams.get("scope")?.split(" "))).toEqual(
+      new Set(["Files.Read", "offline_access", "User.Read"]),
+    );
 
-    expect(await comeBack(setup.t, url, "c1", JORDAN)).toBe("connected");
+    codes.c1 = JORDAN;
+    const back = { person: setup.owner, team: setup.team, service: "microsoft" as const };
+    expect(await microsoftBack(setup.t, begun, { ...back, query: "code=c1" })).toBe("connected");
     await runScheduled(setup.t);
     const view = await setup.owner.as.query(api.integrations.microsoft.forTeam, {
       organizationId: setup.team,
@@ -84,28 +91,71 @@ describe("connecting Microsoft 365", () => {
     expect(row.subscriptionId).toBe("sub-1");
     expect(row.clientState).toBe(subscriptions[0].body.clientState);
     expect(row.recordingsFolderId).toBe("folder-rec");
-    expect(row.accessTokenCipher).not.toContain("access-c1");
-    expect(row.refreshTokenCipher).not.toContain("refresh-1");
+    // The sign-in is on the member's Better Auth account, encrypted; the row only points.
+    const [account] = await linkedAccounts(setup.t, "microsoft");
+    expect(row.authAccountId).toBe(account._id);
+    expect(row.accessTokenCipher).toBeUndefined();
+    expect(account.accountId).toBe(JORDAN.id);
+    expect(account.accessToken).not.toContain("access-c1");
+    expect(account.refreshToken).not.toContain("refresh-1");
   });
 
-  test("an unknown sign-in, or an account already on another team, is refused", async () => {
+  test("an account already on another team, or someone else's, is refused", async () => {
     const setup = await setUp();
-    const madeUp = await setup.t.fetch("/microsoft/callback?code=c9&state=nope", { method: "GET" });
-    expect(new URL(madeUp.headers.get("location")!).searchParams.get("microsoft")).toBe("expired");
-    const closed = await setup.t.fetch("/microsoft/callback?error=access_denied", {
-      method: "GET",
-    });
-    expect(new URL(closed.headers.get("location")!).searchParams.get("microsoft")).toBe(
-      "cancelled",
-    );
+    // Microsoft closed before it finished: Better Auth sends Settings back refused, and
+    // the dashboard's log says why without the code.
+    const begun = await beginMicrosoft(setup.t, setup.owner, "microsoft");
+    const back = { person: setup.owner, team: setup.team, service: "microsoft" as const };
+    expect(
+      await microsoftBack(setup.t, begun, {
+        ...back,
+        query: "error=access_denied&error_description=The%20user%20cancelled",
+      }),
+    ).toBe("refused");
 
-    await connect(setup);
+    expect(await connect(setup)).toBe("connected");
+    // Linked to another person already: Better Auth refuses it.
     const otherTeam = await addTeam(setup.t, "Other Studio");
     const stranger = await addPerson(setup.t, "Sam Park", [otherTeam]);
-    const url = await stranger.as.mutation(api.integrations.microsoft.startLink, {
-      organizationId: otherTeam,
+    expect(await connect(setup, JORDAN, { person: stranger, team: otherTeam, code: "c2" })).toBe(
+      "refused",
+    );
+    // The same person on another team: one account has one home.
+    await setup.t.run((ctx) =>
+      ctx.runMutation(components.betterAuth.adapter.create, {
+        input: {
+          model: "member",
+          data: {
+            organizationId: otherTeam,
+            userId: setup.owner.id,
+            role: "member",
+            createdAt: Date.now(),
+          },
+        },
+      }),
+    );
+    expect(await connect(setup, JORDAN, { team: otherTeam, code: "c3" })).toBe("taken");
+    expect(await linkedAccounts(setup.t, "microsoft")).toHaveLength(1);
+  });
+
+  test("an account that did not allow reading files is let go", async () => {
+    const setup = await setUp();
+    expect(await connect(setup, JORDAN, { scopes: ["offline_access", "User.Read"] })).toBe(
+      "missing_access",
+    );
+    await runScheduled(setup.t);
+    expect(await setup.t.run((ctx) => ctx.db.query("microsoftConnections").collect())).toEqual([]);
+    expect(await linkedAccounts(setup.t, "microsoft")).toEqual([]);
+  });
+
+  test("nobody signs in with Microsoft: it is only linked from Settings", async () => {
+    const setup = await setUp();
+    const response = await setup.t.fetch("/api/auth/sign-in/social", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "http://localhost:3000" },
+      body: JSON.stringify({ provider: "microsoft", callbackURL: "/" }),
     });
-    expect(await comeBack(setup.t, url, "c2", JORDAN)).toBe("taken");
+    expect(response.status).toBe(400);
   });
 
   test("nothing to press when the dashboard has no Microsoft app", async () => {
@@ -118,9 +168,11 @@ describe("connecting Microsoft 365", () => {
         })
       )?.ready,
     ).toBe(false);
-    await expect(
-      setup.owner.as.mutation(api.integrations.microsoft.startLink, { organizationId: setup.team }),
-    ).rejects.toThrow(/not set up/);
+    expect(
+      await setup.owner.as.action(api.integrations.microsoft.attach, {
+        organizationId: setup.team,
+      }),
+    ).toBe("not_ready");
   });
 
   test("disconnecting forgets the account and stops the watch", async () => {
@@ -284,9 +336,9 @@ describe("Microsoft's change notices", () => {
     const setup = await setUp();
     await connect(setup);
     await runScheduled(setup.t);
-    setRefuseRefresh(true);
+    setRefreshAnswer(400);
     const [row] = await setup.t.run((ctx) => ctx.db.query("microsoftConnections").collect());
-    await setup.t.run((ctx) => ctx.db.patch(row._id, { expiresAt: Date.now() - 1000 }));
+    await expireMicrosoft(setup);
     setFiles([recording()]);
     await setup.t.action(internal.integrations.microsoft.check, { connectionId: row._id });
     const view = await setup.owner.as.query(api.integrations.microsoft.forTeam, {
@@ -294,6 +346,54 @@ describe("Microsoft's change notices", () => {
     });
     expect(view?.me?.needsReconnect).toBe(true);
     expect(await uploads(setup.t)).toEqual([]);
+  });
+
+  test("a sign-in Microsoft wants the member to renew in person asks to connect again", async () => {
+    const setup = await setUp();
+    await connect(setup);
+    await runScheduled(setup.t);
+    setRefreshAnswer("interaction_required");
+    const [row] = await setup.t.run((ctx) => ctx.db.query("microsoftConnections").collect());
+    await expireMicrosoft(setup);
+    setFiles([recording()]);
+    await setup.t.action(internal.integrations.microsoft.check, { connectionId: row._id });
+    const view = await setup.owner.as.query(api.integrations.microsoft.forTeam, {
+      organizationId: setup.team,
+    });
+    expect(view?.me?.needsReconnect).toBe(true);
+  });
+
+  test("Microsoft down for a while keeps the sign-in; the next check brings it in", async () => {
+    const setup = await setUp();
+    await connect(setup);
+    await runScheduled(setup.t);
+    setRefreshAnswer(503);
+    const [row] = await setup.t.run((ctx) => ctx.db.query("microsoftConnections").collect());
+    await expireMicrosoft(setup);
+    setFiles([recording()]);
+    await setup.t
+      .action(internal.integrations.microsoft.check, { connectionId: row._id })
+      .catch(() => undefined);
+    const view = await setup.owner.as.query(api.integrations.microsoft.forTeam, {
+      organizationId: setup.team,
+    });
+    expect(view?.me?.needsReconnect).toBe(false);
+    setRefreshAnswer(200);
+    await setup.t.action(internal.integrations.microsoft.check, { connectionId: row._id });
+    expect(await uploads(setup.t)).toHaveLength(1);
+  });
+
+  test("a renewal asks Microsoft again for every scope the account was granted", async () => {
+    const setup = await setUp();
+    await connect(setup);
+    await runScheduled(setup.t);
+    const [row] = await setup.t.run((ctx) => ctx.db.query("microsoftConnections").collect());
+    await expireMicrosoft(setup);
+    await setup.t.action(internal.integrations.microsoft.check, { connectionId: row._id });
+    expect(refreshes).toBe(1);
+    expect(new Set(tokenScopes.at(-1)?.split(" "))).toEqual(
+      new Set(["Files.Read", "offline_access", "User.Read"]),
+    );
   });
 });
 
@@ -330,10 +430,7 @@ describe("the toolkit bringing a recording in", () => {
 
   test("an expired access token is renewed first", async () => {
     const { t, job } = await started();
-    await t.run(async (ctx) => {
-      const [row] = await ctx.db.query("microsoftConnections").collect();
-      await ctx.db.patch(row._id, { expiresAt: Date.now() - 1000 });
-    });
+    await expireLinked(t, "microsoft");
     await t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     expect(refreshes).toBe(1);
     expect(toolkitCalls[0].body.file_url).toBe("https://onedrive.test/dl/item-1?t=fresh");

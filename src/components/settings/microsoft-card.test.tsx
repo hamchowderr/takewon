@@ -1,10 +1,14 @@
 import { api } from "@convex/_generated/api";
+import { scopesFor } from "@convex/lib/microsoftScopes";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { actionOf, answerQuery, mutationOf, toastError, toastSuccess } from "@/test/convex";
 import { openTab, renderInApp, TEAM } from "@/test/render";
+
+const linkSocial = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth-client", () => ({ authClient: { linkSocial } }));
 
 import { MicrosoftCard } from "./microsoft-card";
 
@@ -55,8 +59,10 @@ describe("the Microsoft 365 card", () => {
 
   test("connecting opens Microsoft", async () => {
     answerQuery(api.integrations.microsoft.forTeam, empty);
-    const start = mutationOf(api.integrations.microsoft.startLink);
-    start.mockResolvedValue("https://login.test/common/oauth2/v2.0/authorize?state=abc");
+    linkSocial.mockResolvedValue({
+      data: { url: "https://login.test/common/oauth2/v2.0/authorize?state=abc" },
+      error: null,
+    });
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
       ...window.location,
@@ -66,7 +72,13 @@ describe("the Microsoft 365 card", () => {
     renderInApp(<MicrosoftCard />);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Connect Microsoft 365" }));
-    expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id });
+    expect(linkSocial).toHaveBeenCalledWith({
+      provider: "microsoft",
+      scopes: scopesFor({}),
+      callbackURL: "/settings/integrations/microsoft?microsoft=linked",
+      errorCallbackURL: "/settings/integrations/microsoft?microsoft=refused",
+      disableRedirect: true,
+    });
     await waitFor(() =>
       expect(assign).toHaveBeenCalledWith(
         "https://login.test/common/oauth2/v2.0/authorize?state=abc",
@@ -159,8 +171,7 @@ describe("the Microsoft 365 card", () => {
       ...connected,
       me: { ...connected.me, needsReconnect: true },
     });
-    const start = mutationOf(api.integrations.microsoft.startLink);
-    start.mockResolvedValue("https://login.test/again");
+    linkSocial.mockResolvedValue({ data: { url: "https://login.test/again" }, error: null });
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
       ...window.location,
@@ -177,8 +188,7 @@ describe("the Microsoft 365 card", () => {
 
   test("meetings shared with me: the first time asks Microsoft, after that it is a switch", async () => {
     answerQuery(api.integrations.microsoft.forTeam, connected);
-    const start = mutationOf(api.integrations.microsoft.startLink);
-    start.mockResolvedValue("https://login.test/shared");
+    linkSocial.mockResolvedValue({ data: { url: "https://login.test/shared" }, error: null });
     const setShared = mutationOf(api.integrations.microsoft.setIncludeShared);
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
@@ -192,7 +202,13 @@ describe("the Microsoft 365 card", () => {
     expect(shared).not.toBeChecked();
     expect(screen.getByText(/other people's Teams meetings you were in/)).toBeInTheDocument();
     await user.click(shared);
-    expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id, shared: true });
+    expect(linkSocial).toHaveBeenCalledWith({
+      provider: "microsoft",
+      scopes: scopesFor({ shared: true }),
+      callbackURL: "/settings/integrations/microsoft?microsoft=linked",
+      errorCallbackURL: "/settings/integrations/microsoft?microsoft=refused",
+      disableRedirect: true,
+    });
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://login.test/shared"));
     expect(setShared).not.toHaveBeenCalled();
     vi.restoreAllMocks();
@@ -254,8 +270,10 @@ describe("the Microsoft 365 card", () => {
   test("channel meetings: the first time asks Microsoft to read your teams", async () => {
     answerQuery(api.integrations.microsoft.forTeam, connected);
     actionOf(api.integrations.microsoft.pastRecordings).mockResolvedValue([]);
-    const start = mutationOf(api.integrations.microsoft.startLink);
-    start.mockResolvedValue("https://login.test/authorize?state=abc");
+    linkSocial.mockResolvedValue({
+      data: { url: "https://login.test/authorize?state=abc" },
+      error: null,
+    });
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
       ...window.location,
@@ -265,7 +283,13 @@ describe("the Microsoft 365 card", () => {
     const section = screen.getByRole("region", { name: "Channel Meetings" });
     expect(section).toHaveTextContent(/saved to the channel's files/);
     await userEvent.setup().click(screen.getByRole("button", { name: "Choose Channels" }));
-    expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id, channels: true });
+    expect(linkSocial).toHaveBeenCalledWith({
+      provider: "microsoft",
+      scopes: scopesFor({ channels: true }),
+      callbackURL: "/settings/integrations/microsoft?microsoft=linked",
+      errorCallbackURL: "/settings/integrations/microsoft?microsoft=refused",
+      disableRedirect: true,
+    });
     await waitFor(() => expect(assign).toHaveBeenCalled());
     vi.restoreAllMocks();
   });
@@ -319,6 +343,38 @@ describe("the Microsoft 365 card", () => {
     );
     await user.click(screen.getByRole("button", { name: "Stop" }));
     expect(stop).toHaveBeenCalledWith({ organizationId: TEAM.id, channelRowId: "c1" });
+  });
+
+  test("coming back linked puts the account on the team and says how it went", async () => {
+    window.history.replaceState(null, "", "/settings/integrations/microsoft?microsoft=linked");
+    answerQuery(api.integrations.microsoft.forTeam, empty);
+    const attach = actionOf(api.integrations.microsoft.attach);
+    attach.mockResolvedValue("missing_access");
+    renderInApp(<MicrosoftCard />);
+    await waitFor(() => expect(attach).toHaveBeenCalledWith({ organizationId: TEAM.id }));
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Microsoft 365 needs reading your files allowed on Microsoft's page. Try again.",
+      ),
+    );
+  });
+
+  test("a sign-in again keeps asking for what was allowed before", async () => {
+    answerQuery(api.integrations.microsoft.forTeam, {
+      ...connected,
+      me: { ...connected.me, needsReconnect: true, sharedGranted: true, channelsGranted: true },
+    });
+    linkSocial.mockResolvedValue({ data: { url: "https://login.test/again" }, error: null });
+    vi.spyOn(window, "location", "get").mockReturnValue({
+      ...window.location,
+      assign: vi.fn(),
+    } as Location);
+    renderInApp(<MicrosoftCard />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Connect Again" }));
+    expect(linkSocial).toHaveBeenCalledWith(
+      expect.objectContaining({ scopes: scopesFor({ shared: true, channels: true }) }),
+    );
+    vi.restoreAllMocks();
   });
 
   test("coming back after allowing channels says to pick them", () => {

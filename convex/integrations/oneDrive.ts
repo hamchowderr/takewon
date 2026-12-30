@@ -3,7 +3,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import {
   type ActionCtx,
-  internalAction,
+  action,
   internalMutation,
   internalQuery,
   mutation,
@@ -11,18 +11,17 @@ import {
   query,
   type QueryCtx,
 } from "../_generated/server";
+import { accessTokenOf, RenewalFailedError, SignInLostError } from "../lib/accountTokens";
 import { requireMember } from "../lib/authz";
 import {
-  beginLink,
   importShown,
   latestOnTeam,
   refuseAccount,
   requireConnection,
   sendShown,
-  takeLinkStart,
   teamConnections,
 } from "../lib/connections";
-import { decryptSecret, encryptSecret } from "../lib/crypto";
+import { attachMicrosoft, grantsValidator } from "../lib/microsoftAttach";
 import { foldersOf, forgetFolders } from "../lib/oneDriveFolders";
 
 /**
@@ -35,26 +34,6 @@ import { foldersOf, forgetFolders } from "../lib/oneDriveFolders";
  * their own.
  */
 
-/** An access token with less than this left is renewed before it is used. */
-const RENEW_MS = 5 * 60 * 1000;
-
-/**
- * What the dashboard asks Microsoft for: who you are, and reading and writing your own
- * files (to bring footage in and send finished clips back). Not Files.ReadWrite.All, which
- * people at most companies can no longer approve without their IT admin.
- */
-export const ONEDRIVE_SCOPES = "offline_access User.Read Files.ReadWrite";
-
-/** Marks a sign-in started from the OneDrive page, which comes back to /microsoft/callback. */
-export const ONEDRIVE_STATE_PREFIX = "onedrive.";
-
-export function loginBase(): string {
-  return (process.env.MICROSOFT_LOGIN_URL ?? "https://login.microsoftonline.com/common").replace(
-    /\/+$/,
-    "",
-  );
-}
-
 export function graphBase(): string {
   return (process.env.MICROSOFT_GRAPH_URL ?? "https://graph.microsoft.com/v1.0").replace(
     /\/+$/,
@@ -62,20 +41,9 @@ export function graphBase(): string {
   );
 }
 
-/** Where Microsoft sends people back to: the same address as Microsoft 365's sign-in. */
-export function redirectUri(): string {
-  return `${(process.env.CONVEX_SITE_URL ?? "").replace(/\/+$/, "")}/microsoft/callback`;
-}
-
 /** Whether this dashboard has a Microsoft app set up. */
 export function ready(): boolean {
   return Boolean(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET);
-}
-
-/** Back to the OneDrive page, saying how the sign-in went. */
-export function settingsUrl(result: string): string {
-  const base = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
-  return `${base}/settings/integrations/onedrive?onedrive=${encodeURIComponent(result)}`;
 }
 
 async function findMine(ctx: Pick<QueryCtx, "db">, organizationId: string, userId: string) {
@@ -123,25 +91,28 @@ export const forTeam = query({
   },
 });
 
-/** Starts a Microsoft sign-in from the OneDrive page and returns the address to open. */
-export const startLink = mutation({
+/**
+ * Back from Microsoft: puts the Microsoft account the member just linked to their own
+ * account on this team for OneDrive. Returns how it went, for the OneDrive page.
+ */
+export const attach = action({
   args: { organizationId: v.string() },
   returns: v.string(),
-  handler: async (ctx, args) => {
-    const nonce = await beginLink(ctx, "oneDriveLinkStarts", args.organizationId, {
-      name: "OneDrive",
-      ready: ready(),
-    });
-    const url = new URL(`${loginBase()}/oauth2/v2.0/authorize`);
-    url.searchParams.set("client_id", process.env.MICROSOFT_CLIENT_ID!);
-    url.searchParams.set("response_type", "code");
-    url.searchParams.set("redirect_uri", redirectUri());
-    url.searchParams.set("response_mode", "query");
-    url.searchParams.set("scope", ONEDRIVE_SCOPES);
-    url.searchParams.set("state", `${ONEDRIVE_STATE_PREFIX}${nonce}`);
-    url.searchParams.set("prompt", "select_account");
-    return url.toString();
-  },
+  handler: async (ctx, args): Promise<string> =>
+    await attachMicrosoft(ctx, {
+      organizationId: args.organizationId,
+      needs: (grants) => grants.oneDrive,
+      linker: () => ctx.runQuery(internal.integrations.oneDrive.linker, args),
+      save: (account) => ctx.runMutation(internal.integrations.oneDrive.saveConnection, account),
+    }),
+});
+
+/** The member attaching a Microsoft account they linked. Throws for someone not on the team. */
+export const linker = internalQuery({
+  args: { organizationId: v.string() },
+  handler: async (ctx, args) => ({
+    userId: (await requireMember(ctx, args.organizationId)).userId,
+  }),
 });
 
 /** Whether new files in the caller's watched OneDrive folders come in by themselves. */
@@ -183,76 +154,36 @@ async function forget(ctx: MutationCtx, row: Doc<"oneDriveConnections">): Promis
       await ctx.db.patch(automation._id, { oneDriveSend: undefined });
     }
   }
-  if (row.subscriptionId) {
-    await ctx.scheduler.runAfter(0, internal.integrations.oneDriveWatch.unwatch, {
-      subscriptionId: row.subscriptionId,
-      refreshTokenCipher: row.refreshTokenCipher,
+  await ctx.db.delete(row._id);
+  // Microsoft is asked to stop watching the OneDrive, and the account is let go.
+  if (row.authAccountId) {
+    await ctx.scheduler.runAfter(0, internal.integrations.microsoftAccount.letGo, {
+      authAccountId: row.authAccountId,
+      ...(row.subscriptionId ? { subscriptionId: row.subscriptionId } : {}),
     });
   }
-  await ctx.db.delete(row._id);
-}
-
-interface MicrosoftTokens {
-  access_token: string;
-  refresh_token: string;
-  expires_in: number;
-}
-
-/**
- * Writes why Microsoft refused a OneDrive step to the backend log: the step, the status and
- * Microsoft's own error code and description. Never tokens, codes or secrets.
- */
-export function logRefusal(step: string, status: number, code?: string, description?: string) {
-  console.warn(
-    `OneDrive ${step} refused by Microsoft: ${status} ${code ?? "no error code"}: ${(description ?? "").slice(0, 300)}`,
-  );
-}
-
-/** Trades a code or a refresh token for new tokens. Null when Microsoft refuses. */
-export async function tokens(form: Record<string, string>): Promise<MicrosoftTokens | null> {
-  const response = await fetch(`${loginBase()}/oauth2/v2.0/token`, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: process.env.MICROSOFT_CLIENT_ID ?? "",
-      client_secret: process.env.MICROSOFT_CLIENT_SECRET ?? "",
-      scope: ONEDRIVE_SCOPES,
-      ...form,
-    }).toString(),
-  });
-  const token = (await response.json().catch(() => ({}))) as Partial<MicrosoftTokens> & {
-    error?: string;
-    error_description?: string;
-  };
-  if (!response.ok || !token.access_token || !token.refresh_token) {
-    logRefusal("token", response.status, token.error, token.error_description);
-    return null;
-  }
-  return token as MicrosoftTokens;
 }
 
 // Signing in.
 
-/** Uses up a started sign-in. Null when it is unknown or too old. */
-export const takeStart = internalMutation({
-  args: { nonce: v.string() },
-  handler: async (ctx, args) => await takeLinkStart(ctx, "oneDriveLinkStarts", args.nonce),
-});
-
-/** Saves a OneDrive a member connected. Returns how it went, for the OneDrive page. */
+/**
+ * Puts a Microsoft account a member linked on the team for OneDrive. Returns how it went,
+ * for the OneDrive page, and whether the connection now uses the account.
+ */
 export const saveConnection = internalMutation({
   args: {
     organizationId: v.string(),
     userId: v.string(),
+    authAccountId: v.string(),
     msUserId: v.string(),
     email: v.string(),
     name: v.string(),
-    accessTokenCipher: v.string(),
-    refreshTokenCipher: v.string(),
-    expiresAt: v.number(),
+    grants: grantsValidator,
   },
-  returns: v.string(),
-  handler: async (ctx, args) => {
+  returns: v.object({ result: v.string(), kept: v.boolean() }),
+  handler: async (ctx, { grants, ...args }) => {
+    // OneDrive needs only its own files, which attach already checked.
+    if (!grants.oneDrive) return { result: "missing_access", kept: false };
     const refused = await refuseAccount(
       ctx,
       args,
@@ -261,12 +192,12 @@ export const saveConnection = internalMutation({
         .withIndex("by_ms_user", (q) => q.eq("msUserId", args.msUserId))
         .take(10),
     );
-    if (refused) return refused;
+    if (refused) return { result: refused, kept: false };
     const mine = await findMine(ctx, args.organizationId, args.userId);
     // The same account signing in again keeps what it had; another one starts over.
     if (mine && mine.msUserId === args.msUserId) {
       await ctx.db.patch(mine._id, { ...args, needsReconnect: undefined });
-      return "connected";
+      return { result: "connected", kept: true };
     }
     if (mine) await forget(ctx, mine);
     await ctx.db.insert("oneDriveConnections", {
@@ -274,59 +205,7 @@ export const saveConnection = internalMutation({
       connectedAt: Date.now(),
       autoImport: true,
     });
-    return "connected";
-  },
-});
-
-/** Finishes a OneDrive sign-in: trades the code for tokens, finds the account, saves it. */
-export const finishLink = internalAction({
-  args: { code: v.string(), nonce: v.string() },
-  returns: v.string(),
-  handler: async (ctx, args): Promise<string> => {
-    const start = await ctx.runMutation(internal.integrations.oneDrive.takeStart, {
-      nonce: args.nonce,
-    });
-    if (!start) return settingsUrl("expired");
-    if (!ready()) return settingsUrl("not_ready");
-    try {
-      const token = await tokens({
-        grant_type: "authorization_code",
-        code: args.code,
-        redirect_uri: redirectUri(),
-      });
-      if (!token) return settingsUrl("refused");
-      const meResponse = await fetch(`${graphBase()}/me`, {
-        headers: { authorization: `Bearer ${token.access_token}` },
-      });
-      if (!meResponse.ok) {
-        const body = (await meResponse.json().catch(() => ({}))) as {
-          error?: { code?: string; message?: string };
-        };
-        logRefusal("profile", meResponse.status, body.error?.code, body.error?.message);
-        return settingsUrl("refused");
-      }
-      const me = (await meResponse.json()) as {
-        id?: string;
-        displayName?: string;
-        mail?: string | null;
-        userPrincipalName?: string;
-      };
-      if (!me.id) return settingsUrl("refused");
-      const email = me.mail || me.userPrincipalName || "";
-      const result = await ctx.runMutation(internal.integrations.oneDrive.saveConnection, {
-        organizationId: start.organizationId,
-        userId: start.userId,
-        msUserId: me.id,
-        email,
-        name: me.displayName || email || "Microsoft account",
-        accessTokenCipher: await encryptSecret(token.access_token),
-        refreshTokenCipher: await encryptSecret(token.refresh_token),
-        expiresAt: Date.now() + (token.expires_in ?? 3600) * 1000,
-      });
-      return settingsUrl(result);
-    } catch {
-      return settingsUrl("unreachable");
-    }
+    return { result: "connected", kept: true };
   },
 });
 
@@ -341,9 +220,6 @@ export const patchConnection = internalMutation({
   args: {
     connectionId: v.id("oneDriveConnections"),
     fields: v.object({
-      accessTokenCipher: v.optional(v.string()),
-      refreshTokenCipher: v.optional(v.string()),
-      expiresAt: v.optional(v.number()),
       needsReconnect: v.optional(v.boolean()),
       lastCheckedAt: v.optional(v.number()),
       subscriptionId: v.optional(v.string()),
@@ -360,8 +236,8 @@ export const patchConnection = internalMutation({
 export class OneDriveSignInError extends Error {}
 
 /**
- * A working access token for a connected OneDrive, renewed when it runs low. Microsoft
- * may hand out a new refresh token each time, so the new one is kept.
+ * A working access token for a connected OneDrive, renewed when it runs low. Better Auth
+ * holds the sign-in (lib/microsoftAttach.ts).
  */
 export async function accessTokenFor(
   ctx: ActionCtx,
@@ -369,17 +245,20 @@ export async function accessTokenFor(
 ): Promise<string> {
   const row: Doc<"oneDriveConnections"> | null = await ctx.runQuery(
     internal.integrations.oneDrive.connection,
-    {
-      connectionId,
-    },
+    { connectionId },
   );
   if (!row) throw new OneDriveSignInError("This OneDrive is no longer connected.");
-  if (row.expiresAt - Date.now() > RENEW_MS) return await decryptSecret(row.accessTokenCipher);
-  const token = await tokens({
-    grant_type: "refresh_token",
-    refresh_token: await decryptSecret(row.refreshTokenCipher),
-  });
-  if (!token) {
+  if (!row.authAccountId) {
+    // Only between a deploy and its move of sign-ins (team/accountMoves.ts).
+    throw new OneDriveSignInError("This OneDrive's sign-in is being moved. Try again in a minute.");
+  }
+  try {
+    return await accessTokenOf(ctx, row.authAccountId);
+  } catch (error) {
+    if (error instanceof RenewalFailedError) {
+      throw new OneDriveSignInError(error.message, { cause: error });
+    }
+    if (!(error instanceof SignInLostError)) throw error;
     await ctx.runMutation(internal.integrations.oneDrive.patchConnection, {
       connectionId,
       fields: { needsReconnect: true },
@@ -388,13 +267,4 @@ export async function accessTokenFor(
       "Microsoft no longer accepts this OneDrive's sign-in. Connect it again in Settings.",
     );
   }
-  await ctx.runMutation(internal.integrations.oneDrive.patchConnection, {
-    connectionId,
-    fields: {
-      accessTokenCipher: await encryptSecret(token.access_token),
-      refreshTokenCipher: await encryptSecret(token.refresh_token),
-      expiresAt: Date.now() + (token.expires_in ?? 3600) * 1000,
-    },
-  });
-  return token.access_token;
 }

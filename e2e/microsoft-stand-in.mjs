@@ -81,9 +81,15 @@ async function tellWatches(only = () => true) {
 }
 const isFilesWatch = (watch) => String(watch.notificationUrl).endsWith("/onedrive/events");
 
+// Every scope the person allowed so far: Microsoft sends them all back with tokens.
+const granted = new Set();
+
 /** Requests for one exact path, by "METHOD path", or "* path" for any method. */
 const EXACT = {
   "* /common/oauth2/v2.0/authorize": ({ url, response }) => {
+    for (const one of (url.searchParams.get("scope") ?? "").split(" ").filter(Boolean)) {
+      granted.add(one);
+    }
     signInAtOnce(url, response);
   },
   async "POST /common/oauth2/v2.0/token"({ request }) {
@@ -99,6 +105,7 @@ const EXACT = {
         refresh_token: "stand-in-refresh",
         id_token: `e30.${claims}.stand-in`,
         expires_in: 3600,
+        scope: [...granted].join(" "),
       },
     ];
   },

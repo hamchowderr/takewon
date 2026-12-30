@@ -8,7 +8,7 @@ import { authClient } from "@/lib/auth-client";
  * more than the provider's own, as Google Meet and Google Drive do on one Google account.
  */
 export async function linkAccount(
-  provider: "dropbox" | "google-workspace",
+  provider: "dropbox" | "google-workspace" | "microsoft",
   page: string,
   param: string,
   scopes?: readonly string[],

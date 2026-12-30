@@ -8,12 +8,15 @@ import { httpAction } from "../../_generated/server";
  * service console changes.
  */
 export function toAuthCallback(providerId: string) {
-  return httpAction(async (_ctx, request) => {
-    const site = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
-    const { search } = new URL(request.url);
-    return new Response(null, {
-      status: 302,
-      headers: { location: `${site}/api/auth/callback/${providerId}${search}` },
-    });
+  return httpAction(async (_ctx, request) => authCallbackFor(providerId, request));
+}
+
+/** The redirect `toAuthCallback` answers with, for a route that shares its address. */
+export function authCallbackFor(providerId: string, request: Request): Response {
+  const site = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
+  const { search } = new URL(request.url);
+  return new Response(null, {
+    status: 302,
+    headers: { location: `${site}/api/auth/callback/${providerId}${search}` },
   });
 }

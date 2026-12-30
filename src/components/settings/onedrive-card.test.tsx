@@ -1,4 +1,5 @@
 import { api } from "@convex/_generated/api";
+import { ONEDRIVE_SCOPES } from "@convex/lib/microsoftScopes";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -12,6 +13,9 @@ import {
   toastSuccess,
 } from "@/test/convex";
 import { openTab, renderInApp, TEAM } from "@/test/render";
+
+const linkSocial = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth-client", () => ({ authClient: { linkSocial } }));
 
 import { OneDriveCard } from "./onedrive-card";
 
@@ -39,8 +43,10 @@ describe("the OneDrive card", () => {
 
   test("connecting opens Microsoft's sign-in, with nothing to paste", async () => {
     answerQuery(api.integrations.oneDrive.forTeam, empty);
-    const start = mutationOf(api.integrations.oneDrive.startLink);
-    start.mockResolvedValue("https://login.microsoftonline.com/common/oauth2/v2.0/authorize?x=1");
+    linkSocial.mockResolvedValue({
+      data: { url: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?x=1" },
+      error: null,
+    });
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
       ...window.location,
@@ -50,7 +56,13 @@ describe("the OneDrive card", () => {
     renderInApp(<OneDriveCard />);
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Connect OneDrive" }));
-    expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id });
+    expect(linkSocial).toHaveBeenCalledWith({
+      provider: "microsoft",
+      scopes: ONEDRIVE_SCOPES,
+      callbackURL: "/settings/integrations/onedrive?onedrive=linked",
+      errorCallbackURL: "/settings/integrations/onedrive?onedrive=refused",
+      disableRedirect: true,
+    });
     await waitFor(() =>
       expect(assign).toHaveBeenCalledWith(
         "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?x=1",
@@ -67,10 +79,16 @@ describe("the OneDrive card", () => {
       "Someone else on the team has already connected that OneDrive.",
     );
     expect(window.location.search).toBe("");
+  });
 
-    window.history.replaceState(null, "", "/settings/integrations/onedrive?onedrive=connected");
+  test("coming back linked puts the OneDrive on the team", async () => {
+    window.history.replaceState(null, "", "/settings/integrations/onedrive?onedrive=linked");
+    answerQuery(api.integrations.oneDrive.forTeam, empty);
+    const attach = actionOf(api.integrations.oneDrive.attach);
+    attach.mockResolvedValue("connected");
     renderInApp(<OneDriveCard />);
-    expect(toastSuccess).toHaveBeenCalledWith("Your OneDrive is connected.");
+    await waitFor(() => expect(attach).toHaveBeenCalledWith({ organizationId: TEAM.id }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Your OneDrive is connected."));
   });
 
   test("shows the account and teammates, switches auto import, and disconnects", async () => {
