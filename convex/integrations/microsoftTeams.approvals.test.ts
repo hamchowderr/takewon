@@ -436,6 +436,9 @@ describe("after the Microsoft sign-in", () => {
     );
     expect(tenantOfIdToken(idToken({ tid: TENANT }))).toBe(TENANT);
     expect(tenantOfIdToken("not-a-token")).toBeNull();
+    expect(tenantOfIdToken(undefined)).toBeNull();
+    // A middle part whose base64url needs padding, and a name outside ASCII (dash-okrp.2).
+    expect(tenantOfIdToken(idToken({ tid: TENANT, name: "Zoë" }))).toBe(TENANT);
   });
 });
 

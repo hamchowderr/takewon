@@ -2,9 +2,9 @@
 import { describe, expect, test } from "vitest";
 
 import { STUDIO_TOKEN_SECONDS, studioLink } from "./agent-studio";
+import { decodeJwt } from "jose";
 
-const decode = (token: string) =>
-  JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
+const decode = (token: string) => decodeJwt(token);
 
 describe("the Studio link", () => {
   test("carries a signed token for the agent server, good for eight hours", async () => {
@@ -23,7 +23,7 @@ describe("the Studio link", () => {
     expect(header.startsWith("Bearer ")).toBe(true);
     const claims = decode(header.slice("Bearer ".length));
     expect(claims).toMatchObject({ sub: "user_1", aud: "takewon-agent" });
-    expect(claims.exp - claims.iat).toBe(STUDIO_TOKEN_SECONDS);
+    expect(Number(claims.exp) - Number(claims.iat)).toBe(STUDIO_TOKEN_SECONDS);
   });
 
   test("is refused to anyone Convex did not allow, and says what is missing", async () => {

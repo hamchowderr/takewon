@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { api, components } from "../_generated/api";
 import { fetchClientMetadata, TEAM_CLAIM } from "../lib/agentSignIn";
 import { addPerson, addTeam, backend } from "../test.setup";
+import { decodeJwt } from "jose";
 
 /**
  * Agents sign in through Better Auth's MCP plugin. These tests drive the whole flow over
@@ -177,7 +178,7 @@ async function listAutomations(t: Backend, token: string) {
 }
 
 function claimsOf(jwt: string) {
-  return JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").toString());
+  return decodeJwt(jwt);
 }
 
 async function leaveAllTeams(t: Backend, person: Person) {

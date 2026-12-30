@@ -1,5 +1,6 @@
 import { getToken } from "@/lib/auth-server";
 import { signServerToken } from "@/lib/mastra-proxy";
+import { decodeJwt } from "jose";
 
 /** The cookie the browser keeps up to date with the team and automation on screen. */
 const AGENT_CONTEXT_COOKIE = "takewon_agent_context";
@@ -39,8 +40,8 @@ function sentSessions() {
 /** The `sub` of a JWT, without checking it: Convex checks the token on every call. */
 function subjectOf(token: string): string | null {
   try {
-    const payload = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString());
-    return typeof payload.sub === "string" && payload.sub ? payload.sub : null;
+    const { sub } = decodeJwt(token);
+    return typeof sub === "string" && sub ? sub : null;
   } catch {
     return null;
   }
