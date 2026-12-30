@@ -64,7 +64,13 @@ export const toMove = internalQuery({
   },
 });
 
-type AccountRow = { _id: string; userId: string; scope?: string | null };
+type AccountRow = {
+  _id: string;
+  userId: string;
+  scope?: string | null;
+  accessToken?: string | null;
+  updatedAt?: number;
+};
 
 /** The service's own id for the account a row signs in with. */
 function accountIdOf(row: { accountId?: string; googleUserId?: string; msUserId?: string }) {
@@ -74,6 +80,10 @@ function accountIdOf(row: { accountId?: string; googleUserId?: string; msUserId?
 /**
  * Puts a sign-in on the member's Better Auth account for the service, creating it when
  * missing and adding the row's scopes to it. Null when another person holds the account.
+ * When the account already holds tokens from a newer sign-in (another row's, or the
+ * member connecting again after the deploy), those are kept: the row's are older, and its
+ * refresh token may no longer work. Google's grants include the earlier ones, so the
+ * newest sign-in covers every row's scopes.
  */
 async function placeOnAccount(
   ctx: MutationCtx,
@@ -89,19 +99,24 @@ async function placeOnAccount(
     ],
   })) as AccountRow | null;
   if (existing && existing.userId !== row.userId) return null;
-  const now = Date.now();
   const scope = [
     ...new Set([...(existing?.scope ?? "").split(",").filter(Boolean), ...move.scopes]),
-  ];
+  ].join(",");
+  // Stamped with when the row was connected, so the newest sign-in's tokens win.
   const update = {
     ...tokens,
-    accessTokenExpiresAt: row.expiresAt ?? now,
-    scope: scope.join(","),
-    updatedAt: now,
+    accessTokenExpiresAt: row.expiresAt ?? Date.now(),
+    scope,
+    updatedAt: row.connectedAt,
   };
   if (existing) {
+    const newer = !!existing.accessToken && (existing.updatedAt ?? 0) >= row.connectedAt;
     await ctx.runMutation(components.betterAuth.adapter.updateOne, {
-      input: { model: "account", where: [{ field: "_id", value: existing._id }], update },
+      input: {
+        model: "account",
+        where: [{ field: "_id", value: existing._id }],
+        update: newer ? { scope } : update,
+      },
     });
     return existing._id;
   }
@@ -156,9 +171,22 @@ function lostSignIn(name: Table) {
     : { needsReconnect: true };
 }
 
-async function moveTable(ctx: ActionCtx, name: Table): Promise<number> {
+/** Marks a row whose sign-in could not be moved: its member connects again. */
+export const markUnmoved = internalMutation({
+  args: { table, id: v.string() },
+  handler: async (ctx, args) => {
+    const id = ctx.db.normalizeId(args.table, args.id);
+    const row = id ? await ctx.db.get(id) : null;
+    if (row && !row.authAccountId) await ctx.db.patch(row._id, lostSignIn(args.table));
+  },
+});
+
+type Moved = { moved: number; failed: number };
+
+async function moveTable(ctx: ActionCtx, name: Table): Promise<Moved> {
   let cursor: string | null = null;
   let moved = 0;
+  let failed = 0;
   for (;;) {
     const page: {
       page: { id: string; accessTokenCipher: string; refreshTokenCipher: string }[];
@@ -169,20 +197,30 @@ async function moveTable(ctx: ActionCtx, name: Table): Promise<number> {
       paginationOpts: { numItems: PAGE, cursor },
     });
     for (const row of page.page) {
-      const outcome = await ctx.runMutation(internal.team.accountMoves.place, {
-        table: name,
-        id: row.id,
-        accessToken: await storedToken(ctx, await decryptSecret(row.accessTokenCipher)),
-        refreshToken: await storedToken(ctx, await decryptSecret(row.refreshTokenCipher)),
-      });
-      if (outcome === "moved") moved++;
+      // One row that cannot be moved (a token that no longer decrypts) must not stop the rest.
+      try {
+        const outcome = await ctx.runMutation(internal.team.accountMoves.place, {
+          table: name,
+          id: row.id,
+          accessToken: await storedToken(ctx, await decryptSecret(row.accessTokenCipher)),
+          refreshToken: await storedToken(ctx, await decryptSecret(row.refreshTokenCipher)),
+        });
+        if (outcome === "moved") moved++;
+      } catch (error) {
+        failed++;
+        console.error(`Could not move ${name} row ${row.id}:`, error);
+        await ctx.runMutation(internal.team.accountMoves.markUnmoved, { table: name, id: row.id });
+      }
     }
-    if (page.isDone) return moved;
+    if (page.isDone) return { moved, failed };
     cursor = page.continueCursor;
   }
 }
 
-/** Moves every sign-in still in the old columns. Says how many moved, per service. */
+/**
+ * Moves every sign-in still in the old columns. Says how many moved, per service, and how
+ * many could not be moved (their members connect again).
+ */
 export const run = internalAction({
   args: {},
   returns: v.object({
@@ -191,12 +229,22 @@ export const run = internalAction({
     googleDrive: v.number(),
     microsoft: v.number(),
     oneDrive: v.number(),
+    failed: v.number(),
   }),
-  handler: async (ctx) => ({
-    dropbox: await moveTable(ctx, "dropboxConnections"),
-    googleMeet: await moveTable(ctx, "googleMeetConnections"),
-    googleDrive: await moveTable(ctx, "googleDriveConnections"),
-    microsoft: await moveTable(ctx, "microsoftConnections"),
-    oneDrive: await moveTable(ctx, "oneDriveConnections"),
-  }),
+  handler: async (ctx) => {
+    const dropbox = await moveTable(ctx, "dropboxConnections");
+    const googleMeet = await moveTable(ctx, "googleMeetConnections");
+    const googleDrive = await moveTable(ctx, "googleDriveConnections");
+    const microsoft = await moveTable(ctx, "microsoftConnections");
+    const oneDrive = await moveTable(ctx, "oneDriveConnections");
+    const all = [dropbox, googleMeet, googleDrive, microsoft, oneDrive];
+    return {
+      dropbox: dropbox.moved,
+      googleMeet: googleMeet.moved,
+      googleDrive: googleDrive.moved,
+      microsoft: microsoft.moved,
+      oneDrive: oneDrive.moved,
+      failed: all.reduce((sum, one) => sum + one.failed, 0),
+    };
+  },
 });

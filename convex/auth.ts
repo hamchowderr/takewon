@@ -26,6 +26,7 @@ import {
   connectionAccounts,
   connectionProviders,
   refuseConnectionSignIn,
+  refuseOwnRenewal,
   withoutConnections,
 } from "./lib/connectionProviders";
 import { isThrowawayEmail } from "./lib/emailKey";
@@ -256,6 +257,13 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
       // the dashboard adds (lib/clientIp.ts), which a caller can't make up.
       before: createAuthMiddleware(async (hook) => {
         refuseConnectionSignIn(hook.path, hook.body);
+        await refuseOwnRenewal(hook.path, hook.body ?? hook.query, async (accountId) => {
+          const account = await hook.context.adapter.findOne<{ providerId: string }>({
+            model: "account",
+            where: [{ field: "id", value: accountId }],
+          });
+          return account?.providerId ?? null;
+        });
         // A token swap that names no resource is for the MCP server (lib/agentSignIn.ts).
         const resource = defaultTokenResource(hook.path, hook.body);
         if (resource) return { context: { body: { ...hook.body, ...resource } } };

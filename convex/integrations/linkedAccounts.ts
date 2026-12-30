@@ -1,6 +1,6 @@
 import { decryptOAuthToken, refreshAccessToken, setTokenUtil } from "better-auth/oauth2";
 import { v } from "convex/values";
-import { ConnectedAccounts } from "convex-connected-accounts";
+import { ConnectedAccounts, type Lease } from "convex-connected-accounts";
 import { components } from "../_generated/api";
 import { type ActionCtx, internalAction } from "../_generated/server";
 import { createAuth } from "../auth";
@@ -25,7 +25,7 @@ async function tokenContext(ctx: ActionCtx): Promise<TokenContext> {
   return (await createAuth(ctx).$context) as unknown as TokenContext;
 }
 
-/** Raised inside the lease when the service answered a renewal 400 or 401. */
+/** Raised inside the lease when the service refused the sign-in itself. */
 class RenewalRefused extends Error {}
 
 /** The provider's own scopes and the account's (stored comma-separated), space-separated. */
@@ -68,30 +68,59 @@ async function storedTokens(
 }
 
 /**
+ * How long a service may take to answer a renewal: well under the lease, so a slow answer
+ * is given up on before another call may take the account over and renew it too.
+ */
+const RENEWAL_TIMEOUT_MS = Math.floor((accounts.leaseMs * 2) / 3);
+
+/**
+ * The OAuth errors that mean the sign-in itself no longer works, so the member connects
+ * again. Anything else (invalid_client from a changed app secret, a malformed request, a
+ * service that is down) is a fault reconnecting would not fix: the renewal is tried later.
+ */
+const SIGN_IN_GONE = new Set(["invalid_grant", "interaction_required", "consent_required"]);
+
+/** Rejects when `work` takes longer than `ms`; the late answer is then ignored. */
+function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`No answer within ${ms} ms.`)), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
+/**
  * Asks the service for a new access token with Better Auth's own `refreshAccessToken`,
  * and saves it on the account the way Better Auth's /refresh-token does (same encryption,
  * same adapter). Not /refresh-token itself: it answers every failure with one message,
- * so a refused sign-in (400 or 401, such as invalid_grant) could not be told from a
- * service that is down. A refusal raises RenewalRefused; anything else is thrown as is.
+ * so a refused sign-in (invalid_grant) could not be told from a service that is down. A
+ * refusal raises RenewalRefused; anything else is thrown as is. Saves nothing once the
+ * lease has run out, since another call may have renewed in the meantime.
  */
-async function renewAccount(ctx: ActionCtx, row: AuthAccount, context: TokenContext) {
+async function renewAccount(ctx: ActionCtx, row: AuthAccount, context: TokenContext, lease: Lease) {
   const provider = connectionProviders().find((one) => one.providerId === row.providerId);
   if (!provider || !row.refreshToken) throw new RenewalRefused("Nothing to renew with.");
   let tokens: Awaited<ReturnType<typeof refreshAccessToken>>;
   try {
-    tokens = await refreshAccessToken({
-      refreshToken: await decryptOAuthToken(row.refreshToken, context),
-      options: { clientId: provider.clientId, clientSecret: provider.clientSecret },
-      tokenEndpoint: provider.tokenUrl,
-      ...renewalScope(provider, row),
-    });
+    tokens = await within(
+      refreshAccessToken({
+        refreshToken: await decryptOAuthToken(row.refreshToken, context),
+        options: { clientId: provider.clientId, clientSecret: provider.clientSecret },
+        tokenEndpoint: provider.tokenUrl,
+        ...renewalScope(provider, row),
+      }),
+      RENEWAL_TIMEOUT_MS,
+    );
   } catch (error) {
-    const status = (error as { status?: unknown } | null)?.status;
-    if (status === 400 || status === 401) throw new RenewalRefused("The service refused.");
+    const code = (error as { error?: unknown } | null)?.error;
+    if (typeof code === "string" && SIGN_IN_GONE.has(code)) {
+      throw new RenewalRefused("The service refused.");
+    }
     throw error;
   }
   // Better Auth's helper already throws for an answer without one; this tells TypeScript.
   if (!tokens.accessToken) throw new Error("No access token came back.");
+  if (!(await lease.stillHeld())) throw new Error("The renewal ran past its lease.");
   const internalAdapter = (await createAuth(ctx).$context).internalAdapter;
   const accessToken = tokens.accessToken;
   await internalAdapter.updateAccount(
@@ -125,8 +154,8 @@ export const accessToken = internalAction({
             row,
           };
         },
-        renew: async (current) => {
-          const renewed = await renewAccount(ctx, current.row, context);
+        renew: async (current, lease) => {
+          const renewed = await renewAccount(ctx, current.row, context, lease);
           return {
             accessToken: renewed.accessToken,
             expiresAt: renewed.accessTokenExpiresAt?.getTime() ?? null,
