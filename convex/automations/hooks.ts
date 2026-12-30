@@ -9,11 +9,16 @@ import {
   internalAction,
   internalMutation,
   internalQuery,
+  mutation,
   type QueryCtx,
 } from "../_generated/server";
+import { withWorkingCopy } from "../lib/automationEdits";
+import { fail, loadForMember } from "../lib/automationRules";
+import { startRun } from "../lib/runStart";
+import { triggersOfKind } from "../lib/triggers";
 import { finishedFilesOf } from "../lib/chain";
 import { sameSecret } from "../lib/hmac";
-import { HOOK_KEY_MS, signCallback } from "../lib/hooks";
+import { HOOK_KEY_MS, hookTrigger, readHookCall, signCallback } from "../lib/hooks";
 
 /** What a caller is told about a run: its state, and its finished files once done. */
 export interface RunReport {
@@ -115,5 +120,37 @@ export const forgetOldCalls = internalMutation({
     for (const call of old) await ctx.db.delete(call._id);
     if (old.length === 500)
       await ctx.scheduler.runAfter(0, internal.automations.hooks.forgetOldCalls, {});
+  },
+});
+
+/**
+ * A test call from the Webhook trigger's panel: starts one run of what the canvas shows,
+ * with this body, as if it had been sent to the address. Works whether or not the
+ * automation is on, so a builder can check the call before switching it on.
+ */
+export const sendTestCall = mutation({
+  args: { automationId: v.id("automations"), body: v.any() },
+  returns: v.id("runs"),
+  handler: async (ctx, args) => {
+    const { automation, userId } = await loadForMember(ctx, args.automationId);
+    const version = withWorkingCopy(automation);
+    const hook = triggersOfKind(version, "webhook")[0];
+    if (!hook) fail("invalid_input", "This automation has no Webhook trigger.");
+    const body = args.body;
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
+      fail("invalid_input", "Write the body as a JSON object, in curly brackets.");
+    }
+    const read = readHookCall(body as Record<string, unknown>);
+    if (!read.ok) fail("invalid_input", read.message);
+    const started = await startRun(
+      ctx,
+      version,
+      "webhook",
+      hookTrigger(read.call, body as Record<string, unknown>),
+      userId,
+      { triggerId: hook.id },
+    );
+    if (!started.ok) fail("invalid_input", started.message);
+    return started.runId;
   },
 });

@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { type Browser, expect, type Page, test } from "./test";
 
 import { BOT_USER, teamOfToken, TOKEN_PREFIX } from "./slack-shared";
+import { makeFromTemplate } from "./templates";
 
 // The agent in Slack, in a real browser against a real backend and the real agent
 // server, with Slack itself played by e2e/slack-stand-in.mjs: an owner connects the
@@ -123,6 +124,7 @@ test.beforeAll(async ({ browser }) => {
   await jordan.goto("/automations");
   await jordan.getByRole("link", { name: "New automation", exact: true }).click();
   await jordan.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(jordan);
   await expect(jordan).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
 });
 

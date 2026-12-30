@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type AutomationNode,
+  creatorFolderFills,
   creatorPartOf,
   creatorSets,
   fileFamily,
@@ -158,5 +159,41 @@ describe("creator folders", () => {
       "is only the body",
     );
     expect(starter.category).toBe("variants");
+  });
+
+  it("says which settings the creator folders fill in, so none show as empty boxes", () => {
+    const starter = STARTERS.find((each) => each.id === "ugc-ad-variants-from-creator-folders")!;
+    const byId = (id: string) => starter.nodes.find((node) => node.id === id)!;
+    const fills = creatorFolderFills(byId("variants_1"), [starter.trigger]);
+    expect(Object.keys(fills)).toEqual(
+      expect.arrayContaining(["hook_2_url", "hook_3_url", "ending_2_url", "creator"]),
+    );
+    expect(fills.hook_2_url).toMatch(/hooks folder/);
+    expect(creatorFolderFills(byId("lengths_1"), [starter.trigger])).toEqual({
+      creator: expect.stringMatching(/creator's folder/),
+    });
+    // Picked by hand when the automation is started some other way.
+    expect(creatorFolderFills(byId("variants_1"), [{ kind: "manual" }])).toEqual({});
+    expect(creatorFolderFills(byId("variants_1"), [{ kind: "folder", layout: undefined }])).toEqual(
+      {},
+    );
+  });
+
+  it("names each ad shape row for its shape", () => {
+    for (const id of [
+      "ugc-ad-variants",
+      "ugc-ad-variants-from-creator-folders",
+      "ad-length-cuts",
+    ]) {
+      const starter = STARTERS.find((each) => each.id === id)!;
+      const shapes = starter.nodes.filter((node) => node.stepId === "recipe-blur-fill");
+      expect(shapes.map((node) => node.label)).toEqual([
+        "Fit to 9:16",
+        "Fit to 4:5",
+        "Fit to 16:9",
+      ]);
+      const labels = starter.nodes.flatMap((node) => (node.label ? [node.label] : []));
+      expect(new Set(labels).size).toBe(labels.length);
+    }
   });
 });

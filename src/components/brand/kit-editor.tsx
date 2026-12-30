@@ -3,6 +3,7 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import type { BrandKit } from "@convex/lib/brandKits";
+import { kitColorProblems } from "@takewon/automation-core";
 import { useMutation, useQuery } from "convex/react";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
@@ -21,6 +22,7 @@ import { ColorField, ExtraColors, type FieldProps, FileField, FontField } from "
 import { KitField, KitSection } from "./kit-layout";
 import { SpellingWords } from "./spelling-words";
 import { KitPicks } from "./kit-picks";
+import { ReadableWarnings } from "./readable-warnings";
 import { KitPreview } from "./kit-preview";
 import { MusicLibrary } from "./music-library";
 
@@ -165,6 +167,8 @@ function LogosSection(field: Field) {
 }
 
 function ColoursSection(field: Field) {
+  // A client's kit or yours is read with the team's colours under it, as its videos get them.
+  const colors = { ...field.team?.colors, ...field.kit.colors };
   return (
     <KitSection title="Colours" description="Text, cards and motion graphics use these.">
       <ColorField
@@ -192,6 +196,14 @@ function ColoursSection(field: Field) {
         {...field}
       />
       <ExtraColors {...field} />
+      <ReadableWarnings
+        className="sm:col-span-2"
+        problems={kitColorProblems(colors)}
+        disabled={field.disabled}
+        onUse={(key, color) =>
+          field.onChange({ ...field.kit, colors: { ...field.kit.colors, [key]: color } })
+        }
+      />
     </KitSection>
   );
 }
@@ -394,7 +406,7 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
           <LogosSection {...field} />
           <ColoursSection {...field} />
           <FontsSection {...field} />
-          <KitPicks organizationId={organizationId} {...field} />
+          <KitPicks organizationId={organizationId} captions={loaded.captions} {...field} />
           <OpeningSection {...field} />
           {!layered && (
             <SpellingWords

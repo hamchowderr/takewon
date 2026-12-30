@@ -22,8 +22,12 @@ export const reviewsTables = {
     clientVerdict: v.optional(
       v.object({ name: v.string(), approved: v.boolean(), at: v.number() }),
     ),
+    // Set when an approval step lets the client decide: the room waits in that client's
+    // portal, and the client's verdict decides the step.
+    forClientId: v.optional(v.id("clients")),
   })
     .index("by_organization", ["organizationId"])
+    .index("by_forClient_and_status", ["forClientId", "status"])
     .index("by_runStep", ["runStepId"]),
 
   // A link that lets someone outside the team, such as a client, open one review without

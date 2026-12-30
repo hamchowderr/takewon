@@ -157,3 +157,37 @@ export function withCreatorTakes(nodes: AutomationNode[], takes: CreatorTakes): 
     return { ...node, input };
   });
 }
+
+/** What a creator-folders trigger fills in, by setting, as the step's settings say it. */
+const FOLDER_NOTES: Record<string, string> = {
+  ...Object.fromEntries(
+    Array.from({ length: MOST_HOOKS }, (_, at) => [
+      `hook_${at + 1}_url`,
+      "each run takes the creator's hook takes from their hooks folder",
+    ]),
+  ),
+  ...Object.fromEntries(
+    Array.from({ length: MOST_ENDINGS }, (_, at) => [
+      `ending_${at + 1}_url`,
+      "each run takes the creator's endings from their endings folder, when there is one",
+    ]),
+  ),
+  creator: "each run uses the name of the creator's folder",
+};
+
+/**
+ * For a step a creator-folders trigger fills in on every run (see withCreatorTakes): the
+ * settings it fills, each with a line saying from where, so the editor shows no empty
+ * boxes for them. Empty for any other step, or when no trigger watches creator folders.
+ */
+export function creatorFolderFills(
+  node: Pick<AutomationNode, "kind" | "stepId">,
+  triggers: { kind: string; layout?: string }[],
+): Record<string, string> {
+  const watches = triggers.some(
+    (trigger) => trigger.kind === "folder" && trigger.layout === "creators",
+  );
+  if (!watches || node.kind !== "step" || !CREATOR_STEPS.has(node.stepId ?? "")) return {};
+  if (node.stepId !== VARIANTS_STEP) return { creator: FOLDER_NOTES.creator };
+  return FOLDER_NOTES;
+}

@@ -556,4 +556,50 @@ describe("automations and projects", () => {
       }),
     ).rejects.toThrow(/gone/);
   });
+
+  test("an empty slot runs from another of the project's files", async () => {
+    const { t, dev, team, projectId, slot } = await podcast();
+    const automationId = await waitingFor(t, "unused", "nobody", {
+      kind: "slot",
+      status: "approved",
+      slotKind: "any",
+    });
+    await t.run((ctx) => ctx.db.patch(automationId, { organizationId: team, enabled: false }));
+    const episode = slot("Full episode")._id;
+    const short = slot("Short 1")._id;
+    // Nothing to start from while the episode's slot is empty too.
+    await expect(
+      dev.as.mutation(api.storyboards.projects.runOnSlot, {
+        deliverableId: short,
+        automationId,
+        from: episode,
+      }),
+    ).rejects.toThrow(/Pick a slot with a file/);
+    await dev.as.mutation(api.storyboards.projects.addVersion, {
+      deliverableId: episode,
+      url: VIDEO,
+    });
+    const runId = await dev.as.mutation(api.storyboards.projects.runOnSlot, {
+      deliverableId: short,
+      automationId,
+      from: episode,
+    });
+    const run = await t.run((ctx) => ctx.db.get(runId));
+    expect(run).toMatchObject({ projectId, deliverableId: short, trigger: { file_url: VIDEO } });
+
+    // A file from another project's slot is refused.
+    const otherId = await dev.as.mutation(api.storyboards.projects.create, {
+      organizationId: team,
+      name: "Episode 13",
+      package: "video_podcast",
+    });
+    const other = (await dev.as.query(api.storyboards.projects.get, { projectId: otherId }))!;
+    await expect(
+      dev.as.mutation(api.storyboards.projects.runOnSlot, {
+        deliverableId: short,
+        automationId,
+        from: other.slots[0]._id,
+      }),
+    ).rejects.toThrow(/not in this project/);
+  });
 });

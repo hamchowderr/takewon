@@ -1,6 +1,6 @@
 # Starting An Automation From Another App
 
-An automation whose trigger is **Webhook** starts a run each time another app (n8n, a script, a form) sends a POST to its address. Copy the address from the trigger panel in the automation's editor. The automation has to be switched on.
+An automation whose trigger is **Webhook** starts a run each time another app (n8n, a script, a form) sends a POST to its address. Copy the address from the trigger panel in the automation's editor. The automation has to be switched on. To try a call before that, use **Send test call** in the same panel: it starts one run of what the canvas shows with the body you write, whether the automation is on or off.
 
 ## Sending A Call
 

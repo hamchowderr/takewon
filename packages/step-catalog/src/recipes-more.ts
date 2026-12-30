@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { shapeCode } from "./codes";
 import type { StepDefinition } from "./define";
-import { recipeParts } from "./recipes-parts";
+import { drawtextValue, recipeParts } from "./recipes-parts";
 
 const { color, number, opt, recipe, request, url, whole, X264 } = recipeParts;
 
@@ -30,6 +30,31 @@ const WAVE_SHARE: Record<(typeof WAVE_SIZES)[number], number> = {
   large: 1 / 3,
 };
 
+/**
+ * Words a paid ad can show on screen, as the FTC asks for a video ad to say so in the
+ * video itself ("ad", "advertisement", "sponsored"). The platforms' own "Paid
+ * partnership" tag is set when posting; drawn here it stays on every copy.
+ */
+export const AD_LABELS = ["None", "#ad", "Ad", "Sponsored", "Paid partnership"] as const;
+
+/**
+ * drawtext for an on-screen ad label: white on a dark box at the left, just below the
+ * top 14% the apps cover, clear of their buttons on the right and at the bottom, for the
+ * whole video. Empty for "None".
+ */
+export function adLabelFilter(
+  label: (typeof AD_LABELS)[number],
+  width: number,
+  height: number,
+): string {
+  if (label === "None") return "";
+  const size = Math.max(8, Math.round(height * 0.03));
+  const left = Math.round(width * 0.05);
+  // Below the top 14% that the apps' own buttons and tabs cover.
+  const top = Math.round(height * 0.15);
+  return `,drawtext=font='The Bold Font':text=${drawtextValue(label)}:fontsize=${size}:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=${Math.round(size / 3)}:x=${left}:y=${top}`;
+}
+
 export const moreRecipes: StepDefinition[] = [
   recipe({
     id: "recipe-blur-fill",
@@ -42,6 +67,11 @@ export const moreRecipes: StepDefinition[] = [
       width: even("Width of the finished video", 2, 8000).default(1080),
       height: even("Height of the finished video", 2, 8000).default(1920),
       blur: whole("How blurred the background is", 1, 100).default(20),
+      on_screen_label: z
+        .enum(AD_LABELS)
+        .default("None")
+        .describe("Words shown at the top left for the whole video, for a paid ad")
+        .meta({ title: "On-screen ad label" }),
     },
     followLabels: (b) => [shapeCode(b.width, b.height)],
     toRequest: (b) => {
@@ -51,7 +81,7 @@ export const moreRecipes: StepDefinition[] = [
       return request(
         [b.video_url],
         [
-          `[0:v]split=2[back][front];[back]scale=${size}:force_original_aspect_ratio=increase,crop=${size},boxblur=${blur}:1[blurred];[front]scale=${size}:force_original_aspect_ratio=decrease[fitted];[blurred][fitted]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p[v]`,
+          `[0:v]split=2[back][front];[back]scale=${size}:force_original_aspect_ratio=increase,crop=${size},boxblur=${blur}:1[blurred];[front]scale=${size}:force_original_aspect_ratio=decrease[fitted];[blurred][fitted]overlay=(W-w)/2:(H-h)/2,setsar=1${adLabelFilter(b.on_screen_label, b.width, b.height)},format=yuv420p[v]`,
         ],
         [
           opt("-map", "[v]"),

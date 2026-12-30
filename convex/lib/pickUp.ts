@@ -52,13 +52,15 @@ export function pickUpCheck(run: Doc<"runs">, steps: Doc<"runSteps">[]): PickUpC
   if (broken.length === 0) {
     return { ok: false, reason: "No step failed in this run. Run it again instead." };
   }
-  if (broken.every((step) => step.decidedBy || step.decidedAutomatically)) {
+  const decided = (step: (typeof broken)[number]) =>
+    step.decidedBy || step.decidedByClient || step.decidedAutomatically;
+  if (broken.every(decided)) {
     return {
       ok: false,
       reason: "It was rejected at an approval step. Run it again to ask for approval again.",
     };
   }
-  const first = broken.find((step) => !step.decidedBy && !step.decidedAutomatically)!;
+  const first = broken.find((step) => !decided(step))!;
   return { ok: true, stepId: first._id, stepName: stepName(run, first.nodeId) };
 }
 

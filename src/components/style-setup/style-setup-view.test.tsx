@@ -90,7 +90,14 @@ describe("the style setup", () => {
     const saved = mutationOf(api.style.styleSetup.apply).mock.calls[0]?.[0];
     expect(saved).toMatchObject({
       organizationId: TEAM.id,
-      brand: { logo: "https://example.com/icon.svg", color: "#5B3DF5", font: "Lato" },
+      brand: {
+        logo: "https://example.com/icon.svg",
+        color: "#5B3DF5",
+        background: "#FFFFFF",
+        text: "#111111",
+        heading: "Oswald",
+        body: "Lato",
+      },
       captionStyle: {
         name: "Example Studio brand",
         look: { style: "word_by_word", word_color: "#5B3DF5" },
@@ -173,6 +180,26 @@ describe("the style setup", () => {
     });
     await user.unhover(screen.getByRole("radio", { name: /One word at a time/ }));
     expect(example().textContent).toBe("Example: Big words in #E4572E");
+  });
+
+  test("starts the four questions from the colours and fonts already in the brand kit", async () => {
+    answerQuery(api.style.brandKits.get, {
+      name: "UX Podcast",
+      own: { colors: { primary: "#1B3A6B", accent: "#FFCC00" }, fonts: { heading: "Oswald" } },
+    });
+    const user = page();
+    await user.click(screen.getByRole("radio", { name: "Four questions" }));
+    expect(screen.getByRole("textbox", { name: "What is your main colour?" })).toHaveProperty(
+      "value",
+      "#1B3A6B",
+    );
+    await user.click(screen.getByRole("button", { name: "Show my style board" }));
+    expect(await screen.findByRole("textbox", { name: "Heading font" })).toHaveProperty(
+      "value",
+      "Oswald",
+    );
+    expect(screen.getAllByText("From your brand kit").length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Title card").textContent).toContain("UX Podcast");
   });
 
   test("won't take a colour it can't use", async () => {
