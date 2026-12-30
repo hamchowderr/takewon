@@ -92,7 +92,7 @@ describe("moving Dropbox sign-ins to Better Auth", () => {
     expect(await dropboxAccounts(setup.t)).toHaveLength(1);
   });
 
-  test("a Dropbox already linked to someone else's account asks to be connected again", async () => {
+  test("a Dropbox already linked to someone else's account is removed, folders and all", async () => {
     const setup = await setUp();
     await oldConnection(setup, setup.member.id);
     await setup.t.action(internal.team.accountMoves.run, {});
@@ -101,10 +101,20 @@ describe("moving Dropbox sign-ins to Better Auth", () => {
     expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({
       dropbox: 0,
       failed: 0,
+      removed: 1,
     });
-    const row = await setup.t.run((ctx) => ctx.db.get(ownerRow));
-    expect(row).toMatchObject({ needsReconnect: true });
-    expect(row?.authAccountId).toBeUndefined();
+    expect(await setup.t.run((ctx) => ctx.db.get(ownerRow))).toBeNull();
+    const folders = await setup.t.run((ctx) =>
+      ctx.db
+        .query("dropboxFolders")
+        .withIndex("by_connection", (q) => q.eq("connectionId", ownerRow))
+        .collect(),
+    );
+    expect(folders).toHaveLength(0);
+    // The member's moved connection stays, and the next run has nothing left to remove.
+    expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({ removed: 0 });
+    const left = await setup.t.run((ctx) => ctx.db.query("dropboxConnections").collect());
+    expect(left.map((row) => row.userId)).toEqual([setup.member.id]);
   });
 
   test("one row that cannot be moved does not stop the others", async () => {
@@ -115,9 +125,10 @@ describe("moving Dropbox sign-ins to Better Auth", () => {
     expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({
       dropbox: 1,
       failed: 1,
+      removed: 1,
     });
     expect((await setup.t.run((ctx) => ctx.db.get(good)))?.authAccountId).toBeTruthy();
-    expect(await setup.t.run((ctx) => ctx.db.get(broken))).toMatchObject({ needsReconnect: true });
+    expect(await setup.t.run((ctx) => ctx.db.get(broken))).toBeNull();
   });
 
   test("a newer sign-in on the account keeps its tokens", async () => {

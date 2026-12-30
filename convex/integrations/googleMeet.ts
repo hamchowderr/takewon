@@ -8,8 +8,10 @@ import {
   internalMutation,
   internalQuery,
   mutation,
+  type MutationCtx,
   query,
 } from "../_generated/server";
+import type { Doc } from "../_generated/dataModel";
 
 import { requireMember } from "../lib/teamAuthz";
 import { latestOnTeam, myConnection, requireConnection, teamConnections } from "../lib/connections";
@@ -166,15 +168,20 @@ export const disconnect = mutation({
   handler: async (ctx, args) => {
     const mine = await myConnection(ctx, "googleMeetConnections", args.organizationId);
     if (!mine) return;
-    await ctx.db.delete(mine._id);
-    // Google is told too once Google Drive does not use the account either.
-    if (mine.authAccountId) {
-      await ctx.scheduler.runAfter(0, internal.integrations.googleAccount.release, {
-        authAccountId: mine.authAccountId,
-      });
-    }
+    await forgetGoogleMeet(ctx, mine);
   },
 });
+
+/** Removes a Google Meet connection. */
+export async function forgetGoogleMeet(ctx: MutationCtx, row: Doc<"googleMeetConnections">) {
+  await ctx.db.delete(row._id);
+  // Google is told too once Google Drive does not use the account either.
+  if (row.authAccountId) {
+    await ctx.scheduler.runAfter(0, internal.integrations.googleAccount.release, {
+      authAccountId: row.authAccountId,
+    });
+  }
+}
 
 // Signing in.
 

@@ -1,6 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { components, internal } from "../_generated/api";
+import type { Doc } from "../_generated/dataModel";
 import {
   type ActionCtx,
   internalAction,
@@ -8,12 +9,25 @@ import {
   internalQuery,
   type MutationCtx,
 } from "../_generated/server";
+import { forgetDropbox } from "../integrations/dropbox";
+import { forgetGoogleDrive } from "../integrations/googleDrive";
+import { forgetGoogleMeet } from "../integrations/googleMeet";
 import { storedToken } from "../integrations/linkedAccounts";
+import { forgetMicrosoft } from "../integrations/microsoft";
+import { forgetOneDrive } from "../integrations/oneDrive";
+import { forgetZoom } from "../integrations/zoom";
 import { decryptSecret } from "../lib/crypto";
 import { GOOGLE_DRIVE_SCOPES } from "../lib/googleDrive";
 import { GOOGLE_MEET_SCOPES } from "../lib/googleMeet";
 import { DROPBOX_SCOPES } from "../lib/linkProviders/dropbox";
-import { DROPBOX, GOOGLE_WORKSPACE, MICROSOFT } from "../lib/linkProviders/shared";
+import {
+  DROPBOX,
+  GOOGLE_WORKSPACE,
+  MICROSOFT,
+  ZOOM,
+  ZOOM_ACCOUNT,
+} from "../lib/linkProviders/shared";
+import { ZOOM_ACCOUNT_SCOPES, ZOOM_SCOPES } from "../lib/zoomApp/app";
 import { ONEDRIVE_SCOPES, scopesFor } from "../lib/microsoftScopes";
 
 /**
@@ -26,7 +40,12 @@ import { ONEDRIVE_SCOPES, scopesFor } from "../lib/microsoftScopes";
 const PAGE = 50;
 
 /** A row as the scopes see it; `_id` keeps rows without these fields assignable. */
-type Granted = { _id: string; sharedGranted?: boolean; channelsGranted?: boolean };
+type Granted = {
+  _id: string;
+  sharedGranted?: boolean;
+  channelsGranted?: boolean;
+  wholeAccount?: boolean;
+};
 
 /**
  * The tables whose sign-ins move, each with its Better Auth provider and the scopes the
@@ -42,7 +61,17 @@ const MOVES = {
       scopesFor({ shared: row.sharedGranted, channels: row.channelsGranted }),
   },
   oneDriveConnections: { providerId: MICROSOFT, scopes: () => ONEDRIVE_SCOPES },
+  // Each Zoom app is its own provider: a whole account's sign-in is the admin app's.
+  zoomConnections: {
+    providerId: (row: Granted) => (row.wholeAccount ? ZOOM_ACCOUNT : ZOOM),
+    scopes: (row: Granted) => (row.wholeAccount ? ZOOM_ACCOUNT_SCOPES : ZOOM_SCOPES),
+  },
 } as const;
+
+/** A move's provider for one row. */
+function providerOf(move: (typeof MOVES)[Table], row: Granted): string {
+  return typeof move.providerId === "string" ? move.providerId : move.providerId(row);
+}
 type Table = keyof typeof MOVES;
 const table = v.union(...Object.keys(MOVES).map((name) => v.literal(name as Table)));
 
@@ -73,8 +102,13 @@ type AccountRow = {
 };
 
 /** The service's own id for the account a row signs in with. */
-function accountIdOf(row: { accountId?: string; googleUserId?: string; msUserId?: string }) {
-  return row.accountId ?? row.googleUserId ?? row.msUserId ?? "";
+function accountIdOf(row: {
+  accountId?: string;
+  googleUserId?: string;
+  msUserId?: string;
+  zoomUserId?: string;
+}) {
+  return row.accountId ?? row.googleUserId ?? row.msUserId ?? row.zoomUserId ?? "";
 }
 
 /**
@@ -145,7 +179,7 @@ export const place = internalMutation({
     if (!row || row.authAccountId) return "gone";
     const authAccountId = await placeOnAccount(
       ctx,
-      { providerId: MOVES[args.table].providerId, scopes: MOVES[args.table].scopes(row) },
+      { providerId: providerOf(MOVES[args.table], row), scopes: MOVES[args.table].scopes(row) },
       { ...row, accountId: accountIdOf(row) },
       { accessToken: args.accessToken, refreshToken: args.refreshToken },
     );
@@ -166,9 +200,12 @@ export const place = internalMutation({
 
 /** How each table says its sign-in no longer works. */
 function lostSignIn(name: Table) {
-  return name === "googleMeetConnections" || name === "googleDriveConnections"
-    ? { signInLostAt: Date.now() }
-    : { needsReconnect: true };
+  if (name === "googleMeetConnections" || name === "googleDriveConnections") {
+    return { signInLostAt: Date.now() };
+  }
+  // A Zoom row has no such mark: it keeps its old sign-in, and with no linked account
+  // its next use says to connect Zoom again.
+  return name === "zoomConnections" ? {} : { needsReconnect: true };
 }
 
 /** Marks a row whose sign-in could not be moved: its member connects again. */
@@ -218,8 +255,64 @@ async function moveTable(ctx: ActionCtx, name: Table): Promise<Moved> {
 }
 
 /**
- * Moves every sign-in still in the old columns. Says how many moved, per service, and how
- * many could not be moved (their members connect again).
+ * Removes one page of a table's rows that still have no linked account once the moves are
+ * done (held by another person, or not movable), with everything kept only for them, as
+ * Disconnect does. Their members connect again.
+ */
+export const dropUnmoved = internalMutation({
+  args: { table, paginationOpts: paginationOptsValidator },
+  returns: v.object({ removed: v.number(), isDone: v.boolean(), continueCursor: v.string() }),
+  handler: async (ctx, args) => {
+    const page = await ctx.db.query(args.table).paginate(args.paginationOpts);
+    let removed = 0;
+    for (const row of page.page) {
+      if (row.authAccountId) continue;
+      await forgetRow(ctx, args.table, row._id);
+      removed++;
+    }
+    return { removed, isDone: page.isDone, continueCursor: page.continueCursor };
+  },
+});
+
+/** Removes one row the way its service's Disconnect does. */
+async function forgetRow(ctx: MutationCtx, name: Table, id: string) {
+  const row = await ctx.db.get(ctx.db.normalizeId(name, id)!);
+  if (!row) return;
+  switch (name) {
+    case "dropboxConnections":
+      return await forgetDropbox(ctx, row as Doc<"dropboxConnections">);
+    case "googleMeetConnections":
+      return await forgetGoogleMeet(ctx, row as Doc<"googleMeetConnections">);
+    case "googleDriveConnections":
+      return await forgetGoogleDrive(ctx, row as Doc<"googleDriveConnections">);
+    case "microsoftConnections":
+      return await forgetMicrosoft(ctx, row as Doc<"microsoftConnections">);
+    case "oneDriveConnections":
+      return await forgetOneDrive(ctx, row as Doc<"oneDriveConnections">);
+    case "zoomConnections":
+      return await forgetZoom(ctx, row as Doc<"zoomConnections">);
+  }
+}
+
+async function dropTable(ctx: ActionCtx, name: Table): Promise<number> {
+  let cursor: string | null = null;
+  let removed = 0;
+  for (;;) {
+    const page: { removed: number; isDone: boolean; continueCursor: string } =
+      await ctx.runMutation(internal.team.accountMoves.dropUnmoved, {
+        table: name,
+        paginationOpts: { numItems: PAGE, cursor },
+      });
+    removed += page.removed;
+    if (page.isDone) return removed;
+    cursor = page.continueCursor;
+  }
+}
+
+/**
+ * Moves every sign-in still in the old columns, then removes every row still without a
+ * linked account. Says how many moved, per service, how many could not be moved, and how
+ * many rows were removed (their members connect again).
  */
 export const run = internalAction({
   args: {},
@@ -229,7 +322,9 @@ export const run = internalAction({
     googleDrive: v.number(),
     microsoft: v.number(),
     oneDrive: v.number(),
+    zoom: v.number(),
     failed: v.number(),
+    removed: v.number(),
   }),
   handler: async (ctx) => {
     const dropbox = await moveTable(ctx, "dropboxConnections");
@@ -237,14 +332,20 @@ export const run = internalAction({
     const googleDrive = await moveTable(ctx, "googleDriveConnections");
     const microsoft = await moveTable(ctx, "microsoftConnections");
     const oneDrive = await moveTable(ctx, "oneDriveConnections");
-    const all = [dropbox, googleMeet, googleDrive, microsoft, oneDrive];
+    const zoom = await moveTable(ctx, "zoomConnections");
+    const all = [dropbox, googleMeet, googleDrive, microsoft, oneDrive, zoom];
+    let removed = 0;
+    for (const name of Object.keys(MOVES) as Table[]) removed += await dropTable(ctx, name);
+    console.log(`Removed ${removed} connections left without a linked account.`);
     return {
       dropbox: dropbox.moved,
       googleMeet: googleMeet.moved,
       googleDrive: googleDrive.moved,
       microsoft: microsoft.moved,
       oneDrive: oneDrive.moved,
+      zoom: zoom.moved,
       failed: all.reduce((sum, one) => sum + one.failed, 0),
+      removed,
     };
   },
 });

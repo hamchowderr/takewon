@@ -107,6 +107,7 @@ async function renewAccount(ctx: ActionCtx, row: AuthAccount, context: TokenCont
         refreshToken: await decryptOAuthToken(row.refreshToken, context),
         options: { clientId: provider.clientId, clientSecret: provider.clientSecret },
         tokenEndpoint: provider.tokenUrl,
+        ...(provider.authentication ? { authentication: provider.authentication } : {}),
         ...renewalScope(provider, row),
       }),
       RENEWAL_TIMEOUT_MS,

@@ -6,28 +6,23 @@ import {
   internalMutation,
   internalQuery,
   mutation,
+  type MutationCtx,
   query,
 } from "../_generated/server";
+import type { Doc } from "../_generated/dataModel";
+import type { WithoutSystemFields } from "convex/server";
 import { isMember, MANAGER_ROLES, requireMember, type TeamRole } from "../lib/teamAuthz";
-import { latestOnTeam, spendLinkStart } from "../lib/connections";
-import { decryptSecret, encryptSecret, randomHex } from "../lib/crypto";
+import { latestOnTeam } from "../lib/connections";
+import { getCaller } from "../lib/caller";
+import { accessTokenOf, newestAccountOf } from "../lib/accountTokens";
+import { type ZoomMe, zoomNameOf } from "../lib/linkProviders/zoom";
+import { ZOOM, ZOOM_ACCOUNT } from "../lib/linkProviders/shared";
 
 import { pickRecordingFile, startOf } from "../lib/zoom";
-import {
-  appFor,
-  oauthBase,
-  apiBase,
-  redirectUri,
-  ready,
-  settingsUrl,
-  basicAuth,
-  personalOf,
-  wholeOf,
-} from "../lib/zoomApp/app";
+import { apiBase, ready, personalOf, wholeOf } from "../lib/zoomApp/app";
 import { takeEventArgs, takeZoomEvent, type EventAnswer } from "../lib/zoomApp/events";
 import { type StartOutcome, startImportArgs, startZoomImport } from "../lib/zoomApp/import";
 import { pastMeetings, type PastRecording, type Mine } from "../lib/zoomApp/past";
-import { type ZoomTokens } from "../lib/zoomApp/tokens";
 
 /**
  * Zoom meetings, brought in by themselves. The dashboard has ONE Zoom app, set up once by
@@ -102,39 +97,57 @@ export const forTeam = query({
   },
 });
 
-/** Starts a Zoom sign-in from Settings and returns the address to open. */
-export const startLink = mutation({
+/**
+ * Puts the Zoom account the member just linked (Better Auth, provider "zoom", or
+ * "zoom-account" for a whole account) on the team. Returns how it went, for Settings.
+ */
+export const attach = action({
   args: { organizationId: v.string(), wholeAccount: v.optional(v.boolean()) },
   returns: v.string(),
-  handler: async (ctx, args) => {
-    // Bringing in everyone's meetings is a team setting, so only its owners and admins.
-    const { userId } = await requireMember(
-      ctx,
-      args.organizationId,
-      args.wholeAccount ? MANAGER_ROLES : undefined,
-    );
-    if (!ready(args.wholeAccount)) {
-      throw new ConvexError({
-        code: "not_ready",
-        message: args.wholeAccount
-          ? "Connecting a whole Zoom account is not set up on this dashboard yet."
-          : "Zoom is not set up on this dashboard yet.",
+  handler: async (ctx, args): Promise<string> => {
+    // Whether they are on the team (and may connect a whole account) is checked when the
+    // connection is saved, which says so to Settings.
+    const caller = await getCaller(ctx);
+    if (!caller) throw new ConvexError({ code: "unauthenticated", message: "Sign in first." });
+    const userId = caller._id;
+    if (!ready(args.wholeAccount)) return "not_ready";
+    const linked = await newestAccountOf(ctx, userId, args.wholeAccount ? ZOOM_ACCOUNT : ZOOM);
+    if (!linked) return "refused";
+    let me: ZoomMe | null;
+    try {
+      const response = await fetch(`${apiBase()}/users/me`, {
+        headers: { authorization: `Bearer ${await accessTokenOf(ctx, linked._id)}` },
       });
+      me = response.ok ? ((await response.json()) as ZoomMe) : null;
+    } catch {
+      return "unreachable";
     }
-    const nonce = randomHex();
-    await ctx.db.insert("zoomLinkStarts", {
-      nonce,
+    if (!me?.id) return "unreachable";
+    const saved = await ctx.runMutation(internal.integrations.zoom.saveConnection, {
       organizationId: args.organizationId,
       userId,
+      authAccountId: linked._id,
+      zoomUserId: me.id,
+      zoomAccountId: me.account_id ?? "",
+      zoomEmail: me.email ?? "",
+      zoomName: zoomNameOf(me),
       ...(args.wholeAccount ? { wholeAccount: true } : {}),
-      createdAt: Date.now(),
     });
-    const url = new URL(`${oauthBase()}/oauth/authorize`);
-    url.searchParams.set("response_type", "code");
-    url.searchParams.set("client_id", appFor(args.wholeAccount).clientId);
-    url.searchParams.set("redirect_uri", redirectUri());
-    url.searchParams.set("state", nonce);
-    return url.toString();
+    if (!saved.kept) {
+      await ctx.scheduler.runAfter(0, internal.integrations.zoom.letGoLater, {
+        authAccountId: linked._id,
+        ...(args.wholeAccount ? { wholeAccount: true } : {}),
+      });
+    }
+    return saved.result;
+  },
+});
+
+/** Lets go of a linked Zoom account once nothing uses it (see zoomAccount.letGo). */
+export const letGoLater = internalAction({
+  args: { authAccountId: v.string(), wholeAccount: v.optional(v.boolean()) },
+  handler: async (ctx, args) => {
+    await ctx.runAction(internal.integrations.zoomAccount.letGo, args);
   },
 });
 
@@ -170,190 +183,119 @@ export const disconnect = mutation({
         message: "Only a team owner or admin, or whoever connected it, can do this.",
       });
     }
-    await ctx.db.delete(row._id);
-    // Zoom is told too, so the app no longer has the account's sign-in.
-    await ctx.scheduler.runAfter(0, internal.integrations.zoom.revoke, {
-      tokenCipher: row.refreshTokenCipher,
-      ...(row.wholeAccount ? { wholeAccount: true } : {}),
-    });
+    await forgetZoom(ctx, row);
   },
 });
 
-export const revoke = internalAction({
-  args: { tokenCipher: v.string(), wholeAccount: v.optional(v.boolean()) },
-  handler: async (_ctx, args) => {
-    if (!ready(args.wholeAccount)) return;
-    try {
-      const token = await decryptSecret(args.tokenCipher);
-      await fetch(`${oauthBase()}/oauth/revoke?token=${encodeURIComponent(token)}`, {
-        method: "POST",
-        headers: { authorization: basicAuth(args.wholeAccount) },
-      });
-    } catch {
-      // Zoom forgets an unused sign-in after 90 days anyway.
-    }
-  },
-});
+/** Removes a Zoom connection; Zoom is told too, so the app no longer has its sign-in. */
+export async function forgetZoom(ctx: MutationCtx, row: Doc<"zoomConnections">) {
+  await ctx.db.delete(row._id);
+  await letGo(ctx, row);
+}
 
-// Signing in.
+/** Lets go of a removed connection's linked account; `revoke` false when Zoom did it. */
+async function letGo(ctx: MutationCtx, row: Doc<"zoomConnections">, revoke = true) {
+  if (!row.authAccountId) return;
+  await ctx.scheduler.runAfter(0, internal.integrations.zoomAccount.letGo, {
+    authAccountId: row.authAccountId,
+    ...(row.wholeAccount ? { wholeAccount: true } : {}),
+    ...(revoke ? {} : { revoke: false }),
+  });
+}
 
-/** Uses up a started sign-in. Null when it is unknown or too old. */
-export const takeStart = internalMutation({
-  args: { nonce: v.string() },
-  handler: async (ctx, args) => {
-    const row = await spendLinkStart(ctx, "zoomLinkStarts", args.nonce);
-    return (
-      row && {
-        organizationId: row.organizationId,
-        userId: row.userId,
-        wholeAccount: row.wholeAccount ?? false,
-      }
-    );
-  },
-});
-
-/** Saves a Zoom account a member connected. Returns how it went, for the Settings page. */
+/**
+ * Saves a Zoom account a member connected. Returns how it went, for the Settings page,
+ * and whether the linked account is kept. Lets go of an account it replaces.
+ */
 export const saveConnection = internalMutation({
   args: {
     organizationId: v.string(),
     userId: v.string(),
+    authAccountId: v.string(),
     zoomUserId: v.string(),
     zoomAccountId: v.string(),
     zoomEmail: v.string(),
     zoomName: v.string(),
-    accessTokenCipher: v.string(),
-    refreshTokenCipher: v.string(),
-    expiresAt: v.number(),
     wholeAccount: v.optional(v.boolean()),
   },
-  returns: v.string(),
+  returns: v.object({ result: v.string(), kept: v.boolean() }),
   handler: async (ctx, args) => {
-    const role = await ctx.runQuery(components.betterAuth.members.roleFor, {
-      userId: args.userId,
-      organizationId: args.organizationId,
-    });
-    if (!role) return "not_member";
-    if (args.wholeAccount) {
-      if (!MANAGER_ROLES.includes(role as TeamRole)) return "not_manager";
-      if (!args.zoomAccountId) return "refused";
-      // A whole Zoom account belongs to one team, so each recording has one home.
-      const elsewhere = await ctx.db
-        .query("zoomConnections")
-        .withIndex("by_zoom_account", (q) => q.eq("zoomAccountId", args.zoomAccountId))
-        .take(50);
-      if (elsewhere.some((one) => one.wholeAccount && one.organizationId !== args.organizationId))
-        return "account_taken";
-      const before = await wholeOf(ctx, args.organizationId);
-      // One whole account per team: connecting again (or another account) replaces it.
-      if (before) await ctx.db.delete(before._id);
-      await ctx.db.insert("zoomConnections", {
-        ...args,
-        wholeAccount: true,
-        connectedAt: Date.now(),
-        autoImport: true,
-      });
-      return "account_connected";
-    }
-    // One Zoom account belongs to one team, so each recording has one home.
-    const elsewhere = await ctx.db
-      .query("zoomConnections")
-      .withIndex("by_zoom_user", (q) => q.eq("zoomUserId", args.zoomUserId))
-      .take(10);
-    for (const one of elsewhere) {
-      if (one.wholeAccount) continue;
-      if (one.organizationId !== args.organizationId) return "taken";
-      if (one.userId !== args.userId) return "taken_here";
-    }
-    const mine = await personalOf(ctx, args.organizationId, args.userId);
-    const fields = {
-      ...args,
-      wholeAccount: undefined,
-      connectedAt: Date.now(),
-      autoImport: mine?.autoImport ?? true,
-    };
-    if (mine) await ctx.db.replace(mine._id, fields);
-    else await ctx.db.insert("zoomConnections", fields);
-    return "connected";
+    const result = await saveZoom(ctx, args);
+    return { result, kept: result === "connected" || result === "account_connected" };
   },
 });
 
-/** Finishes a Zoom sign-in: trades the code for tokens, finds the account, saves it. */
-export const finishLink = internalAction({
-  args: { code: v.string(), state: v.string() },
-  returns: v.string(),
-  handler: async (ctx, args): Promise<string> => {
-    const start = await ctx.runMutation(internal.integrations.zoom.takeStart, {
-      nonce: args.state,
-    });
-    if (!start) return settingsUrl("expired");
-    if (!ready(start.wholeAccount)) return settingsUrl("not_ready");
-    try {
-      const tokenResponse = await fetch(`${oauthBase()}/oauth/token`, {
-        method: "POST",
-        headers: {
-          authorization: basicAuth(start.wholeAccount),
-          "content-type": "application/x-www-form-urlencoded",
-        },
-        body: new URLSearchParams({
-          grant_type: "authorization_code",
-          code: args.code,
-          redirect_uri: redirectUri(),
-        }).toString(),
-      });
-      if (!tokenResponse.ok) return settingsUrl("refused");
-      const token = (await tokenResponse.json()) as Partial<ZoomTokens>;
-      if (!token.access_token || !token.refresh_token) return settingsUrl("refused");
-      const meResponse = await fetch(`${apiBase()}/users/me`, {
-        headers: { authorization: `Bearer ${token.access_token}` },
-      });
-      if (!meResponse.ok) return settingsUrl("refused");
-      const me = (await meResponse.json()) as {
-        id?: string;
-        account_id?: string;
-        email?: string;
-        display_name?: string;
-        first_name?: string;
-        last_name?: string;
-      };
-      if (!me.id) return settingsUrl("refused");
-      const name =
-        me.display_name || [me.first_name, me.last_name].filter(Boolean).join(" ") || me.email;
-      const result = await ctx.runMutation(internal.integrations.zoom.saveConnection, {
-        organizationId: start.organizationId,
-        userId: start.userId,
-        zoomUserId: me.id,
-        zoomAccountId: me.account_id ?? "",
-        zoomEmail: me.email ?? "",
-        zoomName: name || "Zoom account",
-        accessTokenCipher: await encryptSecret(token.access_token),
-        refreshTokenCipher: await encryptSecret(token.refresh_token),
-        expiresAt: Date.now() + (token.expires_in ?? 3600) * 1000,
-        ...(start.wholeAccount ? { wholeAccount: true } : {}),
-      });
-      return settingsUrl(result);
-    } catch {
-      return settingsUrl("unreachable");
-    }
-  },
-});
+type ZoomFields = Omit<WithoutSystemFields<Doc<"zoomConnections">>, "connectedAt" | "autoImport">;
+
+async function saveZoom(ctx: MutationCtx, args: ZoomFields): Promise<string> {
+  const role = await ctx.runQuery(components.betterAuth.members.roleFor, {
+    userId: args.userId,
+    organizationId: args.organizationId,
+  });
+  if (!role) return "not_member";
+  if (!args.wholeAccount) return await savePersonal(ctx, args);
+  if (!MANAGER_ROLES.includes(role as TeamRole)) return "not_manager";
+  return await saveWhole(ctx, args);
+}
+
+/** A whole Zoom account, connected by a team owner or admin. */
+async function saveWhole(ctx: MutationCtx, args: ZoomFields): Promise<string> {
+  if (!args.zoomAccountId) return "refused";
+  // A whole Zoom account belongs to one team, so each recording has one home.
+  const elsewhere = await ctx.db
+    .query("zoomConnections")
+    .withIndex("by_zoom_account", (q) => q.eq("zoomAccountId", args.zoomAccountId))
+    .take(50);
+  if (elsewhere.some((one) => one.wholeAccount && one.organizationId !== args.organizationId))
+    return "account_taken";
+  const before = await wholeOf(ctx, args.organizationId);
+  // One whole account per team: connecting again (or another account) replaces it.
+  if (before) {
+    await ctx.db.delete(before._id);
+    if (before.authAccountId !== args.authAccountId) await letGo(ctx, before);
+  }
+  await ctx.db.insert("zoomConnections", {
+    ...args,
+    wholeAccount: true,
+    connectedAt: Date.now(),
+    autoImport: true,
+  });
+  return "account_connected";
+}
+
+/** A member's own Zoom. */
+async function savePersonal(ctx: MutationCtx, args: ZoomFields): Promise<string> {
+  // One Zoom account belongs to one team, so each recording has one home.
+  const elsewhere = await ctx.db
+    .query("zoomConnections")
+    .withIndex("by_zoom_user", (q) => q.eq("zoomUserId", args.zoomUserId))
+    .take(10);
+  for (const one of elsewhere) {
+    if (one.wholeAccount) continue;
+    if (one.organizationId !== args.organizationId) return "taken";
+    if (one.userId !== args.userId) return "taken_here";
+  }
+  const mine = await personalOf(ctx, args.organizationId, args.userId);
+  const fields = {
+    ...args,
+    wholeAccount: undefined,
+    connectedAt: Date.now(),
+    autoImport: mine?.autoImport ?? true,
+  };
+  if (!mine) {
+    await ctx.db.insert("zoomConnections", fields);
+    return "connected";
+  }
+  await ctx.db.replace(mine._id, fields);
+  if (mine.authAccountId !== args.authAccountId) await letGo(ctx, mine);
+  return "connected";
+}
 
 // Tokens.
 
 export const connection = internalQuery({
   args: { connectionId: v.id("zoomConnections") },
   handler: async (ctx, args) => await ctx.db.get(args.connectionId),
-});
-
-export const saveTokens = internalMutation({
-  args: {
-    connectionId: v.id("zoomConnections"),
-    accessTokenCipher: v.string(),
-    refreshTokenCipher: v.string(),
-    expiresAt: v.number(),
-  },
-  handler: async (ctx, { connectionId, ...tokens }) => {
-    if (await ctx.db.get(connectionId)) await ctx.db.patch(connectionId, tokens);
-  },
 });
 
 export const importForJob = internalQuery({
@@ -481,14 +423,22 @@ export const forgetZoomUser = internalMutation({
         .query("zoomConnections")
         .withIndex("by_zoom_account", (q) => q.eq("zoomAccountId", args.zoomAccountId!))
         .take(50);
-      for (const row of rows) if (row.wholeAccount) await ctx.db.delete(row._id);
+      for (const row of rows) {
+        if (!row.wholeAccount) continue;
+        await ctx.db.delete(row._id);
+        await letGo(ctx, row, false);
+      }
       return;
     }
     const rows = await ctx.db
       .query("zoomConnections")
       .withIndex("by_zoom_user", (q) => q.eq("zoomUserId", args.zoomUserId))
       .take(10);
-    for (const row of rows) if (!row.wholeAccount) await ctx.db.delete(row._id);
+    for (const row of rows) {
+      if (row.wholeAccount) continue;
+      await ctx.db.delete(row._id);
+      await letGo(ctx, row, false);
+    }
   },
 });
 

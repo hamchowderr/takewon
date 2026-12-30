@@ -6,7 +6,6 @@ import { activityStorageHost, discordUserFromCode } from "../../integrations/dis
 import { GOOGLE_WORKSPACE, MICROSOFT } from "../linkProviders/shared";
 import { authCallbackFor, toAuthCallback } from "./authCallback";
 import { settingsUrl as teamsSettingsUrl, TEAMS_STATE_PREFIX } from "../microsoftTeamsApp/app";
-import { settingsUrl as zoomSettingsUrl } from "../zoomApp/app";
 import { slackSettingsUrl } from "../slackApp";
 import type { HttpRouter } from "convex/server";
 import { failedHow, signInReturn } from "./signInReturn";
@@ -87,14 +86,20 @@ export function connectionRoutes(http: HttpRouter): void {
     ),
   });
 
-  // Zoom sends people back here after they connect their Zoom account from Settings.
+  // Zoom sends people back here after they link a Zoom account from Settings, from either
+  // of the dashboard's Zoom apps. The dashboard's Zoom return route knows which app the
+  // member started with (a cookie it set) and hands the answer to that Better Auth provider.
   http.route({
     path: "/zoom/callback",
     method: "GET",
-    handler: signInReturn(
-      (ctx, code, state) => ctx.runAction(internal.integrations.zoom.finishLink, { code, state }),
-      zoomSettingsUrl,
-    ),
+    handler: httpAction(async (_ctx, request) => {
+      const site = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
+      const { search } = new URL(request.url);
+      return new Response(null, {
+        status: 302,
+        headers: { location: `${site}/api/integrations/zoom/return${search}` },
+      });
+    }),
   });
 
   // Zoom's events: finished cloud recordings, the app being removed, and Zoom checking the

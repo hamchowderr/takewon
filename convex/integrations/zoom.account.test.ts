@@ -2,14 +2,18 @@ import { createHmac } from "node:crypto";
 import { describe, expect, test, vi } from "vitest";
 import { api } from "../_generated/api";
 import { addPerson, addTeam } from "../test.setup";
+import { expireLinked, linkedAccounts } from "../lib/linkAccount.testkit";
+import { ZOOM, ZOOM_ACCOUNT } from "../lib/linkProviders/shared";
 import {
   ZoomUser,
   refreshes,
+  revoked,
   tradedWith,
   ACCOUNT_SECRET,
   setUp,
-  comeBack,
+  beginZoom,
   connect,
+  zoomBack,
   sendEvent,
   completed,
   setAccountRecordings,
@@ -30,13 +34,11 @@ describe("a whole Zoom account", () => {
     process.env.ZOOM_ACCOUNT_WEBHOOK_SECRET = ACCOUNT_SECRET;
   }
 
-  async function connectWhole(setup: Awaited<ReturnType<typeof setUp>>, user = ADMIN) {
-    const url = await setup.owner.as.mutation(api.integrations.zoom.startLink, {
-      organizationId: setup.team,
-      wholeAccount: true,
-    });
-    expect(new URL(url).searchParams.get("client_id")).toBe("zoom-account-client-id");
-    return await comeBack(setup.t, url, "w1", user);
+  async function connectWhole(
+    setup: Awaited<ReturnType<typeof setUp>>,
+    { user = ADMIN, person = setup.owner, team = setup.team, code = "w1" } = {},
+  ) {
+    return await connect(setup, user, { person, team, code, wholeAccount: true });
   }
 
   test("is offered only when the dashboard has the admin-managed app", async () => {
@@ -45,12 +47,12 @@ describe("a whole Zoom account", () => {
       organizationId: setup.team,
     });
     expect(before).toMatchObject({ accountReady: false, wholeAccount: null, canManage: true });
-    await expect(
-      setup.owner.as.mutation(api.integrations.zoom.startLink, {
+    expect(
+      await setup.owner.as.action(api.integrations.zoom.attach, {
         organizationId: setup.team,
         wholeAccount: true,
       }),
-    ).rejects.toThrow(/not set up/);
+    ).toBe("not_ready");
     withAccountApp();
     const after = await setup.owner.as.query(api.integrations.zoom.forTeam, {
       organizationId: setup.team,
@@ -62,9 +64,20 @@ describe("a whole Zoom account", () => {
     withAccountApp();
     const setup = await setUp();
     expect(await connect(setup)).toBe("connected");
-    expect(await connectWhole(setup)).toBe("account_connected");
+    const begun = await beginZoom(setup.t, setup.owner, true);
+    expect(new URL(begun.url).searchParams.get("client_id")).toBe("zoom-account-client-id");
+    expect(await zoomBack(setup.t, begun, "w1", ADMIN, "account")).toBe("linked");
+    expect(
+      await setup.owner.as.action(api.integrations.zoom.attach, {
+        organizationId: setup.team,
+        wholeAccount: true,
+      }),
+    ).toBe("account_connected");
     expect(tradedWith.w1).toBe("account");
     expect(tradedWith.c1).toBe("person");
+    // Each app's sign-in is its own linked account.
+    expect(await linkedAccounts(setup.t, ZOOM)).toHaveLength(1);
+    expect(await linkedAccounts(setup.t, ZOOM_ACCOUNT)).toHaveLength(1);
 
     const view = await setup.member.as.query(api.integrations.zoom.forTeam, {
       organizationId: setup.team,
@@ -85,14 +98,13 @@ describe("a whole Zoom account", () => {
   });
 
   test("a plain member cannot connect or remove it", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
     withAccountApp();
     const setup = await setUp();
-    await expect(
-      setup.member.as.mutation(api.integrations.zoom.startLink, {
-        organizationId: setup.team,
-        wholeAccount: true,
-      }),
-    ).rejects.toThrow(/owner or admin/);
+    expect(await connectWhole(setup, { person: setup.member, code: "w0" })).toBe("not_manager");
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
+    // The sign-in it linked is let go, so the member's Zoom keeps nothing of it.
+    expect(await linkedAccounts(setup.t, ZOOM_ACCOUNT)).toEqual([]);
     await connectWhole(setup);
     await expect(
       setup.member.as.mutation(api.integrations.zoom.disconnect, {
@@ -103,20 +115,25 @@ describe("a whole Zoom account", () => {
   });
 
   test("one Zoom account belongs to one team", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
     withAccountApp();
     const setup = await setUp();
     await connectWhole(setup);
     const other = await addTeam(setup.t, "Other Studio");
     const boss = await addPerson(setup.t, "Ana Cruz", [other], "owner");
-    const url = await boss.as.mutation(api.integrations.zoom.startLink, {
-      organizationId: other,
-      wholeAccount: true,
-    });
-    expect(await comeBack(setup.t, url, "w2", ADMIN)).toBe("account_taken");
+    // Another admin of the same Zoom account, on another team.
+    const secondAdmin = { ...ADMIN, id: "zoom-user-admin-2", email: "ops@salthouse.test" };
+    expect(
+      await connectWhole(setup, { user: secondAdmin, person: boss, team: other, code: "w2" }),
+    ).toBe("account_taken");
     // Connecting again on the same team replaces it rather than adding a second.
     expect(await connectWhole(setup)).toBe("account_connected");
     const rows = await setup.t.run((ctx) => ctx.db.query("zoomConnections").collect());
     expect(rows.filter((one) => one.wholeAccount)).toHaveLength(1);
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
+    // The refused one is let go; the one in use is kept.
+    expect(revoked).toEqual(["access-w2"]);
+    expect(await linkedAccounts(setup.t, ZOOM_ACCOUNT)).toHaveLength(1);
   });
 
   test("every host's finished recording comes in, sent to the account address", async () => {
@@ -228,10 +245,7 @@ describe("a whole Zoom account", () => {
     withAccountApp();
     const setup = await setUp();
     await connectWhole(setup);
-    await setup.t.run(async (ctx) => {
-      const row = (await ctx.db.query("zoomConnections").collect())[0];
-      await ctx.db.patch(row._id, { expiresAt: Date.now() });
-    });
+    await expireLinked(setup.t, ZOOM_ACCOUNT);
     setAccountRecordings([]);
     await setup.owner.as.action(api.integrations.zoom.pastRecordings, {
       organizationId: setup.team,
@@ -241,6 +255,7 @@ describe("a whole Zoom account", () => {
   });
 
   test("disconnecting, or removing the admin app in Zoom, forgets only the whole account", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
     withAccountApp();
     const setup = await setUp();
     await connect(setup);
@@ -252,13 +267,20 @@ describe("a whole Zoom account", () => {
     await sendEvent(setup.t, removed, { path: "/zoom/account-events", secret: ACCOUNT_SECRET });
     let rows = await setup.t.run((ctx) => ctx.db.query("zoomConnections").collect());
     expect(rows.map((one) => Boolean(one.wholeAccount))).toEqual([false]);
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
+    // Zoom took the app's sign-in back itself, so it is forgotten without telling Zoom.
+    expect(await linkedAccounts(setup.t, ZOOM_ACCOUNT)).toEqual([]);
+    expect(revoked).toEqual([]);
 
-    await connectWhole(setup);
+    expect(await connectWhole(setup, { code: "w2" })).toBe("account_connected");
     await setup.owner.as.mutation(api.integrations.zoom.disconnect, {
       organizationId: setup.team,
       wholeAccount: true,
     });
     rows = await setup.t.run((ctx) => ctx.db.query("zoomConnections").collect());
     expect(rows.map((one) => Boolean(one.wholeAccount))).toEqual([false]);
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(revoked).toEqual(["access-w2"]);
+    expect(await linkedAccounts(setup.t, ZOOM)).toHaveLength(1);
   });
 });

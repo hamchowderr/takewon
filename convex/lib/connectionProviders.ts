@@ -3,9 +3,10 @@ import { dropboxProvider } from "./linkProviders/dropbox";
 import { CONNECTION_PROVIDERS, type LinkProvider } from "./linkProviders/shared";
 import { googleWorkspaceProvider } from "./linkProviders/google";
 import { microsoftProvider } from "./linkProviders/microsoft";
+import { zoomProviders } from "./linkProviders/zoom";
 
-// The services a member connects from Settings (Dropbox, Google, Microsoft and, as they
-// move over, the rest), as Better Auth providers. A member links one to their own account with
+// The services a member connects from Settings (Dropbox, Google, Microsoft, Zoom and, as
+// they move over, the rest), as Better Auth providers. A member links one to their own account with
 // linkSocial; nobody signs in with them. Each keeps the callback address already
 // registered with the service, on CONVEX_SITE_URL, which sends the browser on to Better
 // Auth's own callback on the dashboard (lib/routes/connections.ts), where its state
@@ -34,9 +35,12 @@ export const connectionAccounts = {
 export function connectionProviders(
   env: Record<string, string | undefined> = process.env,
 ): LinkProvider[] {
-  return [dropboxProvider(env), googleWorkspaceProvider(env), microsoftProvider(env)].filter(
-    (one): one is LinkProvider => one !== null,
-  );
+  return [
+    dropboxProvider(env),
+    googleWorkspaceProvider(env),
+    microsoftProvider(env),
+    ...zoomProviders(env),
+  ].filter((one): one is LinkProvider => one !== null);
 }
 
 /**

@@ -49,7 +49,17 @@ const connected = {
 
 afterEach(() => {
   window.history.replaceState(null, "", "/");
+  vi.unstubAllGlobals();
 });
+
+/** The dashboard's Zoom start route, answering with Zoom's sign-in address. */
+function startStub(url: string) {
+  const start = vi.fn<(address: string, init?: RequestInit) => Promise<Response>>(async () =>
+    Response.json({ url }),
+  );
+  vi.stubGlobal("fetch", start);
+  return start;
+}
 
 describe("the Zoom card", () => {
   test("says when this dashboard has no Zoom app yet, with nothing to press", () => {
@@ -69,8 +79,7 @@ describe("the Zoom card", () => {
 
   test("connecting opens Zoom", async () => {
     answerQuery(api.integrations.zoom.forTeam, empty);
-    const start = mutationOf(api.integrations.zoom.startLink);
-    start.mockResolvedValue("https://zoom.test/oauth/authorize?state=abc");
+    const start = startStub("https://zoom.test/oauth/authorize?state=abc");
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
       ...window.location,
@@ -80,11 +89,64 @@ describe("the Zoom card", () => {
     renderInApp(<ZoomCard />);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Connect Zoom" }));
-    expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id });
+    expect(start).toHaveBeenCalledWith("/api/integrations/zoom/start", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    });
     await waitFor(() =>
       expect(assign).toHaveBeenCalledWith("https://zoom.test/oauth/authorize?state=abc"),
     );
     vi.restoreAllMocks();
+  });
+
+  test("says so when Zoom cannot be opened", async () => {
+    answerQuery(api.integrations.zoom.forTeam, empty);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ message: "Unauthorized" }, { status: 401 })),
+    );
+    renderInApp(<ZoomCard />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Connect Zoom" }));
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith("Zoom could not be opened. Try again."),
+    );
+  });
+
+  test("coming back linked puts the member's Zoom on the team and says how it went", async () => {
+    window.history.replaceState(null, "", "/settings/integrations/zoom?zoom=linked");
+    answerQuery(api.integrations.zoom.forTeam, empty);
+    const attach = actionOf(api.integrations.zoom.attach);
+    attach.mockResolvedValue("connected");
+    renderInApp(<ZoomCard />);
+    await waitFor(() => expect(attach).toHaveBeenCalledWith({ organizationId: TEAM.id }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Your Zoom is connected"));
+    expect(window.location.search).toBe("");
+  });
+
+  test("coming back linked through the admin app puts the whole account on the team", async () => {
+    window.history.replaceState(null, "", "/settings/integrations/zoom?zoomAccount=linked");
+    answerQuery(api.integrations.zoom.forTeam, empty);
+    const attach = actionOf(api.integrations.zoom.attach);
+    attach.mockResolvedValue("not_manager");
+    renderInApp(<ZoomCard />);
+    await waitFor(() =>
+      expect(attach).toHaveBeenCalledWith({ organizationId: TEAM.id, wholeAccount: true }),
+    );
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Only a team owner or admin can connect a whole Zoom account.",
+      ),
+    );
+  });
+
+  test("coming back refused says the sign-in did not finish", async () => {
+    window.history.replaceState(null, "", "/settings/integrations/zoom?zoom=refused");
+    answerQuery(api.integrations.zoom.forTeam, empty);
+    renderInApp(<ZoomCard />);
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith("Zoom did not finish signing you in. Try again."),
+    );
   });
 
   test("shows the account, who else is connected, and what came in", async () => {
@@ -182,8 +244,7 @@ describe("the Zoom card", () => {
 
     test("an owner connects it through the admin app", async () => {
       answerQuery(api.integrations.zoom.forTeam, { ...empty, accountReady: true });
-      const start = mutationOf(api.integrations.zoom.startLink);
-      start.mockResolvedValue("https://zoom.test/oauth/authorize?state=whole");
+      const start = startStub("https://zoom.test/oauth/authorize?state=whole");
       const assign = vi.fn();
       vi.spyOn(window, "location", "get").mockReturnValue({
         ...window.location,
@@ -199,7 +260,10 @@ describe("the Zoom card", () => {
       expect(region).not.toHaveTextContent(/Connected/);
       const user = userEvent.setup();
       await user.click(screen.getByRole("button", { name: "Connect Whole Zoom Account" }));
-      expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id, wholeAccount: true });
+      expect(start).toHaveBeenCalledWith(
+        "/api/integrations/zoom/start",
+        expect.objectContaining({ body: JSON.stringify({ wholeAccount: true }) }),
+      );
       await waitFor(() =>
         expect(assign).toHaveBeenCalledWith("https://zoom.test/oauth/authorize?state=whole"),
       );

@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, vi } from "vitest";
 import { api } from "../_generated/api";
 import { addPerson, addTeam, backend } from "../test.setup";
 import { connectToolkit } from "../test.toolkit";
+import { ZOOM, ZOOM_ACCOUNT } from "../lib/linkProviders/shared";
+import { type Begun, beginLink, DASHBOARD } from "../lib/linkAccount.testkit";
 
 // Zoom meetings brought in by themselves: a member connects their Zoom from Settings,
 // Zoom says when a cloud recording is finished, and the team's toolkit streams the file
@@ -15,15 +17,51 @@ export const SECRET = "zoom-webhook-secret-token";
 export type ZoomUser = { id: string; account_id: string; email: string; display_name: string };
 export let codes: Record<string, ZoomUser> = {};
 export let refreshes = 0;
+// Refresh answers Zoom gives: a status other than 200 makes renewing fail with it.
+export let refreshStatus = 200;
+// The tokens revoked with Zoom.
+export let revoked: string[] = [];
 export let toolkitCalls: { url: string; body: Record<string, unknown> }[] = [];
 export let recordings: unknown[] = [];
 let accountRecordings: unknown[] = [];
 let adminRecordingsRefused = false;
 // Which app's keys each sign-in code was traded with.
 export let tradedWith: Record<string, string> = {};
+// Which app each sign-in code was given to: Zoom trades a code only with that app's keys.
+let issuedTo: Record<string, string> = {};
 export const ACCOUNT_SECRET = "zoom-account-webhook-secret-token";
 const PERSON_AUTH = `Basic ${btoa("zoom-client-id:zoom-client-secret")}`;
 const ACCOUNT_AUTH = `Basic ${btoa("zoom-account-client-id:zoom-account-client-secret")}`;
+
+/** Zoom refreshing refresh-1, or refusing a refresh token it no longer accepts. */
+function refreshAnswer(form: URLSearchParams): Response {
+  // Zoom refuses a refresh token it no longer accepts as invalid_grant.
+  const refused = () =>
+    Response.json({ reason: "Invalid Token!", error: "invalid_grant" }, { status: 400 });
+  if (form.get("refresh_token") !== "refresh-1") return refused();
+  if (refreshStatus === 400) return refused();
+  if (refreshStatus !== 200) return new Response("no", { status: refreshStatus });
+  refreshes++;
+  return Response.json({ access_token: "access-2", refresh_token: "refresh-2", expires_in: 3600 });
+}
+
+/** Zoom trading a sign-in code, only with the keys of the app it was given to. */
+function codeAnswer(form: URLSearchParams, auth: string): Response {
+  const code = form.get("code") ?? "";
+  const keysOf: Record<string, string> = { person: PERSON_AUTH, account: ACCOUNT_AUTH };
+  if (
+    !codes[code] ||
+    (issuedTo[code] && keysOf[issuedTo[code]] !== auth) ||
+    form.get("redirect_uri") !== "https://site.test/zoom/callback"
+  ) {
+    return Response.json({ error: "invalid_grant" }, { status: 400 });
+  }
+  return Response.json({
+    access_token: `access-${code}`,
+    refresh_token: "refresh-1",
+    expires_in: 3600,
+  });
+}
 
 /** Zoom's token endpoint: a code from `codes` traded once, or refresh-1 refreshed. */
 function tokenAnswer(init?: RequestInit): Response {
@@ -32,26 +70,7 @@ function tokenAnswer(init?: RequestInit): Response {
   const form = new URLSearchParams(String(init?.body ?? ""));
   tradedWith[form.get("code") ?? form.get("refresh_token") ?? ""] =
     auth === ACCOUNT_AUTH ? "account" : "person";
-  if (form.get("grant_type") === "refresh_token") {
-    if (form.get("refresh_token") !== "refresh-1") return new Response("no", { status: 400 });
-    refreshes++;
-    return Response.json({
-      access_token: "access-2",
-      refresh_token: "refresh-2",
-      expires_in: 3600,
-    });
-  }
-  if (
-    !codes[form.get("code") ?? ""] ||
-    form.get("redirect_uri") !== "https://site.test/zoom/callback"
-  ) {
-    return Response.json({ error: "invalid_grant" }, { status: 400 });
-  }
-  return Response.json({
-    access_token: `access-${form.get("code")}`,
-    refresh_token: "refresh-1",
-    expires_in: 3600,
-  });
+  return form.get("grant_type") === "refresh_token" ? refreshAnswer(form) : codeAnswer(form, auth);
 }
 
 /** Zoom's API: who signed in, the account's users, and each one's recordings. */
@@ -100,15 +119,21 @@ beforeEach(() => {
   process.env.CONNECTIONS_SECRET = "a-test-secret-that-is-long-enough-1234";
   codes = {};
   refreshes = 0;
+  refreshStatus = 200;
+  revoked = [];
   toolkitCalls = [];
   recordings = [];
   accountRecordings = [];
   adminRecordingsRefused = false;
   tradedWith = {};
+  issuedTo = {};
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
     if (url === "https://zoom.test/oauth/token") return tokenAnswer(init);
-    if (url === "https://zoom.test/oauth/revoke?token=refresh-1") return Response.json({});
+    if (url.startsWith("https://zoom.test/oauth/revoke?")) {
+      revoked.push(new URL(url).searchParams.get("token") ?? "");
+      return Response.json({});
+    }
     if (url.startsWith("https://toolkit.example/")) {
       toolkitCalls.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
       return Response.json({ code: 202, job_id: "toolkit-job-1" }, { status: 202 });
@@ -151,25 +176,66 @@ export async function setUp({ toolkit = true } = {}) {
   return { t, team, owner, member };
 }
 
-/** Plays Zoom: the person signs in, and Zoom sends them back with a code. */
-export async function comeBack(
-  t: ReturnType<typeof backend>,
-  startUrl: string,
-  code: string,
-  user: ZoomUser,
-) {
-  codes[code] = user;
-  const state = new URL(startUrl).searchParams.get("state");
-  const back = await t.fetch(`/zoom/callback?code=${code}&state=${state}`, { method: "GET" });
-  expect(back.status).toBe(302);
-  return new URL(back.headers.get("location") ?? "").searchParams.get("zoom");
+type Backend = ReturnType<typeof backend>;
+type Setup = Awaited<ReturnType<typeof setUp>>;
+/** The two Zoom apps, as Better Auth providers, and the result each comes back with. */
+export const APPS = {
+  person: { provider: ZOOM, param: "zoom" },
+  account: { provider: ZOOM_ACCOUNT, param: "zoomAccount" },
+} as const;
+
+/** Settings' Connect button for one Zoom app (the dashboard's start route). */
+export async function beginZoom(t: Backend, person: { id: string }, wholeAccount = false) {
+  const app = wholeAccount ? APPS.account : APPS.person;
+  return await beginLink(t, person, { ...app, page: "/settings/integrations/zoom" });
 }
 
-export async function connect(setup: Awaited<ReturnType<typeof setUp>>, user = JORDAN) {
-  const url = await setup.owner.as.mutation(api.integrations.zoom.startLink, {
-    organizationId: setup.team,
+/**
+ * Plays Zoom sending the browser back to /zoom/callback, which passes it to the
+ * dashboard's return route; that hands it to the provider its cookie names (`via`, the
+ * app the member started with unless a test says otherwise). Gives the result Settings
+ * is sent back with ("linked" or "refused").
+ */
+export async function zoomBack(
+  t: Backend,
+  begun: Begun,
+  code: string,
+  user: ZoomUser,
+  via: keyof typeof APPS = "person",
+) {
+  codes[code] = user;
+  const asked = new URL(begun.url).searchParams;
+  issuedTo[code] = asked.get("client_id") === "zoom-account-client-id" ? "account" : "person";
+  const state = asked.get("state");
+  const bounced = await t.fetch(`/zoom/callback?code=${code}&state=${state}`, { method: "GET" });
+  expect(bounced.status).toBe(302);
+  const onward = new URL(bounced.headers.get("location") ?? "");
+  expect(onward.origin + onward.pathname).toBe(`${DASHBOARD}/api/integrations/zoom/return`);
+  const answer = await t.fetch(`/api/auth/callback/${APPS[via].provider}${onward.search}`, {
+    method: "GET",
+    headers: { cookie: begun.cookie },
   });
-  return await comeBack(setup.t, url, "c1", user);
+  expect(answer.status).toBe(302);
+  const back = new URL(answer.headers.get("location") ?? "", DASHBOARD).searchParams;
+  return back.get(APPS.person.param) ?? back.get(APPS.account.param);
+}
+
+/**
+ * A member connects Zoom from Settings: links it, comes back, and Settings puts it on the
+ * team. Gives the result Settings shows.
+ */
+export async function connect(
+  setup: Setup,
+  user = JORDAN,
+  { person = setup.owner, wholeAccount = false, code = "c1", team = setup.team } = {},
+) {
+  const begun = await beginZoom(setup.t, person, wholeAccount);
+  const back = await zoomBack(setup.t, begun, code, user, wholeAccount ? "account" : "person");
+  if (back !== "linked") return back;
+  return await person.as.action(api.integrations.zoom.attach, {
+    organizationId: team,
+    ...(wholeAccount ? { wholeAccount: true } : {}),
+  });
 }
 
 /** Sends an event signed the way Zoom signs them. */
@@ -242,6 +308,11 @@ export function completed(hostId = JORDAN.id, files: unknown[] = FILES) {
       },
     },
   };
+}
+
+/** For tests in other files, which cannot reassign `refreshStatus` themselves. */
+export function setRefreshStatus(value: number) {
+  refreshStatus = value;
 }
 
 /** For tests in other files, which cannot reassign `recordings` themselves. */

@@ -8,7 +8,6 @@ const RETURNS = [
   ["/discord/callback", "/settings/integrations/discord?discord="],
   ["/discord/role-callback", "/discord/linked-role?discord="],
   ["/slack/callback", "/settings/integrations/slack?slack="],
-  ["/zoom/callback", "/settings/integrations/zoom?zoom="],
 ] as const;
 
 async function back(path: string, query: string) {
@@ -42,6 +41,15 @@ describe("services that sign in through Better Auth", () => {
     );
     expect(await back("/dropbox/callback", "error=access_denied")).toBe(
       "http://localhost:3000/api/auth/callback/dropbox?error=access_denied",
+    );
+  });
+
+  test("/zoom/callback hands the answer to the dashboard, which knows which Zoom app it is", async () => {
+    expect(await back("/zoom/callback", "code=abc&state=xyz")).toBe(
+      "http://localhost:3000/api/integrations/zoom/return?code=abc&state=xyz",
+    );
+    expect(await back("/zoom/callback", "error=access_denied")).toBe(
+      "http://localhost:3000/api/integrations/zoom/return?error=access_denied",
     );
   });
 

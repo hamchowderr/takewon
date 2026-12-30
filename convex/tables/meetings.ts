@@ -14,10 +14,14 @@ export const meetingsTables = {
     zoomAccountId: v.string(),
     zoomEmail: v.string(),
     zoomName: v.string(),
-    accessTokenCipher: v.string(),
-    refreshTokenCipher: v.string(),
-    // When the access token stops working.
-    expiresAt: v.number(),
+    // The member's linked Zoom account on Better Auth ("zoom", or "zoom-account" for a
+    // whole account), which holds the sign-in. Optional until every connection has moved.
+    authAccountId: v.optional(v.string()),
+    // The sign-in as it was kept before Better Auth held it: cleared when it moves
+    // (team/accountMoves.ts), removed once every connection has moved.
+    accessTokenCipher: v.optional(v.string()),
+    refreshTokenCipher: v.optional(v.string()),
+    expiresAt: v.optional(v.number()),
     connectedAt: v.number(),
     // False: new recordings wait to be brought in by hand from Settings.
     autoImport: v.boolean(),
@@ -29,7 +33,8 @@ export const meetingsTables = {
     .index("by_organization", ["organizationId"])
     .index("by_member", ["organizationId", "userId"])
     .index("by_zoom_user", ["zoomUserId"])
-    .index("by_zoom_account", ["zoomAccountId"]),
+    .index("by_zoom_account", ["zoomAccountId"])
+    .index("by_auth_account", ["authAccountId"]),
 
   // A Zoom sign-in someone started from Settings, matched when Zoom sends them back.
   zoomLinkStarts: defineTable({
