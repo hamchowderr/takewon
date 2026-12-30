@@ -88,6 +88,25 @@ describe("connected accounts", () => {
     expect((await t.action(account.token, { key: "dropbox:1" }))?.accessToken).toBe("token-1");
   });
 
+  test("a renewal that outlives its lease saves nothing over the one that took over", async () => {
+    const t = await withToken(Date.now() - 1_000);
+    // The lease is 2 s here; the first renewal's provider answers after 2.3 s.
+    const slow = t.action(account.token, { key: "zoom:1", renewMs: 2_300 });
+    await new Promise((done) => setTimeout(done, 50));
+    const next = await t.action(account.token, { key: "zoom:1" });
+    expect(next?.accessToken).toBe("token-1");
+    await expect(slow).rejects.toThrow("Lease lost");
+    expect(await renewals(t)).toBe(1);
+  });
+
+  test("a renewal that stored past its lease is reported, not handed out", async () => {
+    const t = await withToken(Date.now() - 1_000);
+    const slow = t.action(account.token, { key: "zoom:1", renewMs: 2_300, ignoreLease: true });
+    await new Promise((done) => setTimeout(done, 50));
+    await t.action(account.token, { key: "zoom:1" });
+    await expect(slow).rejects.toThrow("ran past its lease");
+  });
+
   test("a lease is refused while another renewal holds it", async () => {
     const t = backend();
     await t.mutation(account.takeLease, { key: "zoom:1", leaseMs: 60_000 });

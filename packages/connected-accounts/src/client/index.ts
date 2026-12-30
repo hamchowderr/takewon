@@ -2,7 +2,7 @@ import type { GenericActionCtx, GenericDataModel } from "convex/server";
 
 import type { ComponentApi } from "../component/_generated/component.js";
 
-type RunMutation = Pick<GenericActionCtx<GenericDataModel>, "runMutation">;
+type RunFunctions = Pick<GenericActionCtx<GenericDataModel>, "runMutation" | "runQuery">;
 
 /** An access token and when it stops working (ms since 1970), or null when nobody said. */
 export type Token = { accessToken: string; expiresAt: number | null };
@@ -10,8 +10,12 @@ export type Token = { accessToken: string; expiresAt: number | null };
 export type TokenSteps<T extends Token> = {
   /** Reads the account's stored token, or null when the account is gone. */
   read: () => Promise<T | null>;
-  /** Renews the token with the provider and stores the new one; gives back what it stored. */
-  renew: (current: T) => Promise<T>;
+  /**
+   * Renews the token with the provider and stores the new one; gives back what it stored.
+   * Call `lease.stillHeld()` just before storing, and store nothing when it says no: the
+   * renewal took longer than the lease and another call may be renewing in its place.
+   */
+  renew: (current: T, lease: Lease) => Promise<T>;
 };
 
 export type Options = {
@@ -22,6 +26,23 @@ export type Options = {
   /** How often a waiting call looks for the new token. Default 250 ms. */
   pollMs?: number;
 };
+
+/** The renewing call's hold on the account. */
+export type Lease = {
+  /** Whether this call still holds the account, so its new token may be stored. */
+  stillHeld: () => Promise<boolean>;
+};
+
+/**
+ * Thrown when a renewal ran past its lease: another call may have renewed in the meantime,
+ * so this call's token may already be stale. The caller should try again later.
+ */
+export class LeaseLost extends Error {
+  constructor(key: string) {
+    super(`The renewal of connected account ${key} ran past its lease.`);
+    this.name = "LeaseLost";
+  }
+}
 
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
@@ -35,13 +56,14 @@ const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
  * const accounts = new ConnectedAccounts(components.connectedAccounts);
  * const token = await accounts.accessToken(ctx, accountId, {
  *   read: () => ctx.runQuery(internal.zoom.storedToken, { accountId }),
- *   renew: (current) => ctx.runAction(internal.zoom.renewToken, { accountId }),
+ *   renew: (current, lease) => ctx.runAction(internal.zoom.renewToken, { accountId }),
  * });
  * ```
  */
 export class ConnectedAccounts {
   private readonly marginMs: number;
-  private readonly leaseMs: number;
+  /** How long one renewal may hold an account; a renewal should give up well before this. */
+  readonly leaseMs: number;
   private readonly pollMs: number;
 
   constructor(
@@ -63,7 +85,7 @@ export class ConnectedAccounts {
    * at a time: the others wait for its new token. Null when the account is gone.
    */
   async accessToken<T extends Token>(
-    ctx: RunMutation,
+    ctx: RunFunctions,
     key: string,
     steps: TokenSteps<T>,
   ): Promise<T | null> {
@@ -78,14 +100,28 @@ export class ConnectedAccounts {
         leaseMs: this.leaseMs,
       });
       if (taken.lease !== null) {
+        const lease = taken.lease;
+        const release = () => ctx.runMutation(this.component.lock.release, { key, lease });
+        let outcome: { token: T | null; renewed: boolean };
         try {
           // Someone may have renewed between the read and the lease.
           const again = await steps.read();
-          if (!again || this.fresh(again)) return again;
-          return await steps.renew(again);
-        } finally {
-          await ctx.runMutation(this.component.lock.release, { key, lease: taken.lease });
+          outcome =
+            !again || this.fresh(again)
+              ? { token: again, renewed: false }
+              : {
+                  token: await steps.renew(again, {
+                    stillHeld: () => ctx.runQuery(this.component.lock.holds, { key, lease }),
+                  }),
+                  renewed: true,
+                };
+        } catch (error) {
+          await release();
+          throw error;
         }
+        // A lease that ran out and was taken means another call may have renewed too.
+        if (!(await release()) && outcome.renewed) throw new LeaseLost(key);
+        return outcome.token;
       }
       if (Date.now() >= giveUpAt) {
         throw new Error(`Timed out waiting for another renewal of connected account ${key}.`);

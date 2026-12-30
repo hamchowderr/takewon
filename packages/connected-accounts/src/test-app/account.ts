@@ -52,17 +52,23 @@ export const takeLease = mutationGeneric({
 });
 
 export const token = actionGeneric({
-  args: { key: v.string(), renewMs: v.optional(v.number()), failRenewal: v.optional(v.boolean()) },
-  handler: async (ctx, { key, renewMs, failRenewal }): Promise<Token | null> => {
+  args: {
+    key: v.string(),
+    renewMs: v.optional(v.number()),
+    failRenewal: v.optional(v.boolean()),
+    ignoreLease: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { key, renewMs, failRenewal, ignoreLease }): Promise<Token | null> => {
     const token = await accounts.accessToken(ctx, key, {
       read: async () => {
         const row = await ctx.runQuery(api.account!.read!, { key });
         return row ? { accessToken: row.accessToken, expiresAt: row.expiresAt } : null;
       },
-      renew: async () => {
+      renew: async (_current, lease) => {
         // A provider takes a moment to answer, which is when a second call can arrive.
         if (renewMs) await new Promise((done) => setTimeout(done, renewMs));
         if (failRenewal) throw new Error("The provider refused the refresh token.");
+        if (!ignoreLease && !(await lease.stillHeld())) throw new Error("Lease lost; not saved.");
         const next = await ctx.runMutation(api.account!.renewed!, { key });
         return { accessToken: next.accessToken, expiresAt: next.expiresAt };
       },
