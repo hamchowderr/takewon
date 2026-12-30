@@ -12,12 +12,6 @@ export const DRIVE_NEEDED_SCOPES = [DRIVE_READ_SCOPE, DRIVE_FILE_SCOPE];
 /** What the dashboard asks Google for: who you are, reading Drive, and adding to it. */
 export const GOOGLE_DRIVE_SCOPES = ["openid", "email", "profile", ...DRIVE_NEEDED_SCOPES];
 
-/**
- * Drive sign-ins share the Google app and its return address with Google Meet. The state
- * of a Drive sign-in starts with this, so the return address knows which one it is.
- */
-export const DRIVE_STATE_PREFIX = "drive.";
-
 /** Whether Google granted everything Drive needs, by the space-separated scopes it reports. */
 export function grantedDrive(scope: string | undefined): boolean {
   const granted = new Set((scope ?? "").split(/\s+/).filter(Boolean));

@@ -1,6 +1,6 @@
 import { internal } from "../../_generated/api";
 import { httpAction } from "../../_generated/server";
-import { DROPBOX } from "../connectionProviders";
+import { DROPBOX } from "../linkProviders/shared";
 import { toAuthCallback } from "./authCallback";
 import type { HttpRouter } from "convex/server";
 

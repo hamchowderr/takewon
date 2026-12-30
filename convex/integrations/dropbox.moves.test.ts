@@ -51,7 +51,7 @@ describe("moving Dropbox sign-ins to Better Auth", () => {
   test("an old connection keeps working with no reconnect, and its old columns empty", async () => {
     const setup = await setUp();
     const connectionId = await oldConnection(setup);
-    expect(await setup.t.action(internal.team.accountMoves.run, {})).toEqual({ dropbox: 1 });
+    expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({ dropbox: 1 });
 
     const row = await setup.t.run((ctx) => ctx.db.get(connectionId));
     expect(row).toMatchObject({ autoImport: true, accountId: "dbid:jordan" });
@@ -82,7 +82,7 @@ describe("moving Dropbox sign-ins to Better Auth", () => {
     const setup = await setUp();
     await oldConnection(setup);
     await setup.t.action(internal.team.accountMoves.run, {});
-    expect(await setup.t.action(internal.team.accountMoves.run, {})).toEqual({ dropbox: 0 });
+    expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({ dropbox: 0 });
     expect(await dropboxAccounts(setup.t)).toHaveLength(1);
   });
 
@@ -92,7 +92,7 @@ describe("moving Dropbox sign-ins to Better Auth", () => {
     await setup.t.action(internal.team.accountMoves.run, {});
     // The owner's old row for the same Dropbox finds it held by the member.
     const ownerRow = await oldConnection(setup);
-    expect(await setup.t.action(internal.team.accountMoves.run, {})).toEqual({ dropbox: 0 });
+    expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({ dropbox: 0 });
     const row = await setup.t.run((ctx) => ctx.db.get(ownerRow));
     expect(row).toMatchObject({ needsReconnect: true });
     expect(row?.authAccountId).toBeUndefined();

@@ -1,10 +1,14 @@
 import { api } from "@convex/_generated/api";
+import { GOOGLE_DRIVE_SCOPES } from "@convex/lib/googleDrive";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { actionOf, answerQuery, mutationOf, toastError, toastSuccess } from "@/test/convex";
 import { openTab, renderInApp, TEAM } from "@/test/render";
+
+const linkSocial = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth-client", () => ({ authClient: { linkSocial } }));
 
 import { GoogleDriveCard } from "./google-drive-card";
 
@@ -59,11 +63,13 @@ describe("the Google Drive card", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  test("connecting opens Google", async () => {
+  test("connecting links Google with Drive's access through Better Auth and opens it", async () => {
     answerQuery(api.integrations.googleDrive.forTeam, empty);
     answerQuery(api.integrations.googleDriveSend.recent, []);
-    const start = mutationOf(api.integrations.googleDrive.startLink);
-    start.mockResolvedValue("https://accounts.google.com/o/oauth2/v2/auth?state=drive.abc");
+    linkSocial.mockResolvedValue({
+      data: { url: "https://accounts.google.com/o/oauth2/v2/auth?state=abc" },
+      error: null,
+    });
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
       ...window.location,
@@ -72,13 +78,33 @@ describe("the Google Drive card", () => {
     } as Location);
     renderInApp(<GoogleDriveCard />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Connect Google Drive" }));
-    expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id });
+    expect(linkSocial).toHaveBeenCalledWith({
+      provider: "google-workspace",
+      scopes: GOOGLE_DRIVE_SCOPES,
+      callbackURL: "/settings/integrations/google-drive?drive=linked",
+      errorCallbackURL: "/settings/integrations/google-drive?drive=refused",
+      disableRedirect: true,
+    });
     await waitFor(() =>
-      expect(assign).toHaveBeenCalledWith(
-        "https://accounts.google.com/o/oauth2/v2/auth?state=drive.abc",
-      ),
+      expect(assign).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/v2/auth?state=abc"),
     );
     vi.restoreAllMocks();
+  });
+
+  test("back from Google, the linked account is put on the team", async () => {
+    window.history.replaceState(null, "", "/settings/integrations/google-drive?drive=linked");
+    answerQuery(api.integrations.googleDrive.forTeam, empty);
+    answerQuery(api.integrations.googleDriveSend.recent, []);
+    const attach = actionOf(api.integrations.googleDrive.attach);
+    attach.mockResolvedValue("missing_access");
+    renderInApp(<GoogleDriveCard />);
+    expect(attach).toHaveBeenCalledWith({ organizationId: TEAM.id });
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Google Drive needs both boxes ticked on Google's page to read and send files. Try again.",
+      ),
+    );
+    expect(window.location.search).toBe("");
   });
 
   test("coming back says how it went, once", () => {

@@ -12,7 +12,7 @@ import {
   teamConnections,
 } from "../lib/connections";
 import { accessTokenOf, newestAccountOf } from "../lib/accountTokens";
-import { DROPBOX } from "../lib/connectionProviders";
+import { DROPBOX } from "../lib/linkProviders/shared";
 import { askedPath, bringInFolder, folderPath, watchFolder } from "../lib/dropboxPulling";
 import {
   type DropboxSendFields,

@@ -48,6 +48,7 @@ import type * as integrations_dropboxFolders from "../integrations/dropboxFolder
 import type * as integrations_dropboxImport from "../integrations/dropboxImport.js";
 import type * as integrations_dropboxLink from "../integrations/dropboxLink.js";
 import type * as integrations_dropboxSend from "../integrations/dropboxSend.js";
+import type * as integrations_googleAccount from "../integrations/googleAccount.js";
 import type * as integrations_googleDrive from "../integrations/googleDrive.js";
 import type * as integrations_googleDriveSend from "../integrations/googleDriveSend.js";
 import type * as integrations_googleMeet from "../integrations/googleMeet.js";
@@ -187,6 +188,9 @@ import type * as lib_library from "../lib/library.js";
 import type * as lib_library_item from "../lib/library/item.js";
 import type * as lib_libraryItems from "../lib/libraryItems.js";
 import type * as lib_limits from "../lib/limits.js";
+import type * as lib_linkProviders_dropbox from "../lib/linkProviders/dropbox.js";
+import type * as lib_linkProviders_google from "../lib/linkProviders/google.js";
+import type * as lib_linkProviders_shared from "../lib/linkProviders/shared.js";
 import type * as lib_logic from "../lib/logic.js";
 import type * as lib_looks from "../lib/looks.js";
 import type * as lib_masks from "../lib/masks.js";
@@ -484,6 +488,7 @@ declare const fullApi: ApiFromModules<{
   "integrations/dropboxImport": typeof integrations_dropboxImport;
   "integrations/dropboxLink": typeof integrations_dropboxLink;
   "integrations/dropboxSend": typeof integrations_dropboxSend;
+  "integrations/googleAccount": typeof integrations_googleAccount;
   "integrations/googleDrive": typeof integrations_googleDrive;
   "integrations/googleDriveSend": typeof integrations_googleDriveSend;
   "integrations/googleMeet": typeof integrations_googleMeet;
@@ -623,6 +628,9 @@ declare const fullApi: ApiFromModules<{
   "lib/library/item": typeof lib_library_item;
   "lib/libraryItems": typeof lib_libraryItems;
   "lib/limits": typeof lib_limits;
+  "lib/linkProviders/dropbox": typeof lib_linkProviders_dropbox;
+  "lib/linkProviders/google": typeof lib_linkProviders_google;
+  "lib/linkProviders/shared": typeof lib_linkProviders_shared;
   "lib/logic": typeof lib_logic;
   "lib/looks": typeof lib_looks;
   "lib/masks": typeof lib_masks;

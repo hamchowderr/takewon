@@ -1,12 +1,15 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import { useMutation, useQuery } from "convex/react";
+import { GOOGLE_MEET_SCOPES } from "@convex/lib/googleMeet";
+import { useAction, useMutation, useQuery } from "convex/react";
+import { useCallback } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
 import { useActiveTeam } from "@/lib/team-context";
+import { linkAccount } from "@/lib/link-account";
 import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
 import { MeetPastRecordings } from "./google-meet-past";
@@ -18,8 +21,6 @@ import { AlsoConnected, ConnectedAs, SwitchRow } from "./connection-parts";
 /** What Settings says when Google sends someone back, by the result in the address. */
 const MEET_RESULTS: SignInResults = {
   connected: { ok: true, text: "Your Google Meet is connected" },
-  cancelled: { ok: false, text: "Nothing changed: Google was closed before it finished." },
-  expired: { ok: false, text: "That took too long. Press the button again." },
   missing_access: {
     ok: false,
     text: "Google did not allow everything needed. Connect again and leave every box ticked.",
@@ -43,13 +44,14 @@ const MEET_RESULTS: SignInResults = {
 export function GoogleMeetCard() {
   const team = useActiveTeam();
   const meet = useQuery(api.integrations.googleMeet.forTeam, { organizationId: team.id });
-  const startLink = useMutation(api.integrations.googleMeet.startLink);
+  const attach = useAction(api.integrations.googleMeet.attach);
   const disconnect = useMutation(api.integrations.googleMeet.disconnect);
   const setAutoImport = useMutation(api.integrations.googleMeet.setAutoImport);
   const setIncludeShared = useMutation(api.integrations.googleMeet.setIncludeShared);
   const { busy, run, openSignIn } = useCardActions();
 
-  useSignInResult("meet", MEET_RESULTS);
+  const attachHere = useCallback(() => attach({ organizationId: team.id }), [attach, team.id]);
+  useSignInResult("meet", MEET_RESULTS, attachHere);
 
   if (meet === undefined) return <Skeleton className="h-40 rounded-xl" />;
   if (meet === null) return null;
@@ -57,7 +59,13 @@ export function GoogleMeetCard() {
   function connect() {
     return openSignIn(
       "connect",
-      () => startLink({ organizationId: team.id }),
+      () =>
+        linkAccount(
+          "google-workspace",
+          "/settings/integrations/google-meet",
+          "meet",
+          GOOGLE_MEET_SCOPES,
+        ),
       "Google could not be opened. Try again.",
     );
   }

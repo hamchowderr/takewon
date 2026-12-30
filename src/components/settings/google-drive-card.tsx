@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
+import { GOOGLE_DRIVE_SCOPES } from "@convex/lib/googleDrive";
 import type { Id } from "@convex/_generated/dataModel";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { useCallback, useMemo, useState } from "react";
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
 import { useActiveTeam } from "@/lib/team-context";
+import { linkAccount } from "@/lib/link-account";
 import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
 import { filesTabs } from "./files-tabs";
@@ -21,8 +23,6 @@ import { AlsoConnected, ConnectedAs, SignInLost, SwitchRow } from "./connection-
 /** What Settings says when Google sends someone back, by the result in the address. */
 const GOOGLE_DRIVE_RESULTS: SignInResults = {
   connected: { ok: true, text: "Your Google Drive is connected. Tick the folders to bring in." },
-  cancelled: { ok: false, text: "Nothing changed: Google was closed before it finished." },
-  expired: { ok: false, text: "That took too long. Press the button again." },
   missing_access: {
     ok: false,
     text: "Google Drive needs both boxes ticked on Google's page to read and send files. Try again.",
@@ -57,13 +57,14 @@ export function GoogleDriveCard() {
   const team = useActiveTeam();
   const drive = useQuery(api.integrations.googleDrive.forTeam, { organizationId: team.id });
   const sends = useQuery(api.integrations.googleDriveSend.recent, { organizationId: team.id });
-  const startLink = useMutation(api.integrations.googleDrive.startLink);
+  const attach = useAction(api.integrations.googleDrive.attach);
   const disconnect = useMutation(api.integrations.googleDrive.disconnect);
   const setAutoImport = useMutation(api.integrations.googleDrive.setAutoImport);
   const sendAgain = useMutation(api.integrations.googleDriveSend.sendAgain);
   const { busy, run, openSignIn } = useCardActions();
 
-  useSignInResult("drive", GOOGLE_DRIVE_RESULTS);
+  const attachHere = useCallback(() => attach({ organizationId: team.id }), [attach, team.id]);
+  useSignInResult("drive", GOOGLE_DRIVE_RESULTS, attachHere);
 
   if (drive === undefined) return <Skeleton className="h-40 rounded-xl" />;
   if (drive === null) return null;
@@ -71,7 +72,13 @@ export function GoogleDriveCard() {
   function connect() {
     return openSignIn(
       "connect",
-      () => startLink({ organizationId: team.id }),
+      () =>
+        linkAccount(
+          "google-workspace",
+          "/settings/integrations/google-drive",
+          "drive",
+          GOOGLE_DRIVE_SCOPES,
+        ),
       "Google could not be opened. Try again.",
     );
   }

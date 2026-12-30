@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { type DriveItem, GOOGLE_DRIVE_SCOPES } from "../lib/googleDrive";
+import { linkGoogle } from "../lib/googleLink.testkit";
+import { expireLinked } from "../lib/linkAccount.testkit";
 import { addPerson, addTeam, backend } from "../test.setup";
 import { connectToolkit } from "../test.toolkit";
 
@@ -125,13 +127,7 @@ async function setUp({ toolkit = true } = {}) {
   const team = await addTeam(t, "Salt House");
   const owner = await addPerson(t, "Jordan Lee", [team], "owner");
   if (toolkit) await connectToolkit(t, team, owner.id);
-  const url = await owner.as.mutation(api.integrations.googleDrive.startLink, {
-    organizationId: team,
-  });
-  const state = new URL(url).searchParams.get("state") ?? "";
-  await t.fetch(`/google-meet/callback?code=c1&state=${encodeURIComponent(state)}`, {
-    method: "GET",
-  });
+  await linkGoogle(t, { person: owner, team, service: "drive", code: "c1" });
   const [row] = await t.run((ctx) => ctx.db.query("googleDriveConnections").collect());
   return { t, team, owner, row: row as Doc<"googleDriveConnections"> };
 }
@@ -363,8 +359,8 @@ describe("the toolkit bringing a Drive file in", () => {
   });
 
   test("the toolkit gets a fresh Google sign-in as a header, made as the job is sent", async () => {
-    const { t, row, job } = await started();
-    await t.run((ctx) => ctx.db.patch(row._id, { expiresAt: Date.now() + 30 * 60 * 1000 }));
+    const { t, job } = await started();
+    await expireLinked(t, "google-workspace", Date.now() + 30 * 60 * 1000);
     await t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     expect(toolkitCalls).toHaveLength(1);
     expect(toolkitCalls[0].body).toMatchObject({

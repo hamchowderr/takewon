@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { api, components, internal } from "../_generated/api";
 import { apiArg, mediaOf, pickFile, sendFolderOf } from "../lib/dropbox";
+import { sessionCookie } from "../lib/linkAccount.testkit";
 import { addTeam } from "../test.setup";
 import {
   AUTH,
@@ -17,7 +18,6 @@ import {
   comeBack,
   dropboxAccounts,
   expireTokens,
-  sessionCookie,
   startLink,
   connect,
   runScheduled,

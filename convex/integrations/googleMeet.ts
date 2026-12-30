@@ -11,26 +11,19 @@ import {
   query,
 } from "../_generated/server";
 
+import { requireMember } from "../lib/teamAuthz";
+import { latestOnTeam, myConnection, requireConnection, teamConnections } from "../lib/connections";
 import {
-  beginLink,
-  latestOnTeam,
-  myConnection,
-  requireConnection,
-  takeLinkStart,
-  teamConnections,
-} from "../lib/connections";
-import {
-  finishGoogleLink,
+  attachGoogle,
   googleAccountRefusal,
   googleConnectionArgs,
-  googleTokenArgs,
   markGoogleSignInLost,
-  saveGoogleTokens,
+  replacedAccount,
 } from "../lib/googleLink";
-import { googleAuthorizeUrl, googleReady, revokeGoogleToken } from "../lib/googleOAuth";
-import { GOOGLE_MEET_SCOPES, grantedAll } from "../lib/googleMeet";
+import { googleReady } from "../lib/googleOAuth";
+import { grantedAll } from "../lib/googleMeet";
 
-import { CHECK_WINDOW_MS, redirectUri, settingsUrl } from "../lib/googleMeetApp/app";
+import { CHECK_WINDOW_MS } from "../lib/googleMeetApp/app";
 import {
   type FoundRecording,
   sharedSince,
@@ -116,17 +109,29 @@ export const forTeam = query({
   },
 });
 
-/** Starts a Google sign-in from Settings and returns the address to open. */
-export const startLink = mutation({
+/**
+ * Back from Google: puts the Google account the member just linked to their own account
+ * on this team for Google Meet. Returns how it went, for Settings.
+ */
+export const attach = action({
   args: { organizationId: v.string() },
   returns: v.string(),
-  handler: async (ctx, args) => {
-    const nonce = await beginLink(ctx, "googleMeetLinkStarts", args.organizationId, {
-      name: "Google Meet",
-      ready: googleReady(),
-    });
-    return googleAuthorizeUrl(GOOGLE_MEET_SCOPES, nonce, redirectUri());
-  },
+  handler: async (ctx, args): Promise<string> =>
+    await attachGoogle(ctx, {
+      organizationId: args.organizationId,
+      granted: grantedAll,
+      fallbackName: "Google account",
+      linker: () => ctx.runQuery(internal.integrations.googleMeet.linker, args),
+      save: (account) => ctx.runMutation(internal.integrations.googleMeet.saveConnection, account),
+    }),
+});
+
+/** The member attaching a Google account they linked. Throws for someone not on the team. */
+export const linker = internalQuery({
+  args: { organizationId: v.string() },
+  handler: async (ctx, args) => ({
+    userId: (await requireMember(ctx, args.organizationId)).userId,
+  }),
 });
 
 /** Whether new recordings of the caller's meetings come in by themselves. */
@@ -162,33 +167,24 @@ export const disconnect = mutation({
     const mine = await myConnection(ctx, "googleMeetConnections", args.organizationId);
     if (!mine) return;
     await ctx.db.delete(mine._id);
-    // Google is told too, so the app no longer has the account's sign-in.
-    await ctx.scheduler.runAfter(0, internal.integrations.googleMeet.revoke, {
-      tokenCipher: mine.refreshTokenCipher,
-    });
+    // Google is told too once Google Drive does not use the account either.
+    if (mine.authAccountId) {
+      await ctx.scheduler.runAfter(0, internal.integrations.googleAccount.release, {
+        authAccountId: mine.authAccountId,
+      });
+    }
   },
-});
-
-export const revoke = internalAction({
-  args: { tokenCipher: v.string() },
-  handler: async (_ctx, args) => await revokeGoogleToken(args.tokenCipher),
 });
 
 // Signing in.
 
-/** Uses up a started sign-in. Null when it is unknown or too old. */
-export const takeStart = internalMutation({
-  args: { nonce: v.string() },
-  handler: async (ctx, args) => await takeLinkStart(ctx, "googleMeetLinkStarts", args.nonce),
-});
-
 /** Saves a Google account a member connected. Returns how it went, for the Settings page. */
 export const saveConnection = internalMutation({
   args: googleConnectionArgs,
-  returns: v.string(),
+  returns: v.object({ result: v.string(), replaced: v.optional(v.string()) }),
   handler: async (ctx, args) => {
     const refusal = await googleAccountRefusal(ctx, "googleMeetConnections", args);
-    if (refusal) return refusal;
+    if (refusal) return { result: refusal };
     const mine = await ctx.db
       .query("googleMeetConnections")
       .withIndex("by_member", (q) =>
@@ -207,25 +203,8 @@ export const saveConnection = internalMutation({
     };
     if (mine) await ctx.db.replace(mine._id, fields);
     else await ctx.db.insert("googleMeetConnections", fields);
-    return "connected";
+    return { result: "connected", ...replacedAccount(mine, args.authAccountId) };
   },
-});
-
-/** Finishes a Google sign-in: trades the code for tokens, finds the account, saves it. */
-export const finishLink = internalAction({
-  args: { code: v.string(), state: v.string() },
-  returns: v.string(),
-  handler: async (ctx, args): Promise<string> =>
-    await finishGoogleLink(ctx, {
-      code: args.code,
-      redirectUri: redirectUri(),
-      granted: grantedAll,
-      fallbackName: "Google account",
-      take: () =>
-        ctx.runMutation(internal.integrations.googleMeet.takeStart, { nonce: args.state }),
-      save: (account) => ctx.runMutation(internal.integrations.googleMeet.saveConnection, account),
-      settingsUrl,
-    }),
 });
 
 // Tokens.
@@ -233,12 +212,6 @@ export const finishLink = internalAction({
 export const connection = internalQuery({
   args: { connectionId: v.id("googleMeetConnections") },
   handler: async (ctx, args) => await ctx.db.get(args.connectionId),
-});
-
-export const saveTokens = internalMutation({
-  args: { connectionId: v.id("googleMeetConnections"), ...googleTokenArgs },
-  handler: async (ctx, { connectionId, ...tokens }) =>
-    await saveGoogleTokens(ctx, connectionId, tokens),
 });
 
 /** Google no longer accepts the account's sign-in: stop asking, and say so in Settings. */

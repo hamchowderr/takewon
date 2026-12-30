@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "../_generated/api";
 import { GOOGLE_DRIVE_SCOPES, grantedDrive, pickDriveFile } from "../lib/googleDrive";
+import { beginGoogle, googleBack, linkGoogle } from "../lib/googleLink.testkit";
+import { expireLinked, linkedAccounts } from "../lib/linkAccount.testkit";
 import { addPerson, addTeam, backend } from "../test.setup";
 import { connectToolkit } from "../test.toolkit";
 
@@ -12,7 +14,8 @@ const G = "https://google.test";
 type GoogleUser = { sub: string; email: string; name: string };
 let codes: Record<string, GoogleUser> = {};
 let granted = GOOGLE_DRIVE_SCOPES.join(" ");
-let refreshWorks = true;
+/** How Google answers a renewal: 200 renews, 400 refuses the sign-in, 503 is down. */
+let refreshAnswer = 200;
 let revoked: string[] = [];
 
 beforeEach(() => {
@@ -24,7 +27,7 @@ beforeEach(() => {
   process.env.CONNECTIONS_SECRET = "a-test-secret-that-is-long-enough-1234";
   codes = {};
   granted = GOOGLE_DRIVE_SCOPES.join(" ");
-  refreshWorks = true;
+  refreshAnswer = 200;
   revoked = [];
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -35,9 +38,10 @@ beforeEach(() => {
         return Response.json({ error: "invalid_client" }, { status: 401 });
       }
       if (form.get("grant_type") === "refresh_token") {
-        return refreshWorks
+        if (refreshAnswer === 503) return new Response("down", { status: 503 });
+        return refreshAnswer === 200
           ? Response.json({ access_token: "access-renewed", expires_in: 3599 })
-          : Response.json({ error: "invalid_grant" }, { status: 400 });
+          : Response.json({ error: "invalid_grant" }, { status: refreshAnswer });
       }
       if (
         !codes[form.get("code") ?? ""] ||
@@ -92,30 +96,14 @@ async function setUp() {
   return { t, team, owner, member };
 }
 
-/** Plays Google: the person signs in, and Google sends them back with a code. */
-async function comeBack(
-  t: ReturnType<typeof backend>,
-  startUrl: string,
-  code: string,
-  user: GoogleUser,
-) {
-  codes[code] = user;
-  const state = new URL(startUrl).searchParams.get("state") ?? "";
-  const back = await t.fetch(
-    `/google-meet/callback?code=${code}&state=${encodeURIComponent(state)}`,
-    { method: "GET" },
-  );
-  expect(back.status).toBe(302);
-  const location = new URL(back.headers.get("location") ?? "");
-  expect(location.pathname).toBe("/settings/integrations/google-drive");
-  return location.searchParams.get("drive");
-}
-
 async function connect(setup: Awaited<ReturnType<typeof setUp>>, user = JORDAN, code = "c1") {
-  const url = await setup.owner.as.mutation(api.integrations.googleDrive.startLink, {
-    organizationId: setup.team,
+  codes[code] = user;
+  return await linkGoogle(setup.t, {
+    person: setup.owner,
+    team: setup.team,
+    service: "drive",
+    code,
   });
-  return await comeBack(setup.t, url, code, user);
 }
 
 describe("reading Drive's answers", () => {
@@ -147,18 +135,20 @@ describe("reading Drive's answers", () => {
 describe("connecting Google Drive", () => {
   test("one click: the dashboard's Google app asks for Drive, and Settings shows the account", async () => {
     const setup = await setUp();
-    const url = await setup.owner.as.mutation(api.integrations.googleDrive.startLink, {
-      organizationId: setup.team,
-    });
-    const start = new URL(url);
+    const begun = await beginGoogle(setup.t, setup.owner, "drive");
+    const start = new URL(begun.url);
     expect(start.origin + start.pathname).toBe(`${G}/o/oauth2/v2/auth`);
     expect(start.searchParams.get("client_id")).toBe("google-client-id");
     expect(start.searchParams.get("redirect_uri")).toBe("https://site.test/google-meet/callback");
     expect(start.searchParams.get("scope")).toContain("auth/drive.readonly");
     expect(start.searchParams.get("scope")).toContain("auth/drive.file");
-    expect(start.searchParams.get("state")).toMatch(/^drive\./);
+    expect(start.searchParams.get("access_type")).toBe("offline");
+    expect(start.searchParams.get("prompt")).toBe("consent");
+    expect(start.searchParams.get("include_granted_scopes")).toBe("true");
 
-    expect(await comeBack(setup.t, url, "c1", JORDAN)).toBe("connected");
+    codes.c1 = JORDAN;
+    const back = { person: setup.owner, team: setup.team, service: "drive" as const };
+    expect(await googleBack(setup.t, begun, { ...back, query: "code=c1" })).toBe("connected");
     const view = await setup.owner.as.query(api.integrations.googleDrive.forTeam, {
       organizationId: setup.team,
     });
@@ -175,40 +165,80 @@ describe("connecting Google Drive", () => {
     expect(memberView?.me).toBeNull();
     expect(memberView?.others).toEqual([{ googleName: "Jordan Lee", memberName: "Jordan Lee" }]);
 
+    // Better Auth holds the sign-in, encrypted; the row points at it.
     const [row] = await setup.t.run((ctx) => ctx.db.query("googleDriveConnections").collect());
-    expect(row.accessTokenCipher).not.toContain("access-c1");
-    expect(row.refreshTokenCipher).not.toContain("refresh-1");
+    const [linked] = await linkedAccounts(setup.t, "google-workspace");
+    expect(row.authAccountId).toBe(linked._id);
+    expect(row.accessTokenCipher).toBeUndefined();
+    expect(linked.accountId).toBe(JORDAN.sub);
+    expect(linked.accessToken).not.toContain("access-c1");
+    expect(linked.refreshToken).not.toContain("refresh-1");
     // Google Meet is a separate connection and stays untouched.
     expect(await setup.t.run((ctx) => ctx.db.query("googleMeetConnections").collect())).toEqual([]);
   });
 
-  test("a sign-in that is unknown, cancelled, missing access, or on another team is refused", async () => {
+  test("a sign-in that is reused, cancelled, missing access, or on another team is refused", async () => {
     const setup = await setUp();
-    const madeUp = await setup.t.fetch("/google-meet/callback?code=c9&state=drive.nope", {
-      method: "GET",
-    });
-    expect(new URL(madeUp.headers.get("location")!).searchParams.get("drive")).toBe("expired");
-    const closed = await setup.t.fetch("/google-meet/callback?error=access_denied&state=drive.x", {
-      method: "GET",
-    });
-    expect(new URL(closed.headers.get("location")!).searchParams.get("drive")).toBe("cancelled");
+    // A state Better Auth never gave lands on its own error page.
+    const begun = await beginGoogle(setup.t, setup.owner, "drive");
+    const back = { person: setup.owner, team: setup.team, service: "drive" as const };
+    codes.c9 = JORDAN;
+    const madeUp = { ...begun, url: `${begun.url.split("?")[0]}?state=nope` };
+    expect(await googleBack(setup.t, madeUp, { ...back, query: "code=c9" })).toBeNull();
+    // Closed on Google's page.
+    const closed = await beginGoogle(setup.t, setup.owner, "drive");
+    expect(await googleBack(setup.t, closed, { ...back, query: "error=access_denied" })).toBe(
+      "refused",
+    );
 
     // The person unticked "see your files" on Google's page: nothing is kept, Google is told.
     granted = "openid email profile https://www.googleapis.com/auth/drive.file";
     expect(await connect(setup)).toBe("missing_access");
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
     expect(await setup.t.run((ctx) => ctx.db.query("googleDriveConnections").collect())).toEqual(
       [],
     );
-    expect(revoked).toEqual(["refresh-1"]);
+    expect(revoked).toEqual(["access-c1"]);
+    expect(await linkedAccounts(setup.t, "google-workspace")).toEqual([]);
 
     granted = GOOGLE_DRIVE_SCOPES.join(" ");
-    await connect(setup);
+    expect(await connect(setup, JORDAN, "c2")).toBe("connected");
+    // Someone else's Google account cannot be linked to another person.
     const otherTeam = await addTeam(setup.t, "Other Studio");
     const stranger = await addPerson(setup.t, "Sam Park", [otherTeam]);
-    const url = await stranger.as.mutation(api.integrations.googleDrive.startLink, {
-      organizationId: otherTeam,
+    codes.c3 = JORDAN;
+    expect(
+      await linkGoogle(setup.t, {
+        person: stranger,
+        team: otherTeam,
+        service: "drive",
+        code: "c3",
+      }),
+    ).toBe("refused");
+    // The same person on another team: one Drive has one home.
+    await setup.t.run(async (ctx) => {
+      const { components } = await import("../_generated/api");
+      await ctx.runMutation(components.betterAuth.adapter.create, {
+        input: {
+          model: "member",
+          data: {
+            organizationId: otherTeam,
+            userId: setup.owner.id,
+            role: "member",
+            createdAt: Date.now(),
+          },
+        } as never,
+      });
     });
-    expect(await comeBack(setup.t, url, "c2", JORDAN)).toBe("taken");
+    codes.c4 = JORDAN;
+    expect(
+      await linkGoogle(setup.t, {
+        person: setup.owner,
+        team: otherTeam,
+        service: "drive",
+        code: "c4",
+      }),
+    ).toBe("taken");
   });
 
   test("with no Google app on the dashboard, there is nothing to press", async () => {
@@ -218,11 +248,11 @@ describe("connecting Google Drive", () => {
       organizationId: setup.team,
     });
     expect(view?.ready).toBe(false);
-    await expect(
-      setup.owner.as.mutation(api.integrations.googleDrive.startLink, {
+    expect(
+      await setup.owner.as.action(api.integrations.googleDrive.attach, {
         organizationId: setup.team,
       }),
-    ).rejects.toThrow("not set up");
+    ).toBe("not_ready");
   });
 
   test("disconnecting forgets the Drive and tells Google", async () => {
@@ -235,29 +265,36 @@ describe("connecting Google Drive", () => {
     expect(await setup.t.run((ctx) => ctx.db.query("googleDriveConnections").collect())).toEqual(
       [],
     );
-    expect(revoked).toEqual(["refresh-1"]);
+    expect(revoked).toEqual(["access-c1"]);
+    expect(await linkedAccounts(setup.t, "google-workspace")).toEqual([]);
   });
 
-  test("a sign-in Google stopped accepting is marked, and connecting again clears it", async () => {
+  test("a sign-in Google refuses is marked; Google being down is not", async () => {
     const setup = await setUp();
     await connect(setup);
     const [row] = await setup.t.run((ctx) => ctx.db.query("googleDriveConnections").collect());
-    await setup.t.run((ctx) => ctx.db.patch(row._id, { expiresAt: Date.now() }));
-    refreshWorks = false;
     const { accessTokenFor } = await import("../lib/googleDriveApp/tokens");
-    await expect(setup.t.action(async (ctx) => await accessTokenFor(ctx, row._id))).rejects.toThrow(
-      "Connect Google Drive again",
-    );
-    const view = await setup.owner.as.query(api.integrations.googleDrive.forTeam, {
-      organizationId: setup.team,
-    });
-    expect(view?.me?.signInLost).toBe(true);
+    const token = () => setup.t.action(async (ctx) => await accessTokenFor(ctx, row._id));
+    const signInLost = async () =>
+      (
+        await setup.owner.as.query(api.integrations.googleDrive.forTeam, {
+          organizationId: setup.team,
+        })
+      )?.me?.signInLost;
 
-    refreshWorks = true;
+    await expireLinked(setup.t, "google-workspace");
+    refreshAnswer = 503;
+    await expect(token()).rejects.toThrow("could not be reached");
+    expect(await signInLost()).toBe(false);
+
+    refreshAnswer = 400;
+    await expect(token()).rejects.toThrow("Connect Google Drive again");
+    expect(await signInLost()).toBe(true);
+
+    refreshAnswer = 200;
     expect(await connect(setup, JORDAN, "c3")).toBe("connected");
-    const again = await setup.owner.as.query(api.integrations.googleDrive.forTeam, {
-      organizationId: setup.team,
-    });
-    expect(again?.me?.signInLost).toBe(false);
+    expect(await signInLost()).toBe(false);
+    await expireLinked(setup.t, "google-workspace");
+    expect(await token()).toBe("access-renewed");
   });
 });

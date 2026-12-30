@@ -1,10 +1,14 @@
 import { api } from "@convex/_generated/api";
+import { GOOGLE_MEET_SCOPES } from "@convex/lib/googleMeet";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { actionOf, answerQuery, mutationOf, toastError, toastSuccess } from "@/test/convex";
 import { openTab, renderInApp, TEAM } from "@/test/render";
+
+const linkSocial = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth-client", () => ({ authClient: { linkSocial } }));
 
 import { GoogleMeetCard } from "./google-meet-card";
 
@@ -50,10 +54,12 @@ describe("the Google Meet card", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  test("connecting opens Google", async () => {
+  test("connecting links Google with Meet's access through Better Auth and opens it", async () => {
     answerQuery(api.integrations.googleMeet.forTeam, empty);
-    const start = mutationOf(api.integrations.googleMeet.startLink);
-    start.mockResolvedValue("https://accounts.google.test/o/oauth2/v2/auth?state=abc");
+    linkSocial.mockResolvedValue({
+      data: { url: "https://accounts.google.test/o/oauth2/v2/auth?state=abc" },
+      error: null,
+    });
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
       ...window.location,
@@ -63,13 +69,30 @@ describe("the Google Meet card", () => {
     renderInApp(<GoogleMeetCard />);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Connect Google Meet" }));
-    expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id });
+    expect(linkSocial).toHaveBeenCalledWith({
+      provider: "google-workspace",
+      scopes: GOOGLE_MEET_SCOPES,
+      callbackURL: "/settings/integrations/google-meet?meet=linked",
+      errorCallbackURL: "/settings/integrations/google-meet?meet=refused",
+      disableRedirect: true,
+    });
     await waitFor(() =>
       expect(assign).toHaveBeenCalledWith(
         "https://accounts.google.test/o/oauth2/v2/auth?state=abc",
       ),
     );
     vi.restoreAllMocks();
+  });
+
+  test("back from Google, the linked account is put on the team", async () => {
+    window.history.replaceState(null, "", "/settings/integrations/google-meet?meet=linked");
+    answerQuery(api.integrations.googleMeet.forTeam, empty);
+    const attach = actionOf(api.integrations.googleMeet.attach);
+    attach.mockResolvedValue("connected");
+    renderInApp(<GoogleMeetCard />);
+    expect(attach).toHaveBeenCalledWith({ organizationId: TEAM.id });
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Your Google Meet is connected"));
+    expect(window.location.search).toBe("");
   });
 
   test("shows the account, who else is connected, and what came in", async () => {
@@ -279,8 +302,10 @@ describe("the Google Meet card", () => {
       ...connected,
       me: { ...connected.me, signInLost: true },
     });
-    const start = mutationOf(api.integrations.googleMeet.startLink);
-    start.mockResolvedValue("https://accounts.google.test/o/oauth2/v2/auth?state=again");
+    linkSocial.mockResolvedValue({
+      data: { url: "https://accounts.google.test/o/oauth2/v2/auth?state=again" },
+      error: null,
+    });
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
       ...window.location,

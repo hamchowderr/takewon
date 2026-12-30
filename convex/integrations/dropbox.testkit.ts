@@ -1,8 +1,14 @@
 // Shared setup for the dropbox tests: the stand-ins for outside services and the
 // steps most tests start with. Not a function module: the dotted name keeps it out of deploys.
-import { makeSignature } from "better-auth/crypto";
-import { afterEach, beforeEach, expect, vi } from "vitest";
-import { api, components } from "../_generated/api";
+import { afterEach, beforeEach, vi } from "vitest";
+import { api } from "../_generated/api";
+import {
+  type Begun,
+  beginLink,
+  expireLinked,
+  followBack,
+  linkedAccounts,
+} from "../lib/linkAccount.testkit";
 import { type DropboxEntry, signatureOf } from "../lib/dropbox";
 import { addPerson, addTeam, backend } from "../test.setup";
 import { connectToolkit, fakeToolkitStorage } from "../test.toolkit";
@@ -271,42 +277,16 @@ export async function setUp({ withToolkit = true } = {}) {
 export type SetUp = Awaited<ReturnType<typeof setUp>>;
 export type Person = SetUp["owner"];
 
-const DASHBOARD = "http://localhost:3000";
-
-/** The signed session cookie the person's browser sends (addPerson's session). */
-export async function sessionCookie(person: Person) {
-  const token = `token-${person.id}`;
-  const signature = await makeSignature(token, process.env.BETTER_AUTH_SECRET!);
-  return `better-auth.session_token=${encodeURIComponent(`${token}.${signature}`)}`;
-}
-
-/** The cookies a response sets, as a Cookie header adds them. */
-function cookiesSet(response: Response): string[] {
-  return response.headers
-    .getSetCookie()
-    .map((one) => one.split(";")[0])
-    .filter((pair) => !pair.endsWith("="));
-}
-
-export type Started = { url: string; cookie: string; person: Person; team: string };
+export type Started = Begun & { person: Person; team: string };
 
 /** Settings' Connect button: Better Auth links a Dropbox to the person's account. */
 export async function startLink(setup: SetUp, person: Person, team = setup.team) {
-  const session = await sessionCookie(person);
-  const response = await setup.t.fetch("/api/auth/link-social", {
-    method: "POST",
-    headers: { cookie: session, "content-type": "application/json", origin: DASHBOARD },
-    body: JSON.stringify({
-      provider: "dropbox",
-      callbackURL: "/settings/integrations/dropbox?dropbox=linked",
-      errorCallbackURL: "/settings/integrations/dropbox?dropbox=refused",
-      disableRedirect: true,
-    }),
+  const begun = await beginLink(setup.t, person, {
+    provider: "dropbox",
+    page: "/settings/integrations/dropbox",
+    param: "dropbox",
   });
-  expect(response.status).toBe(200);
-  const { url } = (await response.json()) as { url: string };
-  const cookie = [session, ...cookiesSet(response)].join("; ");
-  return { url, cookie, person, team } satisfies Started;
+  return { ...begun, person, team } satisfies Started;
 }
 
 /**
@@ -316,19 +296,12 @@ export async function startLink(setup: SetUp, person: Person, team = setup.team)
  */
 export async function comeBack(t: SetUp["t"], started: Started, code: string, account: Account) {
   codes[code] = account;
-  const state = new URL(started.url).searchParams.get("state");
-  const bounced = await t.fetch(`/dropbox/callback?code=${code}&state=${state}`, {
-    method: "GET",
+  const result = await followBack(t, started, {
+    path: "/dropbox/callback",
+    provider: "dropbox",
+    param: "dropbox",
+    query: `code=${code}`,
   });
-  expect(bounced.status).toBe(302);
-  const onward = new URL(bounced.headers.get("location") ?? "");
-  expect(onward.origin + onward.pathname).toBe(`${DASHBOARD}/api/auth/callback/dropbox`);
-  const back = await t.fetch(onward.pathname + onward.search, {
-    method: "GET",
-    headers: { cookie: started.cookie },
-  });
-  expect(back.status).toBe(302);
-  const result = new URL(back.headers.get("location") ?? "", DASHBOARD).searchParams.get("dropbox");
   if (result !== "linked") return result;
   return await started.person.as.action(api.integrations.dropbox.attach, {
     organizationId: started.team,
@@ -374,27 +347,7 @@ export function setPending(value: typeof pending) {
 }
 
 /** The Better Auth account rows linked for Dropbox. */
-export const dropboxAccounts = (t: SetUp["t"]) =>
-  t.run(async (ctx) => {
-    const found = (await ctx.runQuery(components.betterAuth.adapter.findMany, {
-      model: "account",
-      where: [{ field: "providerId", value: "dropbox" }],
-      paginationOpts: { numItems: 50, cursor: null },
-    })) as { page: { _id: string; userId: string; accessToken: string; refreshToken: string }[] };
-    return found.page;
-  });
+export const dropboxAccounts = (t: SetUp["t"]) => linkedAccounts(t, "dropbox");
 
 /** Makes every linked Dropbox's access token run out now. */
-export async function expireTokens(t: SetUp["t"]) {
-  for (const one of await dropboxAccounts(t)) {
-    await t.run((ctx) =>
-      ctx.runMutation(components.betterAuth.adapter.updateOne, {
-        input: {
-          model: "account",
-          where: [{ field: "_id", value: one._id }],
-          update: { accessTokenExpiresAt: Date.now() },
-        },
-      }),
-    );
-  }
-}
+export const expireTokens = (t: SetUp["t"]) => expireLinked(t, "dropbox");
