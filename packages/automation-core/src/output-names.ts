@@ -173,11 +173,7 @@ export function runOutputNames(
     const labels = new Map((step.labels ?? []).map((item) => [item.url, item.label]));
     const fresh = [...new Set(step.outputs)].filter((file) => !(file in names));
     const media = fresh.filter((file) => isMedia(file, step.stepId));
-    const bases = step.from
-      ? fresh.map((file) => pieceNames.get(step.from?.[file] ?? "") ?? "")
-      : pieces.length > 1 && media.length === pieces.length
-        ? fresh.map((file) => pieces[media.indexOf(file)] ?? "")
-        : undefined;
+    const bases = pieceBases(fresh, media, pieces, pieceNames, step.from);
     const made = nameFiles(stem, fresh, step.stepId, bases, platforms);
     made.forEach((name, at) => {
       const label = labels.get(fresh[at]);
@@ -189,11 +185,30 @@ export function runOutputNames(
     if (media.length > 0) pieces = media.length > 1 ? media.map((file) => names[file]) : [];
     // A file named after a piece is a piece too, as is each of several a step made.
     for (const [at, file] of fresh.entries()) {
-      if (!isMedia(file, step.stepId)) continue;
-      if (media.length > 1 || bases?.[at]) pieceNames.set(file, names[file]);
+      if (media.includes(file) && (media.length > 1 || bases?.[at])) {
+        pieceNames.set(file, names[file]);
+      }
     }
   }
   return names;
+}
+
+/**
+ * The piece each new file is named after: the one it was made from when the step says so,
+ * else the matching one of the last step's pieces when the step made one file per piece.
+ */
+function pieceBases(
+  fresh: string[],
+  media: string[],
+  pieces: string[],
+  pieceNames: Map<string, string>,
+  from?: Record<string, string | null>,
+): string[] | undefined {
+  if (from) return fresh.map((file) => pieceNames.get(from[file] ?? "") ?? "");
+  if (pieces.length > 1 && media.length === pieces.length) {
+    return fresh.map((file) => pieces[media.indexOf(file)] ?? "");
+  }
+  return undefined;
 }
 
 /**
