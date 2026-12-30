@@ -24,13 +24,40 @@ describe("the new automation page", () => {
     expect(document.querySelector("[role=dialog]")).toBeNull();
   });
 
-  test("picking the empty canvas makes the automation and opens it in place of this page", async () => {
+  test("browsing a template saves nothing until it is used, with the name given", async () => {
     renderInApp(<NewAutomationView />);
-    mutationOf(api.automations.automations.create).mockResolvedValueOnce("auto_7");
-    await userEvent.setup().click(screen.getAllByRole("button", { name: /Empty canvas/ })[0]);
+    const user = userEvent.setup();
+    mutationOf(api.automations.automations.create).mockResolvedValueOnce("auto_5");
+    await user.click(screen.getAllByRole("button", { name: /Clips For Social/ })[0]);
+    await user.click(screen.getByRole("button", { name: "Back to templates" }));
+    await user.click(screen.getAllByRole("button", { name: /Clips For Social/ })[0]);
+    expect(mutationOf(api.automations.automations.create)).not.toHaveBeenCalled();
+    await user.clear(screen.getByLabelText("Name"));
+    await user.type(screen.getByLabelText("Name"), "Weekly Podcast Clips");
+    await user.click(screen.getByRole("button", { name: "Use this template" }));
     expect(mutationOf(api.automations.automations.create)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
-      name: "New automation",
+      name: "Weekly Podcast Clips",
+      starterId: "social-clips",
+    });
+    await waitFor(() =>
+      expect(replaced).toHaveBeenCalledWith("/automations/auto_5", {
+        transitionTypes: ["nav-forward"],
+      }),
+    );
+  });
+
+  test("an empty canvas is named, then made and opened in place of this page", async () => {
+    renderInApp(<NewAutomationView />);
+    const user = userEvent.setup();
+    mutationOf(api.automations.automations.create).mockResolvedValueOnce("auto_7");
+    await user.click(screen.getAllByRole("button", { name: /Empty canvas/ })[0]);
+    expect(mutationOf(api.automations.automations.create)).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText("Name"), "Client Captions");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    expect(mutationOf(api.automations.automations.create)).toHaveBeenCalledWith({
+      organizationId: TEAM.id,
+      name: "Client Captions",
       starterId: undefined,
     });
     await waitFor(() =>
@@ -42,8 +69,11 @@ describe("the new automation page", () => {
 
   test("says so when the automation could not be made", async () => {
     renderInApp(<NewAutomationView />);
+    const user = userEvent.setup();
     mutationOf(api.automations.automations.create).mockRejectedValueOnce(new Error("offline"));
-    await userEvent.setup().click(screen.getAllByRole("button", { name: /Empty canvas/ })[0]);
+    await user.click(screen.getAllByRole("button", { name: /Empty canvas/ })[0]);
+    await user.type(screen.getByLabelText("Name"), "Client Captions");
+    await user.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(replaced).not.toHaveBeenCalled();
   });
@@ -93,7 +123,10 @@ describe("a template picked before the tour shows", () => {
         </DashboardTour>
       </SidebarProvider>,
     );
-    await userEvent.setup().click(screen.getAllByRole("button", { name: /Empty canvas/ })[0]);
+    const user = userEvent.setup();
+    await user.click(screen.getAllByRole("button", { name: /Empty canvas/ })[0]);
+    await user.type(screen.getByLabelText("Name"), "Client Captions");
+    await user.click(screen.getByRole("button", { name: "Create" }));
     // The answer arrives while the automation is being made.
     answerQuery(api.team.tours.ended, false);
     view.rerender(
