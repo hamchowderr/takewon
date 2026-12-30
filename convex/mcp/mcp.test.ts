@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { Id } from "../_generated/dataModel";
 import { agentToken } from "../agent/agentToken.testkit";
 import { setUp, rpc, MODERN_META, modern, call } from "./mcp.testkit";
@@ -28,7 +28,11 @@ describe("the MCP server", () => {
     });
     const notified = await t.fetch("/mcp", {
       method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      headers: {
+        authorization: `Bearer ${key}`,
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      },
       body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
     });
     expect(notified.status).toBe(202);
@@ -122,7 +126,7 @@ describe("the MCP server", () => {
     expect(hello.body.result.instructions).toContain("does not post to social networks");
     expect(hello.body.result.capabilities.extensions).toEqual({
       "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] },
-      "io.modelcontextprotocol/skills": {},
+      "io.modelcontextprotocol/skills": { directoryRead: true },
     });
   });
 
@@ -161,6 +165,8 @@ describe("the MCP server", () => {
         details: { duration: 60, width: 1080, height: 1920, hasVideo: true },
       }),
     );
+    // Hold the preview job, which would fail here with no toolkit, while its state is read.
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
     expect((await call(t, key, "preview_style", { id: "builtin:sound/pop" })).data).toMatchObject({
       status: "working",
       address: expect.stringContaining("/effects/view?id="),
@@ -168,6 +174,7 @@ describe("the MCP server", () => {
     expect(
       (await call(t, key, "check_style_preview", { id: "builtin:sound/pop" })).data,
     ).toMatchObject({ status: "working", on: "Talk.mp4" });
+    vi.useRealTimers();
   });
 
   test("drafts a new effect that waits for a person to approve it", async () => {
@@ -248,6 +255,8 @@ describe("the MCP server", () => {
     const missing = await call(t, key, "make_carousel", { slides: "Hook: Hi", from: "V404" });
     expect(missing).toMatchObject({ isError: true, text: expect.stringMatching(/no file V404/) });
 
+    // Hold the drawing job, which would fail here with no toolkit, while its state is read.
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
     const made = await call(t, key, "make_carousel", {
       slides: "Hook: Charge more\n\nAsk first\n\nCTA: Follow",
       layout: "notebook",
@@ -266,6 +275,7 @@ describe("the MCP server", () => {
       isError: true,
       text: expect.stringMatching(/no such carousel/),
     });
+    vi.useRealTimers();
   });
 
   test("asks takewon support as the person, filed under the category given", async () => {
@@ -431,7 +441,8 @@ describe("the 2026-07-28 protocol", () => {
       code: -32022,
       data: {
         requested: "1900-01-01",
-        supported: expect.arrayContaining(["2026-07-28", "2025-11-25"]),
+        // 2025 versions are agreed in initialize, so the 2026-07-28 refusal names only these.
+        supported: ["2026-07-28"],
       },
     });
     const mismatched = await modern(t, key, "tools/list", {}, { "mcp-method": "tools/call" });

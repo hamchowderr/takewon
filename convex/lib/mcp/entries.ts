@@ -1,59 +1,33 @@
+/**
+ * How this server's own pieces (tools, forms, tasks, results) look on the wire. The protocol
+ * itself is the official SDK's (sdkServer.ts); these are the shapes we hand it.
+ */
+
+import { CLIENT_CAPABILITIES_META_KEY, type ServerContext } from "@modelcontextprotocol/server";
 import {
   APPS_EXTENSION,
-  SKILLS_EXTENSION,
   TASKS_EXTENSION,
-  EVENTS_EXTENSION,
   APP_MIME_TYPE,
   type McpTool,
   type McpForm,
   type McpAnswer,
   type McpTask,
-  type McpResource,
-  type McpSkill,
   type McpServer,
 } from "./types";
 
-export type Message = { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown };
-export type Params = Record<string, unknown>;
-
+/** Lists that change only with a release: a client may keep them for five minutes. */
 export const LIST_CACHE = { ttlMs: 300_000, cacheScope: "private" } as const;
-const TASK_POLL_MS = 5_000;
-export const EVENT_POLL_MS = 30_000;
 /** Team data changes all the time, so a client reads it again rather than keep it. */
 export const NO_CACHE = { ttlMs: 0, cacheScope: "private" } as const;
+export const TASK_POLL_MS = 5_000;
+export const EVENT_POLL_MS = 30_000;
 
 export const isObject = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-export function failure(
-  id: unknown,
-  code: number,
-  message: string,
-  status: number,
-  data?: unknown,
-) {
-  return {
-    status,
-    body: { jsonrpc: "2.0", id: id ?? null, error: { code, message, ...(data ? { data } : {}) } },
-  };
-}
-
-async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-export function header(headers: Headers, name: string): string | null {
-  const value = headers.get(name);
-  if (value === null) return null;
-  const encoded = /^=\?base64\?(.*)\?=$/.exec(value.trim());
-  if (!encoded) return value.trim();
-  try {
-    return new TextDecoder().decode(Uint8Array.from(atob(encoded[1]), (c) => c.charCodeAt(0)));
-  } catch {
-    return null;
-  }
-}
+/** What the client says it can do, on a 2026-07-28 request. */
+export const clientCapabilities = (ctx: ServerContext): unknown =>
+  (ctx.mcpReq.envelope as Record<string, unknown> | undefined)?.[CLIENT_CAPABILITIES_META_KEY];
 
 export function toolEntry(tool: McpTool, apps: boolean) {
   return {
@@ -71,28 +45,6 @@ export function toolEntry(tool: McpTool, apps: boolean) {
       openWorldHint: tool.openWorld ?? false,
     },
     ...(apps && tool.appUri ? { _meta: { ui: { resourceUri: tool.appUri } } } : {}),
-  };
-}
-
-export const resourceEntry = (resource: Omit<McpResource, "text">) => ({
-  uri: resource.uri,
-  name: resource.name,
-  ...(resource.title ? { title: resource.title } : {}),
-  ...(resource.description ? { description: resource.description } : {}),
-  mimeType: resource.mimeType,
-});
-
-export async function skillEntry(skill: McpSkill) {
-  return {
-    uri: `skill://${skill.name}/SKILL.md`,
-    frontmatter: { name: skill.name, description: skill.description },
-    resources: await Promise.all(
-      skill.files.map(async (file) => ({
-        uri: file.uri,
-        digest: `sha256:${await sha256(file.text)}`,
-        size: new TextEncoder().encode(file.text).length,
-      })),
-    ),
   };
 }
 
@@ -120,31 +72,15 @@ export function followsTasks(capabilities: unknown): boolean {
   );
 }
 
-export function capabilities(server: McpServer, modern: boolean) {
-  return {
-    tools: { listChanged: false },
-    resources: { subscribe: false, listChanged: false },
-    ...(server.prompts?.length ? { prompts: { listChanged: false } } : {}),
-    ...(server.complete ? { completions: {} } : {}),
-    extensions: {
-      [APPS_EXTENSION]: { mimeTypes: [APP_MIME_TYPE] },
-      ...(server.skills.length > 0 ? { [SKILLS_EXTENSION]: {} } : {}),
-      // Tasks as 2026-07-28 has them; older clients knew an earlier, different kind.
-      ...(server.tasks && modern ? { [TASKS_EXTENSION]: {} } : {}),
-      ...(server.events && modern ? { [EVENTS_EXTENSION]: {} } : {}),
-    },
-  };
-}
-
 /** A form as an elicitation request. */
 export function elicitation(form: McpForm) {
   return {
-    method: "elicitation/create",
+    method: "elicitation/create" as const,
     params: {
-      mode: "form",
+      mode: "form" as const,
       message: form.message,
       requestedSchema: {
-        type: "object",
+        type: "object" as const,
         properties: form.fields,
         ...(form.required?.length ? { required: form.required } : {}),
       },
@@ -173,10 +109,13 @@ export function toolResult(server: McpServer, result: unknown, isError = false) 
   const links = isError ? [] : (server.links?.(result) ?? []);
   return {
     content: [
-      { type: "text", text: JSON.stringify(result, null, 2) },
-      ...links.map((link) => ({ type: "resource_link", ...link })),
+      { type: "text" as const, text: JSON.stringify(result, null, 2) },
+      ...links.map((link) => ({ type: "resource_link" as const, ...link })),
     ],
-    structuredContent: Array.isArray(result) ? { items: result } : result,
+    structuredContent: (Array.isArray(result) ? { items: result } : result) as Record<
+      string,
+      unknown
+    >,
     isError,
   };
 }

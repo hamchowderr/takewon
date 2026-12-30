@@ -30,6 +30,9 @@ const META = {
 };
 
 let nextId = 1;
+/** The 2026-07-28 spec repeats the tool name or resource address in the Mcp-Name header. */
+const NAMED_BY: Record<string, string> = { "tools/call": "name", "resources/read": "uri" };
+
 async function mcp(token: string, method: string, params: Record<string, unknown> = {}) {
   const response = await fetch(`${SITE}/mcp`, {
     method: "POST",
@@ -39,6 +42,7 @@ async function mcp(token: string, method: string, params: Record<string, unknown
       authorization: `Bearer ${token}`,
       "mcp-protocol-version": "2026-07-28",
       "mcp-method": method,
+      ...(NAMED_BY[method] ? { "mcp-name": String(params[NAMED_BY[method]]) } : {}),
     },
     body: JSON.stringify({
       jsonrpc: "2.0",
