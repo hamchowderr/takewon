@@ -55,6 +55,32 @@ export function refuseConnectionSignIn(path: string | undefined, body: unknown):
 }
 
 /**
+ * Refuses Better Auth's own token endpoints for connected services' accounts. Their tokens
+ * are renewed only inside the connected-accounts lease (integrations/linkedAccounts.ts):
+ * /get-access-token, /refresh-token and /account-info renew on their own, which would race
+ * it, and Zoom and Microsoft replace the refresh token on every renewal, so the loser
+ * signs the account out. The account is named by its Better Auth id; `providerOf` looks
+ * up whose it is.
+ */
+export async function refuseOwnRenewal(
+  path: string | undefined,
+  selection: unknown,
+  providerOf: (accountId: string) => Promise<string | null>,
+): Promise<void> {
+  if (path !== "/refresh-token" && path !== "/get-access-token" && path !== "/account-info") {
+    return;
+  }
+  const accountId = (selection as { accountId?: unknown } | undefined)?.accountId;
+  if (typeof accountId !== "string") return;
+  const provider = await providerOf(accountId);
+  if (provider && CONNECTION_PROVIDERS.includes(provider)) {
+    throw new APIError("BAD_REQUEST", {
+      message: "This connection's sign-in is renewed by takewon, not on request.",
+    });
+  }
+}
+
+/**
  * Leaves connected services out of the person's own list of sign-in accounts (Settings >
  * Security), where unlinking one would break the team connection that uses it. They are
  * disconnected from Settings > Integrations instead.

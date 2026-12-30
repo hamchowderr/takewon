@@ -57,18 +57,23 @@ export const token = actionGeneric({
     renewMs: v.optional(v.number()),
     failRenewal: v.optional(v.boolean()),
     marginMs: v.optional(v.number()),
+    ignoreLease: v.optional(v.boolean()),
   },
-  handler: async (ctx, { key, renewMs, failRenewal, marginMs }): Promise<Token | null> => {
+  handler: async (
+    ctx,
+    { key, renewMs, failRenewal, marginMs, ignoreLease },
+  ): Promise<Token | null> => {
     const token = await accounts.accessToken(ctx, key, {
       marginMs,
       read: async () => {
         const row = await ctx.runQuery(api.account!.read!, { key });
         return row ? { accessToken: row.accessToken, expiresAt: row.expiresAt } : null;
       },
-      renew: async () => {
+      renew: async (_current, lease) => {
         // A provider takes a moment to answer, which is when a second call can arrive.
         if (renewMs) await new Promise((done) => setTimeout(done, renewMs));
         if (failRenewal) throw new Error("The provider refused the refresh token.");
+        if (!ignoreLease && !(await lease.stillHeld())) throw new Error("Lease lost; not saved.");
         const next = await ctx.runMutation(api.account!.renewed!, { key });
         return { accessToken: next.accessToken, expiresAt: next.expiresAt };
       },

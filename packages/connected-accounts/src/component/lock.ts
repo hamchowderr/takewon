@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 
-import { mutation } from "./_generated/server.js";
+import { mutation, query } from "./_generated/server.js";
 
 /**
  * Takes the right to renew a key's token for `leaseMs`. Gives back the lease to release
@@ -39,5 +39,18 @@ export const release = mutation({
     if (!held || held.lease !== lease) return false;
     await ctx.db.delete(held._id);
     return true;
+  },
+});
+
+/** Whether a lease is still the one holding the key, so a renewal can check before it saves. */
+export const holds = query({
+  args: { key: v.string(), lease: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, { key, lease }) => {
+    const held = await ctx.db
+      .query("renewals")
+      .withIndex("by_key", (q) => q.eq("key", key))
+      .unique();
+    return !!held && held.lease === lease && held.until > Date.now();
   },
 });

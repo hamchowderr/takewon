@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { api, internal } from "../_generated/api";
+import { api, components, internal } from "../_generated/api";
 import { encryptSecret } from "../lib/crypto";
 import {
   dropboxAccounts,
@@ -51,7 +51,10 @@ describe("moving Dropbox sign-ins to Better Auth", () => {
   test("an old connection keeps working with no reconnect, and its old columns empty", async () => {
     const setup = await setUp();
     const connectionId = await oldConnection(setup);
-    expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({ dropbox: 1 });
+    expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({
+      dropbox: 1,
+      failed: 0,
+    });
 
     const row = await setup.t.run((ctx) => ctx.db.get(connectionId));
     expect(row).toMatchObject({ autoImport: true, accountId: "dbid:jordan" });
@@ -82,7 +85,10 @@ describe("moving Dropbox sign-ins to Better Auth", () => {
     const setup = await setUp();
     await oldConnection(setup);
     await setup.t.action(internal.team.accountMoves.run, {});
-    expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({ dropbox: 0 });
+    expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({
+      dropbox: 0,
+      failed: 0,
+    });
     expect(await dropboxAccounts(setup.t)).toHaveLength(1);
   });
 
@@ -92,9 +98,52 @@ describe("moving Dropbox sign-ins to Better Auth", () => {
     await setup.t.action(internal.team.accountMoves.run, {});
     // The owner's old row for the same Dropbox finds it held by the member.
     const ownerRow = await oldConnection(setup);
-    expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({ dropbox: 0 });
+    expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({
+      dropbox: 0,
+      failed: 0,
+    });
     const row = await setup.t.run((ctx) => ctx.db.get(ownerRow));
     expect(row).toMatchObject({ needsReconnect: true });
     expect(row?.authAccountId).toBeUndefined();
+  });
+
+  test("one row that cannot be moved does not stop the others", async () => {
+    const setup = await setUp();
+    const broken = await oldConnection(setup, setup.member.id, "dbid:broken");
+    await setup.t.run((ctx) => ctx.db.patch(broken, { accessTokenCipher: "not-a-cipher" }));
+    const good = await oldConnection(setup);
+    expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({
+      dropbox: 1,
+      failed: 1,
+    });
+    expect((await setup.t.run((ctx) => ctx.db.get(good)))?.authAccountId).toBeTruthy();
+    expect(await setup.t.run((ctx) => ctx.db.get(broken))).toMatchObject({ needsReconnect: true });
+  });
+
+  test("a newer sign-in on the account keeps its tokens", async () => {
+    const setup = await setUp();
+    // The member connected again after the deploy, before the move ran.
+    const accountId = await setup.t.run(async (ctx) => {
+      const created = (await ctx.runMutation(components.betterAuth.adapter.create, {
+        input: {
+          model: "account",
+          data: {
+            providerId: "dropbox",
+            accountId: "dbid:jordan",
+            userId: setup.owner.id,
+            accessToken: "fresh-access",
+            refreshToken: "fresh-refresh",
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+          },
+        },
+      })) as { _id: string };
+      return created._id;
+    });
+    const connectionId = await oldConnection(setup);
+    await setup.t.action(internal.team.accountMoves.run, {});
+    expect((await setup.t.run((ctx) => ctx.db.get(connectionId)))?.authAccountId).toBe(accountId);
+    const [linked] = await dropboxAccounts(setup.t);
+    expect(linked).toMatchObject({ accessToken: "fresh-access", refreshToken: "fresh-refresh" });
   });
 });
