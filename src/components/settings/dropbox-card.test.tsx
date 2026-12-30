@@ -6,6 +6,9 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { actionOf, answerQuery, mutationOf, toastError, toastSuccess } from "@/test/convex";
 import { openTab, renderInApp, TEAM } from "@/test/render";
 
+const linkSocial = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth-client", () => ({ authClient: { linkSocial } }));
+
 import { DropboxCard, folderLabel } from "./dropbox-card";
 
 const empty = { ready: true, me: null, others: [], imports: [], sends: [] };
@@ -76,10 +79,12 @@ describe("the Dropbox card", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  test("connecting opens Dropbox", async () => {
+  test("connecting links the Dropbox through Better Auth and opens it", async () => {
     answerQuery(api.integrations.dropbox.forTeam, empty);
-    const start = mutationOf(api.integrations.dropbox.startLink);
-    start.mockResolvedValue("https://www.dropbox.com/oauth2/authorize?state=abc");
+    linkSocial.mockResolvedValue({
+      data: { url: "https://www.dropbox.com/oauth2/authorize?state=abc" },
+      error: null,
+    });
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
       ...window.location,
@@ -88,11 +93,31 @@ describe("the Dropbox card", () => {
     } as Location);
     renderInApp(<DropboxCard />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Connect Dropbox" }));
-    expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id });
+    expect(linkSocial).toHaveBeenCalledWith({
+      provider: "dropbox",
+      callbackURL: "/settings/integrations/dropbox?dropbox=linked",
+      errorCallbackURL: "/settings/integrations/dropbox?dropbox=refused",
+      disableRedirect: true,
+    });
     await waitFor(() =>
       expect(assign).toHaveBeenCalledWith("https://www.dropbox.com/oauth2/authorize?state=abc"),
     );
     vi.restoreAllMocks();
+  });
+
+  test("back from Dropbox, the linked account is put on the team", async () => {
+    window.history.replaceState(null, "", "/settings/dropbox?dropbox=linked");
+    answerQuery(api.integrations.dropbox.forTeam, empty);
+    const attach = actionOf(api.integrations.dropbox.attach);
+    attach.mockResolvedValue("connected");
+    renderInApp(<DropboxCard />);
+    expect(attach).toHaveBeenCalledWith({ organizationId: TEAM.id });
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "Your Dropbox is connected. Tick the folders to bring in.",
+      ),
+    );
+    expect(window.location.search).toBe("");
   });
 
   test("coming back says how it went, once", () => {

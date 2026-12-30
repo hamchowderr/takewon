@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type ActionCtx, type QueryCtx } from "../_generated/server";
-import { decryptSecret, encryptSecret } from "./crypto";
+import { accessTokenOf, SignInLostError } from "./accountTokens";
 import { apiArg, type DropboxEntry, type PickedFile, pickFile } from "./dropbox";
 
 import { SendError } from "./bucketPieces";
@@ -20,9 +20,6 @@ import { SendError } from "./bucketPieces";
  * files to a Dropbox folder, in pieces for big files.
  */
 
-/** An access token with less than this left is renewed before it is used. */
-const RENEW_MS = 5 * 60 * 1000;
-
 /** At most this many folders are watched per member. */
 export const MAX_FOLDERS = 100;
 
@@ -32,42 +29,17 @@ const MAX_LISTED = 2000;
 /** At most this many files are brought over in one press. */
 export const MAX_BRING = 500;
 
-/** What the dashboard asks Dropbox for: who you are, reading files, and adding files. */
-export const DROPBOX_SCOPES = [
-  "account_info.read",
-  "files.metadata.read",
-  "files.content.read",
-  "files.content.write",
-];
-
 function base(name: string, fallback: string): string {
   return (process.env[name] ?? fallback).replace(/\/+$/, "");
 }
-
-export const authBase = () => base("DROPBOX_AUTH_URL", "https://www.dropbox.com");
 
 export const apiBase = () => base("DROPBOX_API_URL", "https://api.dropboxapi.com");
 
 const contentBase = () => base("DROPBOX_CONTENT_URL", "https://content.dropboxapi.com");
 
-function site(): string {
-  return (process.env.CONVEX_SITE_URL ?? "").replace(/\/+$/, "");
-}
-
-/** Where Dropbox sends people back to after they sign in. */
-export function redirectUri(): string {
-  return `${site()}/dropbox/callback`;
-}
-
 /** Whether this dashboard has a Dropbox app set up. */
 export function ready(): boolean {
   return Boolean(process.env.DROPBOX_APP_KEY && process.env.DROPBOX_APP_SECRET);
-}
-
-/** Back to Settings, saying how the Dropbox sign-in went. */
-export function settingsUrl(result: string): string {
-  const siteUrl = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
-  return `${siteUrl}/settings/integrations/dropbox?dropbox=${encodeURIComponent(result)}`;
 }
 
 export async function findMine(ctx: Pick<QueryCtx, "db">, organizationId: string, userId: string) {
@@ -84,29 +56,6 @@ export async function foldersOf(ctx: Pick<QueryCtx, "db">, connectionId: Id<"dro
     .take(MAX_FOLDERS);
 }
 
-interface DropboxTokens {
-  access_token: string;
-  refresh_token?: string;
-  expires_in: number;
-  account_id?: string;
-}
-
-/** Trades a code or a refresh token for an access token. Null when Dropbox refuses. */
-export async function tokens(form: Record<string, string>): Promise<DropboxTokens | null> {
-  const response = await fetch(`${apiBase()}/oauth2/token`, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: process.env.DROPBOX_APP_KEY ?? "",
-      client_secret: process.env.DROPBOX_APP_SECRET ?? "",
-      ...form,
-    }).toString(),
-  });
-  const token = (response.ok ? await response.json() : {}) as Partial<DropboxTokens>;
-  if (!token.access_token) return null;
-  return token as DropboxTokens;
-}
-
 export class DropboxSignInError extends Error {}
 
 /** A working access token for a connected Dropbox, renewed when it runs low. */
@@ -116,17 +65,17 @@ export async function accessTokenFor(
 ): Promise<string> {
   const row: Doc<"dropboxConnections"> | null = await ctx.runQuery(
     internal.integrations.dropboxLink.connection,
-    {
-      connectionId,
-    },
+    { connectionId },
   );
   if (!row) throw new DropboxSignInError("This Dropbox is no longer connected.");
-  if (row.expiresAt - Date.now() > RENEW_MS) return await decryptSecret(row.accessTokenCipher);
-  const token = await tokens({
-    grant_type: "refresh_token",
-    refresh_token: await decryptSecret(row.refreshTokenCipher),
-  });
-  if (!token) {
+  if (!row.authAccountId) {
+    // Only between a deploy and its move of sign-ins (team/accountMoves.ts).
+    throw new DropboxSignInError("This Dropbox's sign-in is being moved. Try again in a minute.");
+  }
+  try {
+    return await accessTokenOf(ctx, row.authAccountId);
+  } catch (error) {
+    if (!(error instanceof SignInLostError)) throw error;
     await ctx.runMutation(internal.integrations.dropboxLink.patchConnection, {
       connectionId,
       fields: { needsReconnect: true },
@@ -135,14 +84,6 @@ export async function accessTokenFor(
       "Dropbox no longer accepts this account's sign-in. Connect it again in Settings.",
     );
   }
-  await ctx.runMutation(internal.integrations.dropboxLink.patchConnection, {
-    connectionId,
-    fields: {
-      accessTokenCipher: await encryptSecret(token.access_token),
-      expiresAt: Date.now() + (token.expires_in ?? 14_400) * 1000,
-    },
-  });
-  return token.access_token;
 }
 
 /**

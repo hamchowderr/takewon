@@ -5,14 +5,14 @@ import { requireMember } from "../lib/authz";
 import { sendSwitch, setSendSwitch } from "../lib/driveSend";
 import { bucketOf, presign } from "../lib/bucket";
 import {
-  beginLink,
   importShown,
   latestOnTeam,
   requireConnection,
   sendShown,
   teamConnections,
 } from "../lib/connections";
-import { decryptSecret } from "../lib/crypto";
+import { accessTokenOf, newestAccountOf } from "../lib/accountTokens";
+import { DROPBOX } from "../lib/connectionProviders";
 import { askedPath, bringInFolder, folderPath, watchFolder } from "../lib/dropboxPulling";
 import {
   type DropboxSendFields,
@@ -24,7 +24,6 @@ import {
 import { PIECE_BYTES, type PickedFile, pickFile, sendFolderOf } from "../lib/dropbox";
 import { sizeOf } from "../lib/bucketPieces";
 import {
-  DROPBOX_SCOPES,
   type DropboxMediaFolder,
   type ListPage,
   type LoadedSend,
@@ -34,17 +33,14 @@ import {
   type Mine,
   accessTokenFor,
   apiBase,
-  authBase,
   changesIn,
   findMine,
   folderOfFile,
   foldersOf,
   latestCursor,
   ready,
-  redirectUri,
   rpc,
   signedIn,
-  tokens,
 } from "../lib/dropboxApi";
 
 /** What Settings shows: the viewer's own Dropbox, its folders, the team's, what came in. */
@@ -82,24 +78,53 @@ export const forTeam = query({
   },
 });
 
-/** Starts a Dropbox sign-in from Settings and returns the address to open. */
-export const startLink = mutation({
+/**
+ * Puts the Dropbox the caller just linked to their account (Settings, through Better
+ * Auth) on this team. Returns how it went, for Settings to say.
+ */
+export const attach = action({
   args: { organizationId: v.string() },
   returns: v.string(),
-  handler: async (ctx, args) => {
-    const nonce = await beginLink(ctx, "dropboxLinkStarts", args.organizationId, {
-      name: "Dropbox",
-      ready: ready(),
+  handler: async (ctx, args): Promise<string> => {
+    const userId = await ctx.runQuery(internal.integrations.dropboxLink.linker, args);
+    if (!ready()) return "not_ready";
+    const linked = await newestAccountOf(ctx, userId, DROPBOX);
+    if (!linked) return "refused";
+    let me: {
+      account_id?: string;
+      email?: string;
+      name?: { display_name?: string };
+      root_info?: { root_namespace_id?: string; home_namespace_id?: string };
+    };
+    try {
+      const token = await accessTokenOf(ctx, linked._id);
+      const response = await fetch(`${apiBase()}/2/users/get_current_account`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return "refused";
+      me = (await response.json()) as typeof me;
+    } catch {
+      return "unreachable";
+    }
+    if (!me.account_id) return "refused";
+    const root = me.root_info?.root_namespace_id;
+    const teamSpace = root && root !== me.root_info?.home_namespace_id ? root : undefined;
+    const saved = await ctx.runMutation(internal.integrations.dropboxLink.saveConnection, {
+      organizationId: args.organizationId,
+      userId,
+      authAccountId: linked._id,
+      accountId: me.account_id,
+      email: me.email ?? "",
+      name: me.name?.display_name || me.email || "Dropbox",
+      ...(teamSpace ? { rootNamespaceId: teamSpace } : {}),
     });
-    const url = new URL(`${authBase()}/oauth2/authorize`);
-    url.searchParams.set("client_id", process.env.DROPBOX_APP_KEY!);
-    url.searchParams.set("response_type", "code");
-    url.searchParams.set("redirect_uri", redirectUri());
-    // Offline: a refresh token, so files keep coming in with nobody signed in.
-    url.searchParams.set("token_access_type", "offline");
-    url.searchParams.set("scope", DROPBOX_SCOPES.join(" "));
-    url.searchParams.set("state", nonce);
-    return url.toString();
+    // A refused Dropbox, or the one this replaced, is let go once no team uses it.
+    const letGo = saved.result === "connected" ? saved.replaced : linked._id;
+    if (letGo) {
+      await ctx.runAction(internal.integrations.dropboxLink.release, { authAccountId: letGo });
+    }
+    return saved.result;
   },
 });
 
@@ -154,29 +179,10 @@ export const disconnect = mutation({
       }
     }
     await ctx.db.delete(mine._id);
-    await ctx.scheduler.runAfter(0, internal.integrations.dropbox.revoke, {
-      refreshTokenCipher: mine.refreshTokenCipher,
-    });
-  },
-});
-
-/** Tells Dropbox the dashboard no longer needs the sign-in. */
-export const revoke = internalAction({
-  args: { refreshTokenCipher: v.string() },
-  handler: async (_ctx, args) => {
-    if (!ready()) return;
-    try {
-      const token = await tokens({
-        grant_type: "refresh_token",
-        refresh_token: await decryptSecret(args.refreshTokenCipher),
+    if (mine.authAccountId) {
+      await ctx.scheduler.runAfter(0, internal.integrations.dropboxLink.release, {
+        authAccountId: mine.authAccountId,
       });
-      if (!token) return;
-      await fetch(`${apiBase()}/2/auth/token/revoke`, {
-        method: "POST",
-        headers: { authorization: `Bearer ${token.access_token}` },
-      });
-    } catch {
-      // A sign-in nobody uses does no harm; Dropbox lists it under connected apps.
     }
   },
 });

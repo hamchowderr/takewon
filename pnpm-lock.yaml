@@ -137,6 +137,9 @@ importers:
       convex:
         specifier: ^1.50.0
         version: 1.50.0(react@19.3.0)
+      convex-connected-accounts:
+        specifier: workspace:*
+        version: link:packages/connected-accounts
       convex-fair-queue:
         specifier: workspace:*
         version: link:packages/fair-queue

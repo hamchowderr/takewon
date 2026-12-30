@@ -1,40 +1,62 @@
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
-import { internalAction, internalMutation, internalQuery } from "../_generated/server";
-import { encryptSecret } from "../lib/crypto";
-import { takeLinkStart, requireConnection, refuseAccount } from "../lib/connections";
+import type { Doc } from "../_generated/dataModel";
 import {
-  apiBase,
-  findMine,
-  foldersOf,
-  ready,
-  redirectUri,
-  settingsUrl,
-  tokens,
-} from "../lib/dropboxApi";
+  internalAction,
+  internalMutation,
+  internalQuery,
+  type MutationCtx,
+} from "../_generated/server";
+import { requireMember } from "../lib/authz";
+import { refuseAccount, requireConnection } from "../lib/connections";
+import { accessTokenOf, authAccount, forgetAccount } from "../lib/accountTokens";
+import { apiBase, findMine, foldersOf, ready } from "../lib/dropboxApi";
 
-// Signing in.
+// Connecting: the member links their Dropbox to their own account with Better Auth
+// (lib/connectionProviders.ts), then Settings calls dropbox.attach, which puts it on the
+// team here.
 
-/** Uses up a started sign-in. Null when it is unknown or too old. */
-export const takeStart = internalMutation({
-  args: { nonce: v.string() },
-  handler: async (ctx, args) => await takeLinkStart(ctx, "dropboxLinkStarts", args.nonce),
+/** The member attaching a Dropbox they linked. Throws for someone not on the team. */
+export const linker = internalQuery({
+  args: { organizationId: v.string() },
+  handler: async (ctx, args) => (await requireMember(ctx, args.organizationId)).userId,
 });
+
+/** Puts a member's Dropbox on the team: the same Dropbox keeps its folders, another starts over. */
+async function writeConnection(
+  ctx: MutationCtx,
+  mine: Doc<"dropboxConnections"> | null,
+  args: Omit<Doc<"dropboxConnections">, "_id" | "_creationTime" | "connectedAt" | "autoImport">,
+) {
+  const same = mine?.accountId === args.accountId ? mine : null;
+  const fields = {
+    ...args,
+    connectedAt: same?.connectedAt ?? Date.now(),
+    autoImport: mine?.autoImport ?? true,
+    needsReconnect: undefined,
+  };
+  if (!mine) {
+    await ctx.db.insert("dropboxConnections", fields);
+    return;
+  }
+  if (!same) {
+    for (const folder of await foldersOf(ctx, mine._id)) await ctx.db.delete(folder._id);
+  }
+  await ctx.db.replace(mine._id, fields);
+}
 
 /** Saves a Dropbox a member connected. Returns how it went, for Settings. */
 export const saveConnection = internalMutation({
   args: {
     organizationId: v.string(),
     userId: v.string(),
+    authAccountId: v.string(),
     accountId: v.string(),
     email: v.string(),
     name: v.string(),
-    accessTokenCipher: v.string(),
-    refreshTokenCipher: v.string(),
-    expiresAt: v.number(),
     rootNamespaceId: v.optional(v.string()),
   },
-  returns: v.string(),
+  returns: v.object({ result: v.string(), replaced: v.optional(v.string()) }),
   handler: async (ctx, args) => {
     const refused = await refuseAccount(
       ctx,
@@ -44,74 +66,51 @@ export const saveConnection = internalMutation({
         .withIndex("by_account", (q) => q.eq("accountId", args.accountId))
         .take(10),
     );
-    if (refused) return refused;
+    if (refused) return { result: refused };
     const mine = await findMine(ctx, args.organizationId, args.userId);
-    // The same Dropbox signing in again keeps its folders; another one starts over.
-    const same = mine?.accountId === args.accountId ? mine : null;
-    const fields = {
-      ...args,
-      connectedAt: same?.connectedAt ?? Date.now(),
-      autoImport: mine?.autoImport ?? true,
-      needsReconnect: undefined,
-    };
-    if (mine) {
-      if (!same) {
-        for (const folder of await foldersOf(ctx, mine._id)) await ctx.db.delete(folder._id);
-      }
-      await ctx.db.replace(mine._id, fields);
-    } else {
-      await ctx.db.insert("dropboxConnections", fields);
-    }
-    return "connected";
+    await writeConnection(ctx, mine, args);
+    // The account the team signed in with before, which may now be unused.
+    const replaced =
+      mine?.authAccountId && mine.authAccountId !== args.authAccountId
+        ? mine.authAccountId
+        : undefined;
+    return { result: "connected", ...(replaced ? { replaced } : {}) };
   },
 });
 
-/** Finishes a Dropbox sign-in: trades the code for tokens, finds the account, saves it. */
-export const finishLink = internalAction({
-  args: { code: v.string(), state: v.string() },
-  returns: v.string(),
-  handler: async (ctx, args): Promise<string> => {
-    const start = await ctx.runMutation(internal.integrations.dropboxLink.takeStart, {
-      nonce: args.state,
-    });
-    if (!start) return settingsUrl("expired");
-    if (!ready()) return settingsUrl("not_ready");
-    try {
-      const token = await tokens({
-        grant_type: "authorization_code",
-        code: args.code,
-        redirect_uri: redirectUri(),
-      });
-      if (!token?.refresh_token) return settingsUrl("refused");
-      const meResponse = await fetch(`${apiBase()}/2/users/get_current_account`, {
-        method: "POST",
-        headers: { authorization: `Bearer ${token.access_token}` },
-      });
-      if (!meResponse.ok) return settingsUrl("refused");
-      const me = (await meResponse.json()) as {
-        account_id?: string;
-        email?: string;
-        name?: { display_name?: string };
-        root_info?: { root_namespace_id?: string; home_namespace_id?: string };
-      };
-      if (!me.account_id) return settingsUrl("refused");
-      const root = me.root_info?.root_namespace_id;
-      const teamSpace = root && root !== me.root_info?.home_namespace_id ? root : undefined;
-      const result = await ctx.runMutation(internal.integrations.dropboxLink.saveConnection, {
-        organizationId: start.organizationId,
-        userId: start.userId,
-        accountId: me.account_id,
-        email: me.email ?? "",
-        name: me.name?.display_name || me.email || "Dropbox",
-        accessTokenCipher: await encryptSecret(token.access_token),
-        refreshTokenCipher: await encryptSecret(token.refresh_token),
-        expiresAt: Date.now() + (token.expires_in ?? 14_400) * 1000,
-        ...(teamSpace ? { rootNamespaceId: teamSpace } : {}),
-      });
-      return settingsUrl(result);
-    } catch {
-      return settingsUrl("unreachable");
+/** Whether any team's Dropbox still signs in with this account. */
+export const accountInUse = internalQuery({
+  args: { authAccountId: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, args) =>
+    (await ctx.db
+      .query("dropboxConnections")
+      .withIndex("by_auth_account", (q) => q.eq("authAccountId", args.authAccountId))
+      .first()) !== null,
+});
+
+/**
+ * Lets go of a linked Dropbox no team uses any more: tells Dropbox the dashboard no
+ * longer needs the sign-in, and forgets the account.
+ */
+export const release = internalAction({
+  args: { authAccountId: v.string() },
+  handler: async (ctx, args) => {
+    const inUse = await ctx.runQuery(internal.integrations.dropboxLink.accountInUse, args);
+    if (inUse) return;
+    if (!(await authAccount(ctx, args.authAccountId))) return;
+    if (ready()) {
+      try {
+        const token = await accessTokenOf(ctx, args.authAccountId);
+        await fetch(`${apiBase()}/2/auth/token/revoke`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${token}` },
+        });
+      } catch {
+        // A sign-in nobody uses does no harm; Dropbox lists it under connected apps.
+      }
     }
+    await forgetAccount(ctx, args.authAccountId);
   },
 });
 
@@ -126,8 +125,6 @@ export const patchConnection = internalMutation({
   args: {
     connectionId: v.id("dropboxConnections"),
     fields: v.object({
-      accessTokenCipher: v.optional(v.string()),
-      expiresAt: v.optional(v.number()),
       needsReconnect: v.optional(v.boolean()),
       lastCheckedAt: v.optional(v.number()),
     }),

@@ -1,7 +1,7 @@
-import { describe, expect, test } from "vitest";
-import { api, internal } from "../_generated/api";
+import { describe, expect, test, vi } from "vitest";
+import { api, components, internal } from "../_generated/api";
 import { apiArg, mediaOf, pickFile, sendFolderOf } from "../lib/dropbox";
-import { addPerson, addTeam } from "../test.setup";
+import { addTeam } from "../test.setup";
 import {
   AUTH,
   tokenForms,
@@ -15,6 +15,10 @@ import {
   folder,
   setUp,
   comeBack,
+  dropboxAccounts,
+  expireTokens,
+  sessionCookie,
+  startLink,
   connect,
   runScheduled,
   notify,
@@ -51,16 +55,16 @@ describe("reading Dropbox", () => {
 });
 
 describe("connecting Dropbox", () => {
-  test("a member signs in for a refresh token, and Settings shows the account", async () => {
+  test("a member links their Dropbox for a refresh token, and Settings shows the account", async () => {
     const setup = await setUp();
-    const url = await setup.owner.as.mutation(api.integrations.dropbox.startLink, {
-      organizationId: setup.team,
-    });
-    const asked = new URL(url);
+    const started = await startLink(setup, setup.owner);
+    const asked = new URL(started.url);
     expect(asked.origin + asked.pathname).toBe(`${AUTH}/oauth2/authorize`);
     expect(asked.searchParams.get("token_access_type")).toBe("offline");
     expect(asked.searchParams.get("scope")).toContain("files.content.write");
-    expect(await comeBack(setup.t, url, "c1", JORDAN)).toBe("connected");
+    // The address registered with Dropbox stays as it was.
+    expect(asked.searchParams.get("redirect_uri")).toBe("https://site.test/dropbox/callback");
+    expect(await comeBack(setup.t, started, "c1", JORDAN)).toBe("connected");
     const shown = await setup.owner.as.query(api.integrations.dropbox.forTeam, {
       organizationId: setup.team,
     });
@@ -77,33 +81,75 @@ describe("connecting Dropbox", () => {
     });
     expect(other?.me).toBeNull();
     expect(other?.others).toEqual([{ name: "Jordan Lee", memberName: "Jordan Lee" }]);
+    // The tokens sit on the member's own account, encrypted.
+    const [linked] = await dropboxAccounts(setup.t);
+    expect(linked.userId).toBe(setup.owner.id);
+    expect(linked.accessToken).not.toContain("access-c1");
+    expect(linked.refreshToken).not.toContain("refresh-c1");
+    // It is not one of the member's sign-in accounts in Settings > Security.
+    const listed = await setup.t.fetch("/api/auth/list-accounts", {
+      method: "GET",
+      headers: { cookie: await sessionCookie(setup.owner) },
+    });
+    expect(listed.status).toBe(200);
+    expect(await listed.json()).toEqual([]);
   });
 
-  test("a sign-in that is old, reused or refused changes nothing", async () => {
+  test("a sign-in that is reused or cancelled changes nothing", async () => {
     const setup = await setUp();
-    const url = await setup.owner.as.mutation(api.integrations.dropbox.startLink, {
-      organizationId: setup.team,
-    });
-    expect(await comeBack(setup.t, url, "c1", JORDAN)).toBe("connected");
-    expect(await comeBack(setup.t, url, "c2", JORDAN)).toBe("expired");
-    const cancelled = await setup.t.fetch("/dropbox/callback?error=access_denied", {
+    const started = await startLink(setup, setup.owner);
+    expect(await comeBack(setup.t, started, "c1", JORDAN)).toBe("connected");
+    // A second use of the same sign-in finds no state left: Better Auth's error page.
+    expect(await comeBack(setup.t, started, "c2", JORDAN)).toBeNull();
+    const cancelled = await startLink(setup, setup.member);
+    const state = new URL(cancelled.url).searchParams.get("state");
+    const bounced = await setup.t.fetch(`/dropbox/callback?error=access_denied&state=${state}`, {
       method: "GET",
     });
-    expect(new URL(cancelled.headers.get("location")!).searchParams.get("dropbox")).toBe(
-      "cancelled",
+    const onward = new URL(bounced.headers.get("location")!);
+    const back = await setup.t.fetch(onward.pathname + onward.search, {
+      method: "GET",
+      headers: { cookie: cancelled.cookie },
+    });
+    expect(new URL(back.headers.get("location")!, "http://x").searchParams.get("dropbox")).toBe(
+      "refused",
     );
+    expect(await dropboxAccounts(setup.t)).toHaveLength(1);
+  });
+
+  test("nobody signs in with Dropbox: it is only linked from Settings", async () => {
+    const setup = await setUp();
+    const response = await setup.t.fetch("/api/auth/sign-in/social", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "http://localhost:3000" },
+      body: JSON.stringify({ provider: "dropbox", callbackURL: "/" }),
+    });
+    expect(response.status).toBe(400);
   });
 
   test("one Dropbox belongs to one person on one team", async () => {
     const setup = await setUp();
     expect(await connect(setup)).toBe("connected");
-    expect(await connect(setup, setup.member, JORDAN, "c2")).toBe("taken_here");
+    // Linked to someone else's account already: Better Auth refuses it.
+    expect(await connect(setup, setup.member, JORDAN, "c2")).toBe("refused");
+    // The same person, on another team: the Dropbox stays with the first team.
     const otherTeam = await addTeam(setup.t, "North Studio");
-    const stranger = await addPerson(setup.t, "Sam Wu", [otherTeam], "owner");
-    const url = await stranger.as.mutation(api.integrations.dropbox.startLink, {
-      organizationId: otherTeam,
-    });
-    expect(await comeBack(setup.t, url, "c3", JORDAN)).toBe("taken");
+    await setup.t.run((ctx) =>
+      ctx.runMutation(components.betterAuth.adapter.create, {
+        input: {
+          model: "member",
+          data: {
+            organizationId: otherTeam,
+            userId: setup.owner.id,
+            role: "owner",
+            createdAt: Date.now(),
+          },
+        },
+      }),
+    );
+    const again = await startLink(setup, setup.owner, otherTeam);
+    expect(await comeBack(setup.t, again, "c3", JORDAN)).toBe("taken");
+    expect(await dropboxAccounts(setup.t)).toHaveLength(1);
   });
 
   test("a Dropbox team account reads from the team space, so team folders show", async () => {
@@ -128,10 +174,7 @@ describe("connecting Dropbox", () => {
   test("an account Dropbox stopped accepting asks to be connected again", async () => {
     const setup = await setUp();
     await connect(setup);
-    await setup.t.run(async (ctx) => {
-      const row = await ctx.db.query("dropboxConnections").first();
-      await ctx.db.patch(row!._id, { expiresAt: Date.now() });
-    });
+    await expireTokens(setup.t);
     setRefuseRefresh(true);
     await expect(
       setup.owner.as.action(api.integrations.dropboxFolders.browse, {
@@ -145,19 +188,32 @@ describe("connecting Dropbox", () => {
     expect(shown?.me?.needsReconnect).toBe(true);
   });
 
-  test("an access token running low is renewed with the kept refresh token", async () => {
+  test("an access token running low is renewed once, however many calls need it", async () => {
     const setup = await setUp();
     await connect(setup);
-    await setup.t.run(async (ctx) => {
-      const row = await ctx.db.query("dropboxConnections").first();
-      await ctx.db.patch(row!._id, { expiresAt: Date.now() });
-    });
-    await setup.owner.as.action(api.integrations.dropboxFolders.browse, {
+    await expireTokens(setup.t);
+    // The call that waits for the renewal looks again after a short pause.
+    vi.useRealTimers();
+    const browse = () =>
+      setup.owner.as.action(api.integrations.dropboxFolders.browse, {
+        organizationId: setup.team,
+        path: "",
+      });
+    await Promise.all([browse(), browse()]);
+    const renewals = tokenForms.filter((form) => form.get("grant_type") === "refresh_token");
+    expect(renewals).toHaveLength(1);
+    expect(renewals[0].get("refresh_token")).toBe("refresh-c1");
+  });
+
+  test("disconnecting tells Dropbox and forgets the linked account", async () => {
+    const setup = await setUp();
+    await connect(setup);
+    await setup.owner.as.mutation(api.integrations.dropbox.disconnect, {
       organizationId: setup.team,
-      path: "",
     });
-    const renewal = tokenForms.find((form) => form.get("grant_type") === "refresh_token");
-    expect(renewal?.get("refresh_token")).toBe("refresh-c1");
+    await runScheduled(setup.t);
+    expect(rpcCalls.some((one) => one.path === "auth/token/revoke")).toBe(true);
+    expect(await dropboxAccounts(setup.t)).toHaveLength(0);
   });
 });
 

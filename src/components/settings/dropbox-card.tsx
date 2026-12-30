@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
 import { useActiveTeam } from "@/lib/team-context";
+import { linkAccount } from "@/lib/link-account";
 import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
 import { filesTabs } from "./files-tabs";
@@ -21,8 +22,6 @@ import { AlsoConnected, ConnectedAs, SignInLost, SwitchRow } from "./connection-
 /** What Settings says when Dropbox sends someone back, by the result in the address. */
 const DROPBOX_RESULTS: SignInResults = {
   connected: { ok: true, text: "Your Dropbox is connected. Tick the folders to bring in." },
-  cancelled: { ok: false, text: "Nothing changed: Dropbox was closed before it finished." },
-  expired: { ok: false, text: "That took too long. Press the button again." },
   taken: { ok: false, text: "That Dropbox is already connected to another team." },
   taken_here: {
     ok: false,
@@ -42,13 +41,14 @@ const DROPBOX_RESULTS: SignInResults = {
 export function DropboxCard() {
   const team = useActiveTeam();
   const box = useQuery(api.integrations.dropbox.forTeam, { organizationId: team.id });
-  const startLink = useMutation(api.integrations.dropbox.startLink);
+  const attach = useAction(api.integrations.dropbox.attach);
   const disconnect = useMutation(api.integrations.dropbox.disconnect);
   const setAutoImport = useMutation(api.integrations.dropbox.setAutoImport);
   const sendAgain = useMutation(api.integrations.dropbox.sendAgain);
   const { busy, run, openSignIn } = useCardActions();
 
-  useSignInResult("dropbox", DROPBOX_RESULTS);
+  const attachHere = useCallback(() => attach({ organizationId: team.id }), [attach, team.id]);
+  useSignInResult("dropbox", DROPBOX_RESULTS, attachHere);
 
   if (box === undefined) return <Skeleton className="h-40 rounded-xl" />;
   if (box === null) return null;
@@ -56,7 +56,7 @@ export function DropboxCard() {
   function connect() {
     return openSignIn(
       "connect",
-      () => startLink({ organizationId: team.id }),
+      () => linkAccount("dropbox", "/settings/integrations/dropbox", "dropbox"),
       "Dropbox could not be opened. Try again.",
     );
   }

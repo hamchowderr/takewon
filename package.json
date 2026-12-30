@@ -63,6 +63,7 @@
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",
     "convex": "^1.50.0",
+    "convex-connected-accounts": "workspace:*",
     "convex-fair-queue": "workspace:*",
     "convex-helpers": "^0.1.136",
     "convex-support-tickets": "workspace:*",

@@ -2,6 +2,7 @@
 import presence from "@convex-dev/presence/test";
 import rateLimiter from "@convex-dev/rate-limiter/test";
 import workpool from "@convex-dev/workpool/test";
+import connectedAccounts from "convex-connected-accounts/test";
 import fairQueue from "convex-fair-queue/test";
 import supportTickets from "convex-support-tickets/test";
 import { convexTest } from "convex-test";
@@ -23,6 +24,7 @@ export function backend() {
   process.env.CONVEX_SITE_URL ??= "https://dash.example";
   const t = convexTest(schema, modules);
   t.registerComponent("betterAuth", authSchema, authModules);
+  connectedAccounts.register(t);
   presence.register(t, "presence");
   rateLimiter.register(t, "rateLimiter");
   supportTickets.register(t, "supportTickets");

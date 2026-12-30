@@ -1,0 +1,18 @@
+import { authClient } from "@/lib/auth-client";
+
+/**
+ * Where a service's sign-in starts when a member connects it from Settings: Better Auth
+ * links the account to the member (convex/lib/connectionProviders.ts) and sends them back
+ * to `page` with `?<param>=linked`, or `=refused` when it did not finish. The card then
+ * puts the linked account on the team (see useSignInResult's `attach`).
+ */
+export async function linkAccount(provider: "dropbox", page: string, param: string) {
+  const { data, error } = await authClient.linkSocial({
+    provider,
+    callbackURL: `${page}?${param}=linked`,
+    errorCallbackURL: `${page}?${param}=refused`,
+    disableRedirect: true,
+  });
+  if (error || !data?.url) throw new Error(error?.message ?? "No sign-in address came back.");
+  return data.url;
+}

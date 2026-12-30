@@ -14,7 +14,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { betterAuth, type BetterAuthOptions } from "better-auth/minimal";
 import { cimd } from "@better-auth/cimd";
 import { mcp } from "@better-auth/mcp";
-import { jwt, organization } from "better-auth/plugins";
+import { genericOAuth, jwt, organization } from "better-auth/plugins";
 import { components, internal } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
 import { query } from "./_generated/server";
@@ -22,6 +22,12 @@ import authConfig from "./auth.config";
 import { networkKey } from "./lib/clientIp";
 import { getEdition } from "./lib/edition";
 import { requireEmailVerification, socialProviders } from "./lib/signInOptions";
+import {
+  connectionAccounts,
+  connectionProviders,
+  refuseConnectionSignIn,
+  withoutConnections,
+} from "./lib/connectionProviders";
 import { isThrowawayEmail } from "./lib/emailKey";
 import { emailBranding } from "./lib/emailBranding";
 import { membersPerTeamLimit, refusal, type Plan, planFor, teamsPerUserReached } from "./lib/plan";
@@ -208,6 +214,8 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
     },
     // Sign in with Google, offered only once its keys are set (see socialProviders()).
     socialProviders: socialProviders(),
+    // Linked accounts: how connected services join a member's account.
+    account: connectionAccounts,
     user: {
       // Deleting your own account (Settings > Account). Better Auth asks for the password,
       // or a recent sign-in for an account without one. Its teams are dealt with first
@@ -247,6 +255,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
       // dashboard can't flood someone's inbox. The network comes from the signed address
       // the dashboard adds (lib/clientIp.ts), which a caller can't make up.
       before: createAuthMiddleware(async (hook) => {
+        refuseConnectionSignIn(hook.path, hook.body);
         // A token swap that names no resource is for the MCP server (lib/agentSignIn.ts).
         const resource = defaultTokenResource(hook.path, hook.body);
         if (resource) return { context: { body: { ...hook.body, ...resource } } };
@@ -263,6 +272,8 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
       }),
       // A changed password gets the same "was this you?" note a reset does.
       after: createAuthMiddleware(async (hook) => {
+        const listed = withoutConnections(hook.path, hook.context.returned);
+        if (listed) return hook.json(listed);
         if (hook.path !== "/change-password") return;
         const user = hook.context.session?.user;
         if (!user || hook.context.returned instanceof Error) return;
@@ -330,6 +341,9 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
       },
     },
     plugins: [
+      // The services members connect from Settings, linked to their account and never
+      // signed in with (lib/connectionProviders.ts).
+      genericOAuth({ config: connectionProviders() }),
       // Teams: organizations, members, invitations and roles (owner, admin, member).
       organization({
         // Community copies: one person per team and one team per person (convex/lib/plan.ts).
