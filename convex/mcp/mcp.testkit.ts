@@ -65,6 +65,48 @@ export async function setUp() {
 }
 
 let next = 1;
+
+/**
+ * A JSON-RPC answer from its HTTP body: plain JSON, or the one message of a Server-Sent
+ * Events stream, which the SDK sends to 2025-era clients.
+ */
+export async function answerOf(response: Response) {
+  const text = await response.text();
+  if (!text) return null;
+  if (!(response.headers.get("content-type") ?? "").includes("text/event-stream")) {
+    return JSON.parse(text);
+  }
+  const data = text
+    .split("\n")
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).trim())
+    .filter(Boolean);
+  return data.length ? JSON.parse(data[data.length - 1]) : null;
+}
+
+/** The body field each method repeats in the Mcp-Name header. */
+const NAMED_BY: Record<string, string> = {
+  "tools/call": "name",
+  "prompts/get": "name",
+  "resources/read": "uri",
+  "tasks/get": "taskId",
+  "tasks/update": "taskId",
+  "tasks/cancel": "taskId",
+  "events/poll": "name",
+  "events/stream": "name",
+  "events/subscribe": "name",
+  "events/unsubscribe": "name",
+};
+
+/** The headers a 2026-07-28 client repeats from the body, for proxies (SEP-2243). */
+function modernHeaders(method: string, params: Record<string, unknown>) {
+  const name = params[NAMED_BY[method] ?? ""];
+  return {
+    "mcp-protocol-version": "2026-07-28",
+    "mcp-method": method,
+    ...(typeof name === "string" ? { "mcp-name": name } : {}),
+  };
+}
 export async function rpc(t: Backend, key: string | null, method: string, params?: unknown) {
   const response = await t.fetch("/mcp", {
     method: "POST",
@@ -75,8 +117,7 @@ export async function rpc(t: Backend, key: string | null, method: string, params
     },
     body: JSON.stringify({ jsonrpc: "2.0", id: next++, method, params }),
   });
-  const text = await response.text();
-  return { status: response.status, body: text ? JSON.parse(text) : null };
+  return { status: response.status, body: await answerOf(response) };
 }
 
 export const MODERN_META = {
@@ -101,8 +142,7 @@ export async function modern(
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
       authorization: `Bearer ${key}`,
-      "mcp-protocol-version": "2026-07-28",
-      "mcp-method": method,
+      ...modernHeaders(method, params),
       ...headers,
     },
     body: JSON.stringify({
@@ -112,7 +152,7 @@ export async function modern(
       params: { ...params, _meta: MODERN_META },
     }),
   });
-  return { status: response.status, body: await response.json() };
+  return { status: response.status, body: await answerOf(response) };
 }
 
 export async function call(
@@ -153,8 +193,7 @@ export async function asClient(
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
       authorization: `Bearer ${key}`,
-      "mcp-protocol-version": "2026-07-28",
-      "mcp-method": method,
+      ...modernHeaders(method, params),
     },
     body: JSON.stringify({
       jsonrpc: "2.0",
@@ -169,5 +208,5 @@ export async function asClient(
       },
     }),
   });
-  return { status: response.status, body: await response.json() };
+  return { status: response.status, body: await answerOf(response) };
 }
