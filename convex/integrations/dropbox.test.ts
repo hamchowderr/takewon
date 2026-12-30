@@ -26,7 +26,14 @@ import {
   imports,
   setRefuseRefresh,
   setPending,
+  type SetUp,
 } from "./dropbox.testkit";
+
+const browseRoot = (setup: SetUp) =>
+  setup.owner.as.action(api.integrations.dropboxFolders.browse, {
+    organizationId: setup.team,
+    path: "",
+  });
 
 describe("reading Dropbox", () => {
   test("videos, sounds and pictures come in; documents and folders do not", () => {
@@ -218,6 +225,42 @@ describe("connecting Dropbox", () => {
     expect(shown?.me?.needsReconnect).toBeFalsy();
     setRefuseRefresh(false);
     await expect(browse()).resolves.toBeDefined();
+  });
+
+  test("a renewal refused for the app's own key keeps the sign-in", async () => {
+    // invalid_client means takewon's app key is wrong: connecting again would not fix it.
+    const setup = await setUp();
+    await connect(setup);
+    await expireTokens(setup.t);
+    setRefuseRefresh({ status: 401, error: "invalid_client" });
+    await expect(browseRoot(setup)).rejects.toThrow(/could not be reached/);
+    const shown = await setup.owner.as.query(api.integrations.dropbox.forTeam, {
+      organizationId: setup.team,
+    });
+    expect(shown?.me?.needsReconnect).toBeFalsy();
+  });
+
+  test("a renewal Dropbox never answers is given up on before the lease runs out", async () => {
+    const setup = await setUp();
+    await connect(setup);
+    await expireTokens(setup.t);
+    setRefuseRefresh("hang");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const outcome = expect(browseRoot(setup)).rejects.toThrow(/could not be reached/);
+      // Once Dropbox has been asked, its answer is waited for 20 seconds, then given up on.
+      while (!tokenForms.some((form) => form.get("grant_type") === "refresh_token")) {
+        await new Promise((done) => setImmediate(done));
+      }
+      await vi.advanceTimersByTimeAsync(20_001);
+      await outcome;
+    } finally {
+      vi.useRealTimers();
+    }
+    const shown = await setup.owner.as.query(api.integrations.dropbox.forTeam, {
+      organizationId: setup.team,
+    });
+    expect(shown?.me?.needsReconnect).toBeFalsy();
   });
 
   test("an access token running low is renewed once, however many calls need it", async () => {
