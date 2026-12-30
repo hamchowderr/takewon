@@ -7,7 +7,7 @@ const env = vi.hoisted(() => ({
   AGENT_CONVEX_SECRET: undefined as string | undefined,
 }));
 vi.mock("../../src/lib/env", () => ({ env }));
-import { postToDashboard } from "../../src/mastra/takewon/dashboard-site";
+import { askDashboard, postToDashboard } from "../../src/mastra/takewon/dashboard-site";
 
 /**
  * Every call this server makes to the dashboard's backend: signed for the dashboard,
@@ -57,5 +57,33 @@ describe("a call to the dashboard", () => {
     vi.stubGlobal("fetch", async () => new Response("none", { status: 404 }));
     expect(await postToDashboard("/x", {}, "[test] failed", { notFoundIsNull: true })).toBeNull();
     expect(logged).not.toHaveBeenCalled();
+  });
+});
+
+// dash-okrp.10: callers that must tell "the team has none" from "could not ask".
+describe("askDashboard", () => {
+  it("tells a 404 apart from a dashboard that could not answer", async () => {
+    vi.stubGlobal("fetch", async () => new Response("none", { status: 404 }));
+    expect(await askDashboard("/x", {})).toEqual({ kind: "not-found" });
+
+    vi.stubGlobal("fetch", async () => new Response("no", { status: 502 }));
+    expect((await askDashboard("/x", {})).kind).toBe("unavailable");
+
+    vi.stubGlobal("fetch", async () => {
+      throw new TypeError("fetch failed");
+    });
+    expect((await askDashboard("/x", {})).kind).toBe("unavailable");
+
+    vi.stubGlobal("fetch", async () => Response.json({ key: "k" }));
+    expect(await askDashboard("/x", {})).toEqual({ kind: "ok", body: { key: "k" } });
+  });
+
+  it("gives up after the caller's own time limit", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    vi.stubGlobal("fetch", async () => Response.json({}));
+    await askDashboard("/x", {}, { timeoutMs: 30_000 });
+    expect(timeout).toHaveBeenCalledWith(30_000);
+    await askDashboard("/x", {});
+    expect(timeout).toHaveBeenLastCalledWith(15_000);
   });
 });

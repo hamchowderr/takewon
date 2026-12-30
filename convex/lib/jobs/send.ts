@@ -7,6 +7,7 @@ import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 import { type ActionCtx, type MutationCtx } from "../../_generated/server";
 import { decryptSecret } from "../crypto";
+import { stopOnToolkit } from "./stop";
 
 import { googleMeetDownloadHeaders } from "../googleMeetApp/tokens";
 
@@ -94,7 +95,7 @@ export async function withVideoCookies(
  * A library file's transcript that has run past its limit for the video's length
  * (transcriptLimitMs) is stopped, even while the toolkit still says it is running: a slow
  * or busy server once kept a 64-minute video "running" for four hours. Returns whether it
- * was stopped.
+ * was stopped. The toolkit is asked to cancel it too, so its worker is free for other jobs.
  */
 export async function stopSlowTranscript(
   ctx: MutationCtx,
@@ -109,6 +110,7 @@ export async function stopSlowTranscript(
   const item = await ctx.db.get(job.libraryItemId);
   const duration = item?.details?.duration ?? null;
   if (now - since < transcriptLimitMs(duration)) return false;
+  await stopOnToolkit(ctx, job);
   await ctx.scheduler.runAfter(0, internal.automations.jobs.finish, {
     jobId: job._id,
     ok: false,

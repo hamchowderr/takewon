@@ -11,6 +11,7 @@ import { internal } from "../_generated/api";
 import { internalAction, internalMutation, internalQuery } from "../_generated/server";
 import { emailKey, isThrowawayEmail } from "../lib/emailKey";
 import { limiter, waitLabel } from "../lib/limits";
+import { queueEmail } from "../lib/emailQueue";
 
 /**
  * takewon's own backend as the licence service: a paid Business invoice gets one signed
@@ -99,7 +100,7 @@ export const record = internalMutation({
       .unique();
     if (existing) return { created: false };
     const id = await ctx.db.insert("issuedLicences", { ...args, issuedAt: Date.now() });
-    await ctx.scheduler.runAfter(0, internal.team.email.sendLicenceKey, { licenceId: id });
+    await queueEmail(ctx, internal.team.email.sendLicenceKey, { licenceId: id });
     return { created: true };
   },
 });
@@ -178,7 +179,7 @@ export const register = internalMutation({
       .first();
     if (existing) {
       await ctx.db.patch(existing._id, { copyUrl, copyId, emailedAt: undefined });
-      await ctx.scheduler.runAfter(0, internal.team.email.sendLicenceKey, {
+      await queueEmail(ctx, internal.team.email.sendLicenceKey, {
         licenceId: existing._id,
       });
       return { outcome: "sent" };
@@ -196,7 +197,7 @@ export const register = internalMutation({
       copyUrl,
       issuedAt,
     });
-    await ctx.scheduler.runAfter(0, internal.team.email.sendLicenceKey, { licenceId: id });
+    await queueEmail(ctx, internal.team.email.sendLicenceKey, { licenceId: id });
     return { outcome: "sent" };
   },
 });

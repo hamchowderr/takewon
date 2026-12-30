@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, components } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { plainFromTeams } from "./microsoftTeamsReview";
-import { addPerson, addTeam, backend } from "../test.setup";
+import { addPerson, addTeam, backend, licensedCopy } from "../test.setup";
+
+// Client review, approvals and teammates are paid features on a self-hosted copy.
+licensedCopy();
 
 // Review activity in the team's Microsoft Teams channel, the way Slack has it: new reviews,
 // client feedback and mentions are posted to the channel the team picked, each comment

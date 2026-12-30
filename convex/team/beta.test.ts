@@ -4,6 +4,9 @@ import { api, internal } from "../_generated/api";
 import { CHECK_IN_AFTER_MS, metAtEvent } from "./beta";
 import { hasBetaSecret, readBetaSignUp } from "../lib/betaSignUp";
 import { addPerson, backend } from "../test.setup";
+import { watchQueuedEmails } from "../lib/emailQueue.testkit";
+
+const queuedEmails = watchQueuedEmails();
 
 // The beta: the website's form lands here, the operator invites, and the row turns
 // joined when that address makes an account.
@@ -26,8 +29,7 @@ const SIGN_UP = {
 
 const testers = (t: ReturnType<typeof backend>) =>
   t.run((ctx) => ctx.db.query("betaTesters").collect());
-const booked = (t: ReturnType<typeof backend>) =>
-  t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+const booked = (_t: ReturnType<typeof backend>) => Promise.resolve(queuedEmails());
 
 describe("a sign-up from the website", () => {
   test("is kept with every answer, waiting for an invite", async () => {

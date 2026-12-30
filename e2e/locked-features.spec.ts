@@ -1,8 +1,9 @@
 import { execSync } from "node:child_process";
 
+import vectors from "../packages/license/test/vectors.json";
 import { type Browser, expect, type Page, test } from "./test";
 
-// A Community copy with gates on, in a real browser against a real backend: a paid
+// A Community copy (self-hosted, no licence key), in a real browser against a real backend: a paid
 // control stays in view, disabled, with one line naming the feature and where to get a
 // key; the copy's owner gets links, and the Plan & Usage page says Community.
 
@@ -56,11 +57,12 @@ test.beforeAll(async ({ browser }) => {
     { stdio: "pipe" },
   );
   env("OPERATOR_EMAILS", OWNER);
-  env("LICENSE_GATES", "on");
+  // The test backend runs with a paid key (e2e/global-setup.ts); without one it is Community.
+  env("TAKEWON_LICENSE_KEY");
 });
 
 test.afterAll(async () => {
-  env("LICENSE_GATES");
+  env("TAKEWON_LICENSE_KEY", vectors.keys.paid.key);
   env("OPERATOR_EMAILS");
   await page?.context().close();
 });

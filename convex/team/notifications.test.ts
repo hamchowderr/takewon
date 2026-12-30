@@ -4,6 +4,9 @@ import type { Id } from "../_generated/dataModel";
 import { notify } from "../lib/alerts";
 import { alertHref, digestDue, hourIn, wants } from "../lib/notifications";
 import { addPerson, addTeam, backend } from "../test.setup";
+import { watchQueuedEmails } from "../lib/emailQueue.testkit";
+
+const queuedEmails = watchQueuedEmails();
 
 type Backend = ReturnType<typeof backend>;
 
@@ -310,7 +313,5 @@ describe("the rules", () => {
 });
 
 async function digestsBooked(t: Backend) {
-  return (await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect())).filter(
-    (job) => job.name === "team/email:sendDigest",
-  );
+  return queuedEmails().filter((job) => job.name === "team/email:sendDigest");
 }

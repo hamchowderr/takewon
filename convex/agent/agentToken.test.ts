@@ -1,3 +1,4 @@
+import { jwtVerify, SignJWT, UnsecuredJWT } from "jose";
 import { afterEach, describe, expect, it } from "vitest";
 import { agentCallSecret, DASHBOARD_AUDIENCE, fromAgent } from "../lib/agentToken";
 import { AGENT_AUDIENCE, signAgentToken } from "./reviewAgent";
@@ -11,27 +12,21 @@ import { AGENT_AUDIENCE, signAgentToken } from "./reviewAgent";
 const OLD = "w".repeat(40);
 const NEW = "a".repeat(40);
 
-function b64(value: string | Uint8Array) {
-  const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
-  let text = "";
-  for (const byte of bytes) text += String.fromCharCode(byte);
-  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function token(
+  secret: string,
+  claims: Record<string, unknown>,
+  alg: "HS256" | "HS512" = "HS256",
+) {
+  const iat = Math.floor(Date.now() / 1000);
+  return await new SignJWT({ sub: "agent-server", iat, exp: iat + 300, ...claims })
+    .setProtectedHeader({ alg, typ: "JWT" })
+    .sign(new TextEncoder().encode(secret));
 }
 
-async function token(secret: string, claims: Record<string, unknown>) {
+/** An unsigned token ("alg": "none"), which must never be taken. */
+function unsigned(claims: Record<string, unknown>) {
   const iat = Math.floor(Date.now() / 1000);
-  const body = `${b64(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b64(
-    JSON.stringify({ sub: "agent-server", iat, exp: iat + 300, ...claims }),
-  )}`;
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
-  return `${body}.${b64(new Uint8Array(signature))}`;
+  return new UnsecuredJWT({ sub: "agent-server", iat, exp: iat + 300, ...claims }).encode();
 }
 
 const asked = (bearer: string) =>
@@ -57,6 +52,13 @@ describe("tokens from the agent server", () => {
     expect(await fromAgent(asked(await signAgentToken(OLD, "someone")))).toBe(false);
   });
 
+  it("refuses a token signed with another algorithm, or not signed at all", async () => {
+    process.env.MASTRA_JWT_SECRET = OLD;
+    const aud = DASHBOARD_AUDIENCE;
+    expect(await fromAgent(asked(await token(OLD, { aud }, "HS512")))).toBe(false);
+    expect(await fromAgent(asked(unsigned({ aud })))).toBe(false);
+  });
+
   it("uses AGENT_CONVEX_SECRET once it is set, so the web app's secret stops working here", async () => {
     process.env.MASTRA_JWT_SECRET = OLD;
     process.env.AGENT_CONVEX_SECRET = NEW;
@@ -66,8 +68,11 @@ describe("tokens from the agent server", () => {
   });
 
   it("signs tokens for the agent with the agent's audience", async () => {
-    const [, body] = (await signAgentToken(OLD, "someone")).split(".");
-    const claims = JSON.parse(atob(body.replace(/-/g, "+").replace(/_/g, "/")));
-    expect(claims.aud).toBe(AGENT_AUDIENCE);
+    const { payload } = await jwtVerify(
+      await signAgentToken(OLD, "someone"),
+      new TextEncoder().encode(OLD),
+      { algorithms: ["HS256"], audience: AGENT_AUDIENCE },
+    );
+    expect(payload.sub).toBe("someone");
   });
 });

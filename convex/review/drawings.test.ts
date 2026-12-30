@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { api } from "../_generated/api";
-import { addPerson, addTeam, backend } from "../test.setup";
+import { addPerson, addTeam, backend, licensedCopy } from "../test.setup";
+
+// Client review, approvals and teammates are paid features on a self-hosted copy.
+licensedCopy();
 
 const CLIP = "https://files.example/opening_hello.mp4";
 const BOX = { tool: "box" as const, color: "red" as const, points: [0.1, 0.2, 0.5, 0.6] };

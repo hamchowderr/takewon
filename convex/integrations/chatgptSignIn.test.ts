@@ -73,6 +73,14 @@ describe("signInFrom", () => {
     });
   });
 
+  it("reads an email outside ASCII, and refuses an ID token that is not a JWT", () => {
+    const named = { ...body, id_token: idToken({ email: "zoë@example.com" }) };
+    expect(signInFrom(true, named, expected).email).toBe("zoë@example.com");
+    expect(message(() => signInFrom(true, { ...body, id_token: "not-a-token" }, expected))).toMatch(
+      /could not be checked/,
+    );
+  });
+
   it("refuses each missing part with its own message", () => {
     expect(message(() => signInFrom(false, body, expected))).toMatch(/didn't accept/);
     expect(message(() => signInFrom(true, { ...body, scope: "openid" }, expected))).toMatch(

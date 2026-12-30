@@ -11,6 +11,7 @@ import {
 import { preferenceOf, wants } from "../lib/notifications";
 import { enqueueJob, pump } from "../lib/queue";
 import { trialsOn } from "../lib/trial";
+import { queueEmail } from "../lib/emailQueue";
 
 // The emails that follow a free trial between the welcome and the reminders that it ends
 // (trial.ts): each one gives a single next step toward a first finished clip, and is only
@@ -53,7 +54,12 @@ export async function bookTips(
   endsAt: number,
 ) {
   for (const { tip: which, at } of tipTimes(startedAt, endsAt)) {
-    await ctx.scheduler.runAt(at, internal.team.email.sendTrialTip, { organizationId, tip: which });
+    await queueEmail(
+      ctx,
+      internal.team.email.sendTrialTip,
+      { organizationId, tip: which },
+      { runAt: at },
+    );
   }
 }
 
@@ -137,7 +143,7 @@ export async function clipsReady(
     }
   }
   if (jobIds.length === 0) {
-    await ctx.scheduler.runAfter(0, internal.team.email.sendTrialTip, {
+    await queueEmail(ctx, internal.team.email.sendTrialTip, {
       organizationId,
       tip: "clips_ready",
       runId,
@@ -166,7 +172,7 @@ async function sendWithPreviews(ctx: MutationCtx, previewId: Id<"tipPreviews">) 
     if (gif) previews.push(gif);
   }
   await ctx.db.patch(previewId, { status: "sent" });
-  await ctx.scheduler.runAfter(0, internal.team.email.sendTrialTip, {
+  await queueEmail(ctx, internal.team.email.sendTrialTip, {
     organizationId: waiting.organizationId,
     tip: "clips_ready",
     runId: waiting.runId,

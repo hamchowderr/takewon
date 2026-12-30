@@ -1,4 +1,5 @@
 import { getEdition } from "../edition";
+import { decodeJwt } from "jose";
 
 /** What a Teams link sign-in asks for: only who you are and your organization. */
 export const TEAMS_SIGN_IN_SCOPES = "openid profile User.Read";
@@ -70,13 +71,10 @@ export function teamsInstall():
 
 /** The organization ("tid") a Microsoft id token names, read from its middle part. */
 export function tenantOfIdToken(idToken: string | undefined): string | null {
-  const middle = idToken?.split(".")[1];
-  if (!middle) return null;
+  if (!idToken) return null;
   try {
-    const claims = JSON.parse(atob(middle.replace(/-/g, "+").replace(/_/g, "/"))) as {
-      tid?: unknown;
-    };
-    return typeof claims.tid === "string" ? claims.tid : null;
+    const { tid } = decodeJwt(idToken);
+    return typeof tid === "string" ? tid : null;
   } catch {
     return null;
   }

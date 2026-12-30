@@ -4,6 +4,8 @@
 // the sign-in address, reading back the address OpenAI sends the person to, checking the
 // ID token, and which models the plan offers. convex/integrations/chatgptPlan.ts does the calls.
 
+import { decodeJwt, type JWTPayload } from "jose";
+
 /** What OpenAI calls the app on its consent screen. */
 export const APP_NAME = "takewon";
 
@@ -128,13 +130,10 @@ export function readCallback(pasted: string): Callback {
   return { kind: "code", code, state, clientId: clientId || null };
 }
 
-function decodePart(part: string): Record<string, unknown> | null {
+/** The ID token's claims, unchecked (readIdToken checks the ones that matter). */
+function claimsOf(idToken: string): JWTPayload | null {
   try {
-    const padded = part.replace(/-/g, "+").replace(/_/g, "/");
-    const text = atob(padded + "=".repeat((4 - (padded.length % 4)) % 4));
-    const bytes = Uint8Array.from(text, (char) => char.charCodeAt(0));
-    const value = JSON.parse(new TextDecoder().decode(bytes));
-    return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+    return decodeJwt(idToken);
   } catch {
     return null;
   }
@@ -149,7 +148,7 @@ export function readIdToken(
   idToken: string,
   expected: { clientId: string; nonce: string; now?: number },
 ): { email: string | null; subject: string } | null {
-  const claims = decodePart(idToken.split(".")[1] ?? "");
+  const claims = claimsOf(idToken);
   if (!claims) return null;
   const now = Math.floor((expected.now ?? Date.now()) / 1000);
   const audience = Array.isArray(claims.aud) ? claims.aud : [claims.aud];

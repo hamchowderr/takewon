@@ -6,7 +6,7 @@ import { env } from "../../lib/env";
 import { TURN_USER_KEY } from "../lib/turn-user";
 import { rememberSession } from "./session-store";
 import { LONG_CACHE_KEY } from "../lib/cost";
-import { convexSiteUrl, dashboardSecret, signForDashboard } from "./dashboard-site";
+import { convexSiteUrl, dashboardSecret } from "./dashboard-site";
 import { postToDashboard } from "./dashboard-site";
 import { plainToolCards } from "./tool-cards";
 
@@ -50,8 +50,6 @@ export type SlackPerson =
   // The dashboard says no to this reply: the trial is over, the team or person is
   // blocked, or they have sent a great many messages. `message` is what to tell them.
   | { ok: false; reason: "refused"; email: null; message: string };
-
-export { convexSiteUrl, dashboardSecret, signForDashboard };
 
 type Ask = <T>(path: string, body: Record<string, string>) => Promise<T | null>;
 

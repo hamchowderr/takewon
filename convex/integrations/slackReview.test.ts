@@ -11,6 +11,10 @@ import {
   setSlowFor,
   setDownFor,
 } from "./slackReview.testkit";
+import { licensedCopy } from "../test.setup";
+
+// Client review, approvals and teammates are paid features on a self-hosted copy.
+licensedCopy();
 
 describe("picking the channel review activity goes to", () => {
   test("an owner picks a public channel, the app joins it, and everyone sees where it goes", async () => {

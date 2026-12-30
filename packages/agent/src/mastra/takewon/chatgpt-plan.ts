@@ -2,7 +2,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import type { RequestContext } from "@mastra/core/request-context";
 import { env } from "../../lib/env";
 import { TURN_USER_KEY } from "../lib/turn-user";
-import { convexSiteUrl, dashboardSecret, signForDashboard } from "./dashboard-site";
+import { askDashboard } from "./dashboard-site";
 import { sessionOf } from "./session-store";
 
 /**
@@ -33,27 +33,16 @@ type Read = (organizationId: string) => Promise<string | null | undefined>;
 
 /** The team's access token from the dashboard: null when it has none, undefined when unknown. */
 const readFromDashboard: Read = async (organizationId) => {
-  const site = convexSiteUrl();
-  const secret = dashboardSecret();
-  if (!site || !secret) return undefined;
-  try {
-    const response = await fetch(`${site}/agent/chatgpt-plan`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${await signForDashboard(secret)}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ organizationId }),
-      // A refresh with OpenAI may happen on the way.
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (response.status === 404) return null;
-    if (!response.ok) return undefined;
-    const body = (await response.json()) as { accessToken?: unknown };
-    return typeof body.accessToken === "string" && body.accessToken ? body.accessToken : null;
-  } catch {
-    return undefined;
-  }
+  // A refresh with OpenAI may happen on the way.
+  const answer = await askDashboard<{ accessToken?: unknown }>(
+    "/agent/chatgpt-plan",
+    { organizationId },
+    { timeoutMs: 30_000 },
+  );
+  if (answer.kind === "not-found") return null;
+  if (answer.kind === "unavailable") return undefined;
+  const { accessToken } = answer.body;
+  return typeof accessToken === "string" && accessToken ? accessToken : null;
 };
 
 let read: Read = readFromDashboard;

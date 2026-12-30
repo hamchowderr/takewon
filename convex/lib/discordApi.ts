@@ -2,6 +2,8 @@
 // editing them once an approval is decided. DISCORD_BOT_TOKEN is the same bot the agent
 // server runs; DISCORD_API_URL points these at a stand-in Discord in tests.
 
+import { fetchRetryingOn429 } from "./retryAfter";
+
 function discordApi(): string {
   return (process.env.DISCORD_API_URL ?? "https://discord.com/api/v10").replace(/\/+$/, "");
 }
@@ -19,12 +21,14 @@ async function call(
   const token = process.env.DISCORD_BOT_TOKEN;
   if (!token) return null;
   try {
-    const response = await fetch(`${discordApi()}${path}`, {
-      method,
-      headers: { authorization: `Bot ${token}`, "content-type": "application/json" },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      signal: AbortSignal.timeout(15_000),
-    });
+    const response = await fetchRetryingOn429(() =>
+      fetch(`${discordApi()}${path}`, {
+        method,
+        headers: { authorization: `Bot ${token}`, "content-type": "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        signal: AbortSignal.timeout(15_000),
+      }),
+    );
     if (!response.ok) return null;
     return (await response.json()) as Record<string, unknown>;
   } catch {
@@ -160,9 +164,8 @@ export async function postAsWebhook(
   const query = new URLSearchParams({ wait: "true" });
   if (message.threadId) query.set("thread_id", message.threadId);
   try {
-    const response = await fetch(
-      `${discordApi()}/webhooks/${webhook.id}/${webhook.token}?${query.toString()}`,
-      {
+    const response = await fetchRetryingOn429(() =>
+      fetch(`${discordApi()}/webhooks/${webhook.id}/${webhook.token}?${query.toString()}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -175,7 +178,7 @@ export async function postAsWebhook(
           allowed_mentions: { parse: [], users: message.mention ?? [] },
         }),
         signal: AbortSignal.timeout(15_000),
-      },
+      }),
     );
     if (!response.ok) return null;
     const sent = (await response.json()) as { id?: unknown };
