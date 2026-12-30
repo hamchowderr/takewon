@@ -13,7 +13,8 @@ import { decryptSecret } from "../lib/crypto";
 import { GOOGLE_DRIVE_SCOPES } from "../lib/googleDrive";
 import { GOOGLE_MEET_SCOPES } from "../lib/googleMeet";
 import { DROPBOX_SCOPES } from "../lib/linkProviders/dropbox";
-import { DROPBOX, GOOGLE_WORKSPACE } from "../lib/linkProviders/shared";
+import { DROPBOX, GOOGLE_WORKSPACE, MICROSOFT } from "../lib/linkProviders/shared";
+import { ONEDRIVE_SCOPES, scopesFor } from "../lib/microsoftScopes";
 
 /**
  * Moves connected services' sign-ins from their own token columns onto the member's Better
@@ -24,11 +25,23 @@ import { DROPBOX, GOOGLE_WORKSPACE } from "../lib/linkProviders/shared";
 
 const PAGE = 50;
 
-/** The tables whose sign-ins move, each with its Better Auth provider and scopes. */
+/** A row as the scopes see it; `_id` keeps rows without these fields assignable. */
+type Granted = { _id: string; sharedGranted?: boolean; channelsGranted?: boolean };
+
+/**
+ * The tables whose sign-ins move, each with its Better Auth provider and the scopes the
+ * row's sign-in was granted.
+ */
 const MOVES = {
-  dropboxConnections: { providerId: DROPBOX, scopes: DROPBOX_SCOPES },
-  googleMeetConnections: { providerId: GOOGLE_WORKSPACE, scopes: GOOGLE_MEET_SCOPES },
-  googleDriveConnections: { providerId: GOOGLE_WORKSPACE, scopes: GOOGLE_DRIVE_SCOPES },
+  dropboxConnections: { providerId: DROPBOX, scopes: () => DROPBOX_SCOPES },
+  googleMeetConnections: { providerId: GOOGLE_WORKSPACE, scopes: () => GOOGLE_MEET_SCOPES },
+  googleDriveConnections: { providerId: GOOGLE_WORKSPACE, scopes: () => GOOGLE_DRIVE_SCOPES },
+  microsoftConnections: {
+    providerId: MICROSOFT,
+    scopes: (row: Granted) =>
+      scopesFor({ shared: row.sharedGranted, channels: row.channelsGranted }),
+  },
+  oneDriveConnections: { providerId: MICROSOFT, scopes: () => ONEDRIVE_SCOPES },
 } as const;
 type Table = keyof typeof MOVES;
 const table = v.union(...Object.keys(MOVES).map((name) => v.literal(name as Table)));
@@ -54,8 +67,8 @@ export const toMove = internalQuery({
 type AccountRow = { _id: string; userId: string; scope?: string | null };
 
 /** The service's own id for the account a row signs in with. */
-function accountIdOf(row: { accountId?: string; googleUserId?: string }): string {
-  return row.accountId ?? row.googleUserId ?? "";
+function accountIdOf(row: { accountId?: string; googleUserId?: string; msUserId?: string }) {
+  return row.accountId ?? row.googleUserId ?? row.msUserId ?? "";
 }
 
 /**
@@ -117,7 +130,7 @@ export const place = internalMutation({
     if (!row || row.authAccountId) return "gone";
     const authAccountId = await placeOnAccount(
       ctx,
-      MOVES[args.table],
+      { providerId: MOVES[args.table].providerId, scopes: MOVES[args.table].scopes(row) },
       { ...row, accountId: accountIdOf(row) },
       { accessToken: args.accessToken, refreshToken: args.refreshToken },
     );
@@ -138,7 +151,9 @@ export const place = internalMutation({
 
 /** How each table says its sign-in no longer works. */
 function lostSignIn(name: Table) {
-  return name === "dropboxConnections" ? { needsReconnect: true } : { signInLostAt: Date.now() };
+  return name === "googleMeetConnections" || name === "googleDriveConnections"
+    ? { signInLostAt: Date.now() }
+    : { needsReconnect: true };
 }
 
 async function moveTable(ctx: ActionCtx, name: Table): Promise<number> {
@@ -170,10 +185,18 @@ async function moveTable(ctx: ActionCtx, name: Table): Promise<number> {
 /** Moves every sign-in still in the old columns. Says how many moved, per service. */
 export const run = internalAction({
   args: {},
-  returns: v.object({ dropbox: v.number(), googleMeet: v.number(), googleDrive: v.number() }),
+  returns: v.object({
+    dropbox: v.number(),
+    googleMeet: v.number(),
+    googleDrive: v.number(),
+    microsoft: v.number(),
+    oneDrive: v.number(),
+  }),
   handler: async (ctx) => ({
     dropbox: await moveTable(ctx, "dropboxConnections"),
     googleMeet: await moveTable(ctx, "googleMeetConnections"),
     googleDrive: await moveTable(ctx, "googleDriveConnections"),
+    microsoft: await moveTable(ctx, "microsoftConnections"),
+    oneDrive: await moveTable(ctx, "oneDriveConnections"),
   }),
 });

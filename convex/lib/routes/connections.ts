@@ -3,17 +3,11 @@ import { httpAction } from "../../_generated/server";
 import { settingsUrl } from "../../integrations/discord";
 import { rolePageUrl } from "../../integrations/discordLinkedRole";
 import { activityStorageHost, discordUserFromCode } from "../../integrations/discordActivity";
-import { GOOGLE_WORKSPACE } from "../linkProviders/shared";
-import { toAuthCallback } from "./authCallback";
+import { GOOGLE_WORKSPACE, MICROSOFT } from "../linkProviders/shared";
+import { authCallbackFor, toAuthCallback } from "./authCallback";
 import { settingsUrl as teamsSettingsUrl, TEAMS_STATE_PREFIX } from "../microsoftTeamsApp/app";
-import {
-  logRefusal,
-  ONEDRIVE_STATE_PREFIX,
-  settingsUrl as oneDriveSettingsUrl,
-} from "../../integrations/oneDrive";
 import { settingsUrl as zoomSettingsUrl } from "../zoomApp/app";
 import { slackSettingsUrl } from "../slackApp";
-import { settingsUrl as microsoftSettingsUrl } from "../microsoftGraph";
 import type { HttpRouter } from "convex/server";
 import { failedHow, signInReturn } from "./signInReturn";
 
@@ -137,7 +131,9 @@ export function connectionRoutes(http: HttpRouter): void {
     handler: toAuthCallback(GOOGLE_WORKSPACE),
   });
 
-  // Microsoft sends people back here after they connect their Microsoft 365 account.
+  // Microsoft sends people back here after they link their Microsoft account for
+  // Microsoft 365 recordings or OneDrive (Better Auth finishes those on the dashboard),
+  // and after they connect the Teams app, which finishes here.
   http.route({
     path: "/microsoft/callback",
     method: "GET",
@@ -145,39 +141,22 @@ export function connectionRoutes(http: HttpRouter): void {
       const url = new URL(request.url);
       const code = url.searchParams.get("code");
       const state = url.searchParams.get("state");
-      // Sign-ins started from the Teams and OneDrive settings pages come back here too.
-      const forTeams = state?.startsWith(TEAMS_STATE_PREFIX) ?? false;
-      const forOneDrive = state?.startsWith(ONEDRIVE_STATE_PREFIX) ?? false;
-      const failed = failedHow(url);
-      if (forOneDrive) {
-        if (!code) {
-          logRefusal(
-            "sign-in",
-            0,
-            url.searchParams.get("error") ?? undefined,
-            url.searchParams.get("error_description") ?? undefined,
-          );
-        }
+      if (state?.startsWith(TEAMS_STATE_PREFIX)) {
         const location = code
-          ? await ctx.runAction(internal.integrations.oneDrive.finishLink, {
+          ? await ctx.runAction(internal.integrations.microsoftTeams.finishLink, {
               code,
-              nonce: state!.slice(ONEDRIVE_STATE_PREFIX.length),
+              nonce: state.slice(TEAMS_STATE_PREFIX.length),
             })
-          : oneDriveSettingsUrl(failed);
+          : teamsSettingsUrl(failedHow(url));
         return new Response(null, { status: 302, headers: { location } });
       }
-      const location =
-        code && state
-          ? forTeams
-            ? await ctx.runAction(internal.integrations.microsoftTeams.finishLink, {
-                code,
-                nonce: state.slice(TEAMS_STATE_PREFIX.length),
-              })
-            : await ctx.runAction(internal.integrations.microsoftLink.finishLink, { code, state })
-          : forTeams
-            ? teamsSettingsUrl(failed)
-            : microsoftSettingsUrl(failed);
-      return new Response(null, { status: 302, headers: { location } });
+      const error = url.searchParams.get("error");
+      if (error) {
+        // Microsoft's own reason, for whoever runs the dashboard. Never codes or tokens.
+        const description = (url.searchParams.get("error_description") ?? "").slice(0, 300);
+        console.warn(`Microsoft sign-in refused by Microsoft: ${error}: ${description}`);
+      }
+      return authCallbackFor(MICROSOFT, request);
     }),
   });
 }

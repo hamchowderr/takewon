@@ -44,4 +44,17 @@ describe("services that sign in through Better Auth", () => {
       "http://localhost:3000/api/auth/callback/dropbox?error=access_denied",
     );
   });
+
+  test("/microsoft/callback hands Microsoft 365 and OneDrive answers on to Better Auth", async () => {
+    expect(await back("/microsoft/callback", "code=abc&state=xyz")).toBe(
+      "http://localhost:3000/api/auth/callback/microsoft?code=abc&state=xyz",
+    );
+    expect(await back("/microsoft/callback", "error=access_denied")).toBe(
+      "http://localhost:3000/api/auth/callback/microsoft?error=access_denied",
+    );
+    // The Teams app's own sign-in still finishes here.
+    expect(await back("/microsoft/callback", "error=access_denied&state=teams.x")).toContain(
+      "/settings/integrations/teams?teams=cancelled",
+    );
+  });
 });

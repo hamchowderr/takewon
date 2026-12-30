@@ -7,11 +7,11 @@ import {
   internalMutation,
   internalQuery,
 } from "../_generated/server";
-import { decryptSecret, randomHex } from "../lib/crypto";
+import { randomHex } from "../lib/crypto";
 import { sameSecret } from "../lib/hmac";
 import { RENEW_WATCH_MS, WATCH_MS } from "../lib/microsoft";
 import { joinPath, type OneDriveItem, pickOneDriveFile } from "../lib/oneDrive";
-import { accessTokenFor, graphBase, ready, tokens } from "./oneDrive";
+import { accessTokenFor, ready } from "./oneDrive";
 import { foldersOf } from "../lib/oneDriveFolders";
 import { graph, ITEM_FIELDS } from "./oneDriveFiles";
 
@@ -371,26 +371,5 @@ export const takeEvent = internalAction({
     }
     // Answered quickly whatever happened, so Microsoft does not send it again.
     return { status: 202 };
-  },
-});
-
-/** Ends Microsoft's watch on a OneDrive that was disconnected. */
-export const unwatch = internalAction({
-  args: { subscriptionId: v.string(), refreshTokenCipher: v.string() },
-  handler: async (_ctx, args) => {
-    if (!ready()) return;
-    try {
-      const token = await tokens({
-        grant_type: "refresh_token",
-        refresh_token: await decryptSecret(args.refreshTokenCipher),
-      });
-      if (!token) return;
-      await fetch(`${graphBase()}/subscriptions/${encodeURIComponent(args.subscriptionId)}`, {
-        method: "DELETE",
-        headers: { authorization: `Bearer ${token.access_token}` },
-      });
-    } catch {
-      // A watch nobody renews ends by itself within 30 days.
-    }
   },
 });

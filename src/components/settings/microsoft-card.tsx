@@ -1,14 +1,16 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
+import { scopesFor } from "@convex/lib/microsoftScopes";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
+import { linkAccount } from "@/lib/link-account";
 import { useActiveTeam } from "@/lib/team-context";
 import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
@@ -23,8 +25,10 @@ const MICROSOFT_RESULTS: SignInResults = {
   connected: { ok: true, text: "Your Microsoft account is connected" },
   shared: { ok: true, text: "Meetings shared with you now come in too" },
   channels: { ok: true, text: "Now pick the channels to bring in" },
-  cancelled: { ok: false, text: "Nothing changed: Microsoft was closed before it finished." },
-  expired: { ok: false, text: "That took too long. Press the button again." },
+  missing_access: {
+    ok: false,
+    text: "Microsoft 365 needs reading your files allowed on Microsoft's page. Try again.",
+  },
   taken: { ok: false, text: "That Microsoft account is already connected to another team." },
   taken_here: {
     ok: false,
@@ -55,7 +59,7 @@ type Past = {
 export function MicrosoftCard() {
   const team = useActiveTeam();
   const ms = useQuery(api.integrations.microsoft.forTeam, { organizationId: team.id });
-  const startLink = useMutation(api.integrations.microsoft.startLink);
+  const attach = useAction(api.integrations.microsoft.attach);
   const disconnect = useMutation(api.integrations.microsoft.disconnect);
   const setAutoImport = useMutation(api.integrations.microsoft.setAutoImport);
   const setIncludeShared = useMutation(api.integrations.microsoft.setIncludeShared);
@@ -64,7 +68,8 @@ export function MicrosoftCard() {
   const { busy, run, openSignIn } = useCardActions();
   const [past, setPast] = useState<Past[] | null>(null);
 
-  useSignInResult("microsoft", MICROSOFT_RESULTS);
+  const attachHere = useCallback(() => attach({ organizationId: team.id }), [attach, team.id]);
+  useSignInResult("microsoft", MICROSOFT_RESULTS, attachHere);
 
   if (ms === undefined) return <Skeleton className="h-40 rounded-xl" />;
   if (ms === null) return null;
@@ -73,11 +78,16 @@ export function MicrosoftCard() {
     return openSignIn(
       kind,
       () =>
-        startLink({
-          organizationId: team.id,
-          ...(kind === "shared" ? { shared: true } : {}),
-          ...(kind === "channels" ? { channels: true } : {}),
-        }),
+        // A later sign-in keeps asking for what the member allowed before.
+        linkAccount(
+          "microsoft",
+          "/settings/integrations/microsoft",
+          "microsoft",
+          scopesFor({
+            shared: kind === "shared" || ms?.me?.sharedGranted,
+            channels: kind === "channels" || ms?.me?.channelsGranted,
+          }),
+        ),
       "Microsoft could not be opened. Try again.",
     );
   }

@@ -1,7 +1,8 @@
 // Shared setup for the microsoft tests: the stand-ins for outside services and the
 // steps most tests start with. Not a function module: the dotted name keeps it out of deploys.
-import { afterEach, beforeEach, expect, vi } from "vitest";
-import { api } from "../_generated/api";
+import { afterEach, beforeEach, vi } from "vitest";
+import { expireLinked } from "../lib/linkAccount.testkit";
+import { lastAsked, linkMicrosoft, type MicrosoftService } from "../lib/microsoftLink.testkit";
 import { addPerson, addTeam, backend } from "../test.setup";
 import { connectToolkit } from "../test.toolkit";
 
@@ -21,7 +22,10 @@ type MsUser = {
 };
 export let codes: Record<string, MsUser> = {};
 export let refreshes = 0;
-let refuseRefresh = false;
+// How Microsoft answers a renewal: renewed, refused (400) or down for a while (503).
+let refreshAnswer: 200 | 400 | 503 = 200;
+// The scopes the account was granted so far: Microsoft sends them all back with tokens.
+let granted = new Set<string>();
 export let toolkitCalls: { url: string; body: Record<string, unknown> }[] = [];
 export let subscriptions: { method: string; url: string; body: Record<string, unknown> }[] = [];
 export let files: Record<string, unknown>[] = [];
@@ -51,7 +55,8 @@ function tokenAnswer(form: URLSearchParams) {
     return new Response("no", { status: 401 });
   }
   if (form.get("grant_type") === "refresh_token") {
-    if (refuseRefresh || form.get("refresh_token") !== "refresh-1") {
+    if (refreshAnswer === 503) return new Response("down", { status: 503 });
+    if (refreshAnswer === 400 || form.get("refresh_token") !== "refresh-1") {
       return Response.json({ error: "invalid_grant" }, { status: 400 });
     }
     refreshes++;
@@ -59,16 +64,19 @@ function tokenAnswer(form: URLSearchParams) {
       access_token: "access-2",
       refresh_token: "refresh-1",
       expires_in: 3600,
+      scope: [...granted].join(" "),
     });
   }
   const code = form.get("code") ?? "";
   if (!codes[code] || form.get("redirect_uri") !== "https://site.test/microsoft/callback") {
     return Response.json({ error: "invalid_grant" }, { status: 400 });
   }
+  for (const one of lastAsked()) granted.add(one);
   return Response.json({
     access_token: `access-${code}`,
     refresh_token: "refresh-1",
     expires_in: 3600,
+    scope: [...granted].join(" "),
   });
 }
 
@@ -214,7 +222,8 @@ beforeEach(() => {
   process.env.CONNECTIONS_SECRET = "a-test-secret-that-is-long-enough-1234";
   codes = {};
   refreshes = 0;
-  refuseRefresh = false;
+  refreshAnswer = 200;
+  granted = new Set();
   toolkitCalls = [];
   subscriptions = [];
   files = [];
@@ -275,26 +284,25 @@ export async function setUp({ toolkit = true } = {}) {
   return { t, team, owner, member };
 }
 
-/** Plays Microsoft: the person signs in, and Microsoft sends them back with a code. */
-export async function comeBack(
-  t: ReturnType<typeof backend>,
-  startUrl: string,
-  code: string,
-  user: MsUser,
+/** Connects Microsoft 365 recordings from Settings: Microsoft answers with `code` for `user`. */
+export async function connect(
+  setup: Awaited<ReturnType<typeof setUp>>,
+  user = JORDAN,
+  {
+    person = setup.owner,
+    team = setup.team,
+    code = "c1",
+    service = "microsoft" as MicrosoftService,
+    scopes = undefined as string[] | undefined,
+  } = {},
 ) {
   codes[code] = user;
-  const state = new URL(startUrl).searchParams.get("state");
-  const back = await t.fetch(`/microsoft/callback?code=${code}&state=${state}`, { method: "GET" });
-  expect(back.status).toBe(302);
-  return new URL(back.headers.get("location") ?? "").searchParams.get("microsoft");
+  return await linkMicrosoft(setup.t, { person, team, service, code, scopes });
 }
 
-export async function connect(setup: Awaited<ReturnType<typeof setUp>>, user = JORDAN) {
-  const url = await setup.owner.as.mutation(api.integrations.microsoft.startLink, {
-    organizationId: setup.team,
-  });
-  return await comeBack(setup.t, url, "c1", user);
-}
+/** Makes the linked Microsoft account's access token run out `at` (now when not given). */
+export const expireMicrosoft = (setup: Awaited<ReturnType<typeof setUp>>, at?: number) =>
+  expireLinked(setup.t, "microsoft", at);
 
 export async function runScheduled(t: ReturnType<typeof backend>) {
   await t.finishAllScheduledFunctions(vi.runAllTimers);
@@ -305,9 +313,9 @@ export const uploads = (t: ReturnType<typeof backend>) =>
 export const jobs = (t: ReturnType<typeof backend>) =>
   t.run((ctx) => ctx.db.query("jobs").collect());
 
-/** For tests in other files, which cannot reassign `refuseRefresh` themselves. */
-export function setRefuseRefresh(value: typeof refuseRefresh) {
-  refuseRefresh = value;
+/** For tests in other files, which cannot reassign `refreshAnswer` themselves. */
+export function setRefreshAnswer(value: typeof refreshAnswer) {
+  refreshAnswer = value;
 }
 
 /** For tests in other files, which cannot reassign `files` themselves. */

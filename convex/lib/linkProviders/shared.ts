@@ -4,9 +4,11 @@
 export const DROPBOX = "dropbox";
 /** Google Meet and Google Drive: one Google app, one linked account per Google login. */
 export const GOOGLE_WORKSPACE = "google-workspace";
+/** Microsoft 365 recordings and OneDrive files: one Microsoft app, one linked account each. */
+export const MICROSOFT = "microsoft";
 
 /** Providers that only link to an account, never sign in. */
-export const CONNECTION_PROVIDERS: readonly string[] = [DROPBOX, GOOGLE_WORKSPACE];
+export const CONNECTION_PROVIDERS: readonly string[] = [DROPBOX, GOOGLE_WORKSPACE, MICROSOFT];
 
 export function convexSite(env: Record<string, string | undefined>): string {
   return (env.CONVEX_SITE_URL ?? "").replace(/\/+$/, "");
@@ -14,7 +16,7 @@ export function convexSite(env: Record<string, string | undefined>): string {
 
 /** The callback address registered with a service, which Better Auth sends it. */
 export function callbackAddress(
-  service: "dropbox" | "google-meet",
+  service: "dropbox" | "google-meet" | "microsoft",
   env: Record<string, string | undefined> = process.env,
 ): string {
   return `${convexSite(env)}/${service}/callback`;
@@ -30,7 +32,9 @@ export type LinkProvider = {
   redirectURI: string;
   scopes: string[];
   accessType?: "offline";
-  prompt?: "consent";
+  prompt?: "consent" | "select_account";
+  /** Renewals ask again for every scope the account holds (Microsoft needs this). */
+  renewWithScopes?: true;
   authorizationUrlParams?: Record<string, string>;
   getUserInfo: (tokens: { accessToken?: string }) => Promise<LinkedUser | null>;
   disableSignUp: true;

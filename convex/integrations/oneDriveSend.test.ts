@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { encryptSecret } from "../lib/crypto";
+import { addLinked } from "../lib/linkAccount.testkit";
 import { PIECE_BYTES, sentPath } from "./oneDriveSend";
 import { addPerson, addTeam, backend } from "../test.setup";
 import { bucketRead, connectToolkit, fakeToolkitStorage } from "../test.toolkit";
@@ -138,7 +138,14 @@ async function setUp() {
 type SetUp = Awaited<ReturnType<typeof setUp>>;
 
 async function connect(setup: SetUp, person = setup.owner) {
-  const cipher = await encryptSecret("refresh-1");
+  const authAccountId = await addLinked(setup.t, {
+    userId: person.id,
+    providerId: "microsoft",
+    accountId: `ms-${person.id}`,
+    accessToken: "access-1",
+    refreshToken: "refresh-1",
+    scope: "offline_access,User.Read,Files.ReadWrite",
+  });
   return await setup.t.run((ctx) =>
     ctx.db.insert("oneDriveConnections", {
       organizationId: setup.team,
@@ -146,9 +153,7 @@ async function connect(setup: SetUp, person = setup.owner) {
       msUserId: `ms-${person.id}`,
       email: "jordan@salthouse.test",
       name: "Jordan Lee",
-      accessTokenCipher: cipher,
-      refreshTokenCipher: cipher,
-      expiresAt: 0,
+      authAccountId,
       connectedAt: Date.now(),
       autoImport: true,
     }),

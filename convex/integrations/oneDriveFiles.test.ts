@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
-import { encryptSecret } from "../lib/crypto";
+import { addLinked, expireLinked } from "../lib/linkAccount.testkit";
 import { folderPathOf, pickOneDriveFile } from "../lib/oneDrive";
 import { addPerson, addTeam, backend } from "../test.setup";
 import { connectToolkit } from "../test.toolkit";
@@ -143,7 +143,14 @@ async function setUp({ toolkit = true } = {}) {
   const member = await addPerson(t, "Maya Ortiz", [team], "member");
   if (toolkit) await connectToolkit(t, team, owner.id);
   // Connected, with an access token that has run out, so each test renews it first.
-  const refreshTokenCipher = await encryptSecret("refresh-1");
+  const authAccountId = await addLinked(t, {
+    userId: owner.id,
+    providerId: "microsoft",
+    accountId: "ms-user-jordan",
+    accessToken: "access-1",
+    refreshToken: "refresh-1",
+    scope: "offline_access,User.Read,Files.ReadWrite",
+  });
   const connectionId = await t.run((ctx) =>
     ctx.db.insert("oneDriveConnections", {
       organizationId: team,
@@ -151,9 +158,7 @@ async function setUp({ toolkit = true } = {}) {
       msUserId: "ms-user-jordan",
       email: "jordan@salthouse.test",
       name: "Jordan Lee",
-      accessTokenCipher: refreshTokenCipher,
-      refreshTokenCipher,
-      expiresAt: 0,
+      authAccountId,
       connectedAt: Date.now(),
       autoImport: true,
     }),
@@ -289,8 +294,9 @@ describe("bringing OneDrive folders in", () => {
   });
 
   test("a sign-in Microsoft refuses asks the member to connect again", async () => {
-    const { team, owner } = await setUp();
+    const { t, team, owner } = await setUp();
     refuseRefresh = true;
+    await expireLinked(t, "microsoft");
     await expect(owner.as.action(api.integrations.oneDriveFiles.scan, args(team))).rejects.toThrow(
       /Connect it again/,
     );

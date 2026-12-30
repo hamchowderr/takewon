@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type ActionCtx, type MutationCtx } from "../_generated/server";
-import { decryptSecret, encryptSecret } from "./crypto";
+import { accessTokenOf, RenewalFailedError, SignInLostError } from "./accountTokens";
 
 import { type DriveItem, looksLikeTeamsRecording, pickRecording, sharedFileOf } from "./microsoft";
 
@@ -17,42 +17,17 @@ import { type DriveItem, looksLikeTeamsRecording, pickRecording, sharedFileOf } 
  * any other. A check every 15 minutes catches anything a notice missed.
  */
 
-/** An access token with less than this left is renewed before it is used. */
-const RENEW_MS = 5 * 60 * 1000;
-
 /** How far back "Bring in a past recording" looks. */
 const PAST_DAYS = 30;
 
 /** New recordings are looked for this far before the account was connected. */
 export const GRACE_MS = 10 * 60 * 1000;
 
-/** What the dashboard asks Microsoft for: who you are, and reading your files. */
-export const MICROSOFT_SCOPES = ["offline_access", "User.Read", "Files.Read"];
-
-/** Asked for too once a member switches on recordings shared with them. */
-export const SHARED_SCOPE = "Files.Read.All";
-
-/**
- * Asked for too once a member adds a Teams channel: listing their teams and channels, and
- * reading the channel's files in SharePoint, where Teams saves channel meeting recordings.
- */
-export const CHANNEL_SCOPES = ["Team.ReadBasic.All", "Channel.ReadBasic.All", "Files.Read.All"];
-
 /** What a search for shared recordings looks for: Teams names each "… Meeting Recording". */
 const SHARED_SEARCH = "Recording";
 
 /** At most this many shared files are looked at closely on each check. */
 const SHARED_LOOKUPS = 25;
-
-/** What a sign-in asks for, from what the member allowed: shared files, Teams channels. */
-export function scopesFor(granted: { shared?: boolean; channels?: boolean }): string {
-  const scopes = new Set([
-    ...MICROSOFT_SCOPES,
-    ...(granted.shared ? [SHARED_SCOPE] : []),
-    ...(granted.channels ? CHANNEL_SCOPES : []),
-  ]);
-  return [...scopes].join(" ");
-}
 
 /** Where a file is in Microsoft Graph: in the member's own OneDrive, or a shared one. */
 function itemPath(itemId: string, driveId?: string): string {
@@ -66,13 +41,6 @@ export function itemKey(itemId: string, driveId?: string): string {
   return `${driveId ?? ""}:${itemId}`;
 }
 
-export function loginBase(): string {
-  return (process.env.MICROSOFT_LOGIN_URL ?? "https://login.microsoftonline.com/common").replace(
-    /\/+$/,
-    "",
-  );
-}
-
 export function graphBase(): string {
   return (process.env.MICROSOFT_GRAPH_URL ?? "https://graph.microsoft.com/v1.0").replace(
     /\/+$/,
@@ -84,11 +52,6 @@ function site(): string {
   return (process.env.CONVEX_SITE_URL ?? "").replace(/\/+$/, "");
 }
 
-/** Where Microsoft sends people back to after they sign in. */
-export function redirectUri(): string {
-  return `${site()}/microsoft/callback`;
-}
-
 /** Where Microsoft sends its change notices. */
 export function eventsUrl(): string {
   return `${site()}/microsoft/events`;
@@ -97,12 +60,6 @@ export function eventsUrl(): string {
 /** Whether this dashboard has a Microsoft app set up. */
 export function ready(): boolean {
   return Boolean(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET);
-}
-
-/** Back to Settings, saying how the Microsoft sign-in went. */
-export function settingsUrl(result: string): string {
-  const base = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
-  return `${base}/settings/integrations/microsoft?microsoft=${encodeURIComponent(result)}`;
 }
 
 export async function findMine(ctx: MutationCtx, organizationId: string, userId: string) {
@@ -121,37 +78,11 @@ export async function forgetChannels(ctx: MutationCtx, connectionId: Id<"microso
   for (const one of rows) await ctx.db.delete(one._id);
 }
 
-interface MicrosoftTokens {
-  access_token: string;
-  refresh_token: string;
-  expires_in: number;
-}
-
-/** Trades a code or a refresh token for new tokens. Null when Microsoft refuses. */
-export async function tokens(
-  form: Record<string, string>,
-  granted: { shared?: boolean; channels?: boolean } = {},
-): Promise<MicrosoftTokens | null> {
-  const response = await fetch(`${loginBase()}/oauth2/v2.0/token`, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: process.env.MICROSOFT_CLIENT_ID ?? "",
-      client_secret: process.env.MICROSOFT_CLIENT_SECRET ?? "",
-      scope: scopesFor(granted),
-      ...form,
-    }).toString(),
-  });
-  const token = (response.ok ? await response.json() : {}) as Partial<MicrosoftTokens>;
-  if (!token.access_token || !token.refresh_token) return null;
-  return token as MicrosoftTokens;
-}
-
 export class MicrosoftSignInError extends Error {}
 
 /**
  * A working access token for a connected Microsoft account, renewed when it runs low.
- * Microsoft may hand out a new refresh token each time, so the new one is kept.
+ * Better Auth holds the sign-in (lib/microsoftAttach.ts).
  */
 export async function accessTokenFor(
   ctx: ActionCtx,
@@ -162,12 +93,17 @@ export async function accessTokenFor(
     { connectionId },
   );
   if (!row) throw new MicrosoftSignInError("This Microsoft account is no longer connected.");
-  if (row.expiresAt - Date.now() > RENEW_MS) return await decryptSecret(row.accessTokenCipher);
-  const token = await tokens(
-    { grant_type: "refresh_token", refresh_token: await decryptSecret(row.refreshTokenCipher) },
-    { shared: row.sharedGranted, channels: row.channelsGranted },
-  );
-  if (!token) {
+  if (!row.authAccountId) {
+    // Only between a deploy and its move of sign-ins (team/accountMoves.ts).
+    throw new MicrosoftSignInError("This Microsoft sign-in is being moved. Try again in a minute.");
+  }
+  try {
+    return await accessTokenOf(ctx, row.authAccountId);
+  } catch (error) {
+    if (error instanceof RenewalFailedError) {
+      throw new MicrosoftSignInError(error.message, { cause: error });
+    }
+    if (!(error instanceof SignInLostError)) throw error;
     await ctx.runMutation(internal.integrations.microsoftLink.patchConnection, {
       connectionId,
       fields: { needsReconnect: true },
@@ -176,15 +112,6 @@ export async function accessTokenFor(
       "Microsoft no longer accepts this account's sign-in. Connect it again in Settings.",
     );
   }
-  await ctx.runMutation(internal.integrations.microsoftLink.patchConnection, {
-    connectionId,
-    fields: {
-      accessTokenCipher: await encryptSecret(token.access_token),
-      refreshTokenCipher: await encryptSecret(token.refresh_token),
-      expiresAt: Date.now() + (token.expires_in ?? 3600) * 1000,
-    },
-  });
-  return token.access_token;
 }
 
 export async function graph(

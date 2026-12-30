@@ -4,11 +4,10 @@ import {
   GRAPH,
   toolkitCalls,
   sharedFiles,
-  tokenScopes,
+  codes,
   JORDAN,
   recording,
   setUp,
-  comeBack,
   connect,
   runScheduled,
   uploads,
@@ -18,6 +17,9 @@ import {
   setChannelFiles,
   setChannelHasRecordings,
 } from "./microsoft.testkit";
+import { linkedAccounts } from "../lib/linkAccount.testkit";
+import { beginMicrosoft, microsoftBack } from "../lib/microsoftLink.testkit";
+import { scopesFor } from "../lib/microsoftScopes";
 
 describe("meetings shared with you", () => {
   /** Someone else's meeting recording, shared with the member, in its owner's OneDrive. */
@@ -34,14 +36,18 @@ describe("meetings shared with you", () => {
   async function connectWithShared(setup: Awaited<ReturnType<typeof setUp>>) {
     await connect(setup);
     await runScheduled(setup.t);
-    const url = await setup.owner.as.mutation(api.integrations.microsoft.startLink, {
-      organizationId: setup.team,
-      shared: true,
+    const scopes = scopesFor({ shared: true });
+    const begun = await beginMicrosoft(setup.t, setup.owner, "microsoft", scopes);
+    codes.c2 = JORDAN;
+    const result = await microsoftBack(setup.t, begun, {
+      person: setup.owner,
+      team: setup.team,
+      service: "microsoft",
+      query: "code=c2",
     });
-    const result = await comeBack(setup.t, url, "c2", JORDAN);
     await runScheduled(setup.t);
     const [row] = await setup.t.run((ctx) => ctx.db.query("microsoftConnections").collect());
-    return { url, result, row };
+    return { url: begun.url, result, row };
   }
 
   test("switching it on asks Microsoft for reading shared files, once", async () => {
@@ -56,11 +62,9 @@ describe("meetings shared with you", () => {
     ).rejects.toThrow(/allow reading files shared with you/);
 
     const { url, result } = await connectWithShared(setup);
-    expect(new URL(url).searchParams.get("scope")).toBe(
-      "offline_access User.Read Files.Read Files.Read.All",
-    );
+    expect(new URL(url).searchParams.get("scope")).toContain("Files.Read.All");
     expect(result).toBe("shared");
-    expect(tokenScopes.at(-1)).toContain("Files.Read.All");
+    expect((await linkedAccounts(setup.t, "microsoft"))[0].scope).toContain("Files.Read.All");
     const view = await setup.owner.as.query(api.integrations.microsoft.forTeam, {
       organizationId: setup.team,
     });
@@ -76,8 +80,10 @@ describe("meetings shared with you", () => {
       ...args,
       includeShared: true,
     });
-    const again = await setup.owner.as.mutation(api.integrations.microsoft.startLink, args);
-    expect(new URL(again).searchParams.get("scope")).toContain("Files.Read.All");
+    // Connecting again keeps it: Microsoft sends back every scope it allowed before.
+    expect(await connect(setup, JORDAN, { code: "c3" })).toBe("connected");
+    const after = await setup.owner.as.query(api.integrations.microsoft.forTeam, args);
+    expect(after?.me).toMatchObject({ includeShared: true, sharedGranted: true });
   });
 
   test("off by default: nothing shared comes in", async () => {
@@ -181,11 +187,16 @@ describe("channel meetings", () => {
   async function connectWithChannel(setup: Awaited<ReturnType<typeof setUp>>) {
     await connect(setup);
     await runScheduled(setup.t);
-    const url = await setup.owner.as.mutation(api.integrations.microsoft.startLink, {
-      organizationId: setup.team,
-      channels: true,
+    const scopes = scopesFor({ channels: true });
+    const begun = await beginMicrosoft(setup.t, setup.owner, "microsoft", scopes);
+    codes.c2 = JORDAN;
+    const result = await microsoftBack(setup.t, begun, {
+      person: setup.owner,
+      team: setup.team,
+      service: "microsoft",
+      query: "code=c2",
     });
-    const result = await comeBack(setup.t, url, "c2", JORDAN);
+    const url = begun.url;
     await runScheduled(setup.t);
     const args = { organizationId: setup.team };
     const listed = await setup.owner.as.action(api.integrations.microsoft.teamChannels, args);
@@ -214,7 +225,9 @@ describe("channel meetings", () => {
     expect(scope).toContain("Team.ReadBasic.All");
     expect(scope).toContain("Channel.ReadBasic.All");
     expect(result).toBe("channels");
-    expect(tokenScopes.at(-1)).toContain("Channel.ReadBasic.All");
+    expect((await linkedAccounts(setup.t, "microsoft"))[0].scope).toContain(
+      "Channel.ReadBasic.All",
+    );
     expect(listed).toEqual([
       {
         teamId: "team-video",
@@ -239,8 +252,9 @@ describe("channel meetings", () => {
       channelName: "Edits",
     });
     expect(await setup.t.run((ctx) => ctx.db.query("microsoftChannels").collect())).toHaveLength(1);
-    const again = await setup.owner.as.mutation(api.integrations.microsoft.startLink, args);
-    expect(new URL(again).searchParams.get("scope")).toContain("Channel.ReadBasic.All");
+    expect(await connect(setup, JORDAN, { code: "c3" })).toBe("connected");
+    const after = await setup.owner.as.query(api.integrations.microsoft.forTeam, args);
+    expect(after?.me?.channelsGranted).toBe(true);
   });
 
   test("a channel meeting's recording comes in from the channel's files", async () => {

@@ -2,38 +2,24 @@ import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { WithoutSystemFields } from "convex/server";
-import { internalAction, internalMutation, internalQuery } from "../_generated/server";
+import { internalMutation, internalQuery } from "../_generated/server";
 import type { MutationCtx } from "../_generated/server";
-import { latestOnTeam, refuseAccount, requireConnection, spendLinkStart } from "../lib/connections";
-import { encryptSecret } from "../lib/crypto";
-import {} from "../lib/microsoft";
-import {
-  findMine,
-  forgetChannels,
-  graphBase,
-  itemKey,
-  ready,
-  redirectUri,
-  settingsUrl,
-  tokens,
-} from "../lib/microsoftGraph";
+import { requireMember } from "../lib/authz";
+import { latestOnTeam, refuseAccount, requireConnection } from "../lib/connections";
+import { findMine, forgetChannels, itemKey } from "../lib/microsoftGraph";
+import { grantsValidator } from "../lib/microsoftAttach";
+import type { grantsIn } from "../lib/microsoftScopes";
+
+type MicrosoftGrants = ReturnType<typeof grantsIn>;
 
 // Signing in.
 
-/** Uses up a started sign-in. Null when it is unknown or too old. */
-export const takeStart = internalMutation({
-  args: { nonce: v.string() },
-  handler: async (ctx, args) => {
-    const row = await spendLinkStart(ctx, "microsoftLinkStarts", args.nonce);
-    return (
-      row && {
-        organizationId: row.organizationId,
-        userId: row.userId,
-        shared: row.shared ?? false,
-        channels: row.channels ?? false,
-      }
-    );
-  },
+/** The member attaching a Microsoft account they linked. Throws for someone not on the team. */
+export const linker = internalQuery({
+  args: { organizationId: v.string() },
+  handler: async (ctx, args) => ({
+    userId: (await requireMember(ctx, args.organizationId)).userId,
+  }),
 });
 
 type Connection = Doc<"microsoftConnections">;
@@ -51,33 +37,44 @@ export function keptFrom(mine: Connection | null, same: Connection | null, now: 
 }
 
 /**
- * What Microsoft lets takewon read: allowed on this sign-in or kept from the same
- * account's last one. Shared files count from when they were first included.
+ * What Microsoft lets takewon read, from what the linked account holds, and what to say.
+ * A sign-in that newly allowed shared files switches them on, counted from now; one that
+ * newly allowed Teams channels says to pick them. A first connection only records what
+ * the account holds: shared files stay off until switched on.
  */
-export function grantsOf(
-  asked: { shared?: boolean; channels?: boolean },
-  same: Connection | null,
-  now: number,
-) {
-  const sharedGranted = Boolean(asked.shared || same?.sharedGranted);
-  const channelsGranted = Boolean(asked.channels || same?.channelsGranted);
-  const includeShared = Boolean(asked.shared || same?.includeShared);
-  const sharedSince = !includeShared
-    ? undefined
-    : same?.includeShared
-      ? (same.sharedSince ?? now)
-      : now;
+export function grantsOf(grants: MicrosoftGrants, same: Connection | null, now: number) {
+  const newChannels = Boolean(same && grants.channels && !same.channelsGranted);
+  const newShared = !newChannels && isNewShared(grants, same);
+  const includeShared = newShared || same?.includeShared === true;
   return {
-    sharedGranted: sharedGranted || undefined,
-    channelsGranted: channelsGranted || undefined,
-    includeShared: includeShared || undefined,
-    sharedSince,
+    result: newChannels ? "channels" : newShared ? "shared" : "connected",
+    fields: {
+      sharedGranted: kept(grants.shared, same?.sharedGranted),
+      channelsGranted: kept(grants.channels, same?.channelsGranted),
+      includeShared: includeShared || undefined,
+      sharedSince: includeShared ? sharedSinceOf(same, now) : undefined,
+    },
   };
+}
+
+/** Whether this sign-in of the same account first allowed shared files. */
+function isNewShared(grants: MicrosoftGrants, same: Connection | null): boolean {
+  return Boolean(same && grants.shared && !same.sharedGranted);
+}
+
+/** A grant the account holds now or held before; undefined when never. */
+function kept(now: boolean, before: boolean | undefined): true | undefined {
+  return now || before ? true : undefined;
+}
+
+/** When shared files started counting: kept while on, otherwise from now. */
+function sharedSinceOf(same: Connection | null, now: number): number {
+  return same?.includeShared ? (same.sharedSince ?? now) : now;
 }
 
 /**
  * Writes the connection over the member's old one, or adds it. Another Microsoft account
- * stops the old one's channels and its watch.
+ * stops the old one's channels and its watch, and lets the old account go.
  */
 async function storeConnection(
   ctx: MutationCtx,
@@ -89,33 +86,31 @@ async function storeConnection(
   await ctx.db.replace(mine._id, fields);
   if (!same) {
     await forgetChannels(ctx, mine._id);
-    if (mine.subscriptionId) {
-      await ctx.scheduler.runAfter(0, internal.integrations.microsoft.unwatch, {
-        subscriptionId: mine.subscriptionId,
-        refreshTokenCipher: mine.refreshTokenCipher,
+    if (mine.authAccountId && mine.authAccountId !== fields.authAccountId) {
+      await ctx.scheduler.runAfter(0, internal.integrations.microsoftAccount.letGo, {
+        authAccountId: mine.authAccountId,
+        ...(mine.subscriptionId ? { subscriptionId: mine.subscriptionId } : {}),
       });
     }
   }
   return mine._id;
 }
 
-/** Saves a Microsoft account a member connected. Returns how it went, for Settings. */
+/**
+ * Puts a Microsoft account a member linked on the team for recordings. Returns how it
+ * went, for Settings, and whether the connection now uses the account.
+ */
 export const saveConnection = internalMutation({
   args: {
     organizationId: v.string(),
     userId: v.string(),
+    authAccountId: v.string(),
     msUserId: v.string(),
-    msEmail: v.string(),
-    msName: v.string(),
-    accessTokenCipher: v.string(),
-    refreshTokenCipher: v.string(),
-    expiresAt: v.number(),
-    // Microsoft allowed reading files shared with the member on this sign-in.
-    shared: v.optional(v.boolean()),
-    // Microsoft allowed reading the member's Teams channels and their files.
-    channels: v.optional(v.boolean()),
+    email: v.string(),
+    name: v.string(),
+    grants: grantsValidator,
   },
-  returns: v.string(),
+  returns: v.object({ result: v.string(), kept: v.boolean() }),
   handler: async (ctx, args) => {
     const refused = await refuseAccount(
       ctx,
@@ -125,70 +120,25 @@ export const saveConnection = internalMutation({
         .withIndex("by_ms_user", (q) => q.eq("msUserId", args.msUserId))
         .take(10),
     );
-    if (refused) return refused;
+    if (refused) return { result: refused, kept: false };
     const mine = await findMine(ctx, args.organizationId, args.userId);
     // The same account signing in again keeps its watch and folder; another starts over.
     const same = mine?.msUserId === args.msUserId ? mine : null;
-    const { shared, channels, ...account } = args;
     const now = Date.now();
-    const fields = {
-      ...account,
+    const granted = grantsOf(args.grants, same, now);
+    const connectionId = await storeConnection(ctx, mine, same, {
+      organizationId: args.organizationId,
+      userId: args.userId,
+      authAccountId: args.authAccountId,
+      msUserId: args.msUserId,
+      msEmail: args.email,
+      msName: args.name,
       ...keptFrom(mine, same, now),
-      needsReconnect: undefined,
-      ...grantsOf({ shared, channels }, same, now),
-    };
-    const connectionId = await storeConnection(ctx, mine, same, fields);
+      ...granted.fields,
+    });
     // Ask Microsoft to tell us about new files, and look for recordings straight away.
     await ctx.scheduler.runAfter(0, internal.integrations.microsoft.watch, { connectionId });
-    return "connected";
-  },
-});
-
-/** Finishes a Microsoft sign-in: trades the code for tokens, finds the account, saves it. */
-export const finishLink = internalAction({
-  args: { code: v.string(), state: v.string() },
-  returns: v.string(),
-  handler: async (ctx, args): Promise<string> => {
-    const start = await ctx.runMutation(internal.integrations.microsoftLink.takeStart, {
-      nonce: args.state,
-    });
-    if (!start) return settingsUrl("expired");
-    if (!ready()) return settingsUrl("not_ready");
-    try {
-      const token = await tokens(
-        { grant_type: "authorization_code", code: args.code, redirect_uri: redirectUri() },
-        { shared: start.shared, channels: start.channels },
-      );
-      if (!token) return settingsUrl("refused");
-      const meResponse = await fetch(`${graphBase()}/me`, {
-        headers: { authorization: `Bearer ${token.access_token}` },
-      });
-      if (!meResponse.ok) return settingsUrl("refused");
-      const me = (await meResponse.json()) as {
-        id?: string;
-        displayName?: string;
-        mail?: string | null;
-        userPrincipalName?: string;
-      };
-      if (!me.id) return settingsUrl("refused");
-      const email = me.mail || me.userPrincipalName || "";
-      const result = await ctx.runMutation(internal.integrations.microsoftLink.saveConnection, {
-        organizationId: start.organizationId,
-        userId: start.userId,
-        msUserId: me.id,
-        msEmail: email,
-        msName: me.displayName || email || "Microsoft account",
-        accessTokenCipher: await encryptSecret(token.access_token),
-        refreshTokenCipher: await encryptSecret(token.refresh_token),
-        expiresAt: Date.now() + (token.expires_in ?? 3600) * 1000,
-        ...(start.shared ? { shared: true } : {}),
-        ...(start.channels ? { channels: true } : {}),
-      });
-      if (result !== "connected") return settingsUrl(result);
-      return settingsUrl(start.channels ? "channels" : start.shared ? "shared" : result);
-    } catch {
-      return settingsUrl("unreachable");
-    }
+    return { result: granted.result, kept: true };
   },
 });
 
@@ -203,9 +153,6 @@ export const patchConnection = internalMutation({
   args: {
     connectionId: v.id("microsoftConnections"),
     fields: v.object({
-      accessTokenCipher: v.optional(v.string()),
-      refreshTokenCipher: v.optional(v.string()),
-      expiresAt: v.optional(v.number()),
       recordingsFolderId: v.optional(v.string()),
       subscriptionId: v.optional(v.string()),
       subscriptionExpiresAt: v.optional(v.number()),

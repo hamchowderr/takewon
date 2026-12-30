@@ -4,6 +4,7 @@
 import { makeSignature } from "better-auth/crypto";
 import { expect } from "vitest";
 import { components } from "../_generated/api";
+import { storedToken } from "../integrations/linkedAccounts";
 import type { backend } from "../test.setup";
 
 type Backend = ReturnType<typeof backend>;
@@ -109,4 +110,39 @@ export async function expireLinked(t: Backend, providerId: string, at = Date.now
       }),
     );
   }
+}
+
+/**
+ * A Better Auth account linked earlier, with its tokens stored the way Better Auth stores
+ * them, for tests that start from a connection already in place. Gives the account's id.
+ */
+export async function addLinked(
+  t: Backend,
+  account: {
+    userId: string;
+    providerId: string;
+    accountId: string;
+    accessToken: string;
+    refreshToken: string;
+    scope: string;
+    accessTokenExpiresAt?: number;
+  },
+): Promise<string> {
+  return await t.run(async (ctx) => {
+    const now = Date.now();
+    const created = (await ctx.runMutation(components.betterAuth.adapter.create, {
+      input: {
+        model: "account",
+        data: {
+          ...account,
+          accessToken: await storedToken(ctx as never, account.accessToken),
+          refreshToken: await storedToken(ctx as never, account.refreshToken),
+          accessTokenExpiresAt: account.accessTokenExpiresAt ?? now + 3_600_000,
+          createdAt: now,
+          updatedAt: now,
+        },
+      },
+    })) as { _id: string };
+    return created._id;
+  });
 }

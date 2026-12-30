@@ -1,11 +1,14 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import { useMutation, useQuery } from "convex/react";
+import { ONEDRIVE_SCOPES } from "@convex/lib/microsoftScopes";
+import { useAction, useMutation, useQuery } from "convex/react";
+import { useCallback } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
+import { linkAccount } from "@/lib/link-account";
 import { useActiveTeam } from "@/lib/team-context";
 import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
@@ -18,8 +21,10 @@ import { AlsoConnected, ConnectedAs, SignInLost, SwitchRow } from "./connection-
 /** What the OneDrive page says when Microsoft sends someone back, by the result in the address. */
 const ONEDRIVE_RESULTS: SignInResults = {
   connected: { ok: true, text: "Your OneDrive is connected." },
-  cancelled: { ok: false, text: "Nothing changed: Microsoft was closed before it finished." },
-  expired: { ok: false, text: "That took too long. Press the button again." },
+  missing_access: {
+    ok: false,
+    text: "OneDrive needs reading and writing your files allowed on Microsoft's page. Try again.",
+  },
   taken: { ok: false, text: "That OneDrive is already connected to another team." },
   taken_here: {
     ok: false,
@@ -39,12 +44,13 @@ const ONEDRIVE_RESULTS: SignInResults = {
 export function OneDriveCard() {
   const team = useActiveTeam();
   const drive = useQuery(api.integrations.oneDrive.forTeam, { organizationId: team.id });
-  const startLink = useMutation(api.integrations.oneDrive.startLink);
+  const attach = useAction(api.integrations.oneDrive.attach);
   const disconnect = useMutation(api.integrations.oneDrive.disconnect);
   const setAutoImport = useMutation(api.integrations.oneDrive.setAutoImport);
   const { busy, run, openSignIn } = useCardActions();
 
-  useSignInResult("onedrive", ONEDRIVE_RESULTS);
+  const attachHere = useCallback(() => attach({ organizationId: team.id }), [attach, team.id]);
+  useSignInResult("onedrive", ONEDRIVE_RESULTS, attachHere);
 
   if (drive === undefined) return <Skeleton className="h-40 rounded-xl" />;
   if (drive === null) return null;
@@ -52,7 +58,8 @@ export function OneDriveCard() {
   function connect() {
     return openSignIn(
       "connect",
-      () => startLink({ organizationId: team.id }),
+      () =>
+        linkAccount("microsoft", "/settings/integrations/onedrive", "onedrive", ONEDRIVE_SCOPES),
       "Microsoft could not be opened. Try again.",
     );
   }
