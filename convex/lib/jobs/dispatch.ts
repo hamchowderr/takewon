@@ -3,6 +3,7 @@ import { callStep, getStep, StepSetupError, ToolkitError } from "@takewon/step-c
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { type ActionCtx } from "../../_generated/server";
+import { RenewalFailedError } from "../accountTokens";
 import { decryptSecret } from "../crypto";
 import { joinEachWords } from "../disclosure";
 
@@ -31,7 +32,8 @@ const PLAIN_ERRORS = [
 /**
  * How a job that could not be sent fails. A request the toolkit refuses, or a file
  * that is gone, fails the same way every time (permanent). A toolkit that is busy,
- * restarting or out of reach may be back shortly (trouble at the toolkit).
+ * restarting or out of reach may be back shortly (trouble at the toolkit), and so may a
+ * service that could not renew a sign-in just now.
  */
 export function failureOf(error: unknown): {
   message: string;
@@ -45,6 +47,12 @@ export function failureOf(error: unknown): {
       permanent: !transient,
       toolkitTrouble: transient,
     };
+  }
+  if (
+    error instanceof RenewalFailedError ||
+    (error as Error)?.cause instanceof RenewalFailedError
+  ) {
+    return { message: (error as Error).message, permanent: false, toolkitTrouble: false };
   }
   if (PLAIN_ERRORS.some((kind) => error instanceof kind)) {
     return { message: (error as Error).message, permanent: true, toolkitTrouble: false };

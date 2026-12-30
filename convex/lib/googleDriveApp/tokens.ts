@@ -9,7 +9,6 @@ import { accessTokenOf, RenewalFailedError, SignInLostError } from "../accountTo
  */
 const DOWNLOAD_FRESH_MS = 50 * 60 * 1000;
 
-/** A Google sign-in started from Settings must come back within this long. */
 /** An access token with less than this left is renewed before it is used. */
 export const RENEW_MS = 5 * 60 * 1000;
 
@@ -36,7 +35,9 @@ export async function accessTokenFor(
   try {
     return await accessTokenOf(ctx, row.authAccountId, freshFor);
   } catch (error) {
-    if (error instanceof RenewalFailedError) throw new DriveSignInError(error.message);
+    if (error instanceof RenewalFailedError) {
+      throw new DriveSignInError(error.message, { cause: error });
+    }
     if (!(error instanceof SignInLostError)) throw error;
     await ctx.runMutation(internal.integrations.googleDrive.markSignInLost, { connectionId });
     throw new DriveSignInError(

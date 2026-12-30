@@ -28,7 +28,9 @@ export async function accessTokenFor(
   try {
     return await accessTokenOf(ctx, row.authAccountId, freshFor);
   } catch (error) {
-    if (error instanceof RenewalFailedError) throw new GoogleSignInError(error.message);
+    if (error instanceof RenewalFailedError) {
+      throw new GoogleSignInError(error.message, { cause: error });
+    }
     if (!(error instanceof SignInLostError)) throw error;
     await ctx.runMutation(internal.integrations.googleMeet.markSignInLost, { connectionId });
     throw new GoogleSignInError(
