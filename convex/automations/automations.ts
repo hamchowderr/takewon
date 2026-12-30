@@ -5,6 +5,8 @@ import {
   exportAutomation,
   MAX_AUTOMATION_FILE_CHARS,
   withinLength,
+  fitsUploadRule,
+  hasUploadRule,
   platformGuideText,
   motionGuideText,
   nodeTypeIndex,
@@ -418,7 +420,8 @@ export const loadUploadForTrigger = internalQuery({
               ({ trigger }) =>
                 !trigger.ask &&
                 (trigger.fileType === "any" || trigger.fileType === family) &&
-                withinLength(trigger, upload.details),
+                withinLength(trigger, upload.details) &&
+                fitsUploadRule(trigger, upload),
             )
             .map(({ id }) => ({ automationId: automation._id, triggerId: id }))
         : [],
@@ -456,8 +459,9 @@ export const startFromUpload = internalMutation({
 
 /**
  * The automations that run by themselves on an upload, for "On this upload" where each can
- * be unticked for one file. Those set to ask first are left out: they never run by
- * themselves. Members only.
+ * be unticked for one file, and for the trigger panel's note on others sharing the same
+ * uploads. Those set to ask first are left out: they never run by themselves. `everyUpload`
+ * is true when one of its triggers has no From or Name rule. Members only.
  */
 export const runOnUpload = query({
   args: { organizationId: v.string() },
@@ -474,6 +478,7 @@ export const runOnUpload = query({
             _id: automation._id,
             name: automation.name,
             fileTypes: types.includes("any") ? ["any" as const] : types,
+            everyUpload: fits.some(({ trigger }) => !hasUploadRule(trigger)),
           },
         ];
       })

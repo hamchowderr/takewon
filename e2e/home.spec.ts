@@ -36,7 +36,7 @@ test("a new team's home shows getting set up, fits the window, and leaves templa
   // Nothing about the toolkit on Home: that is in Settings.
   await expect(page.getByTestId("processing-status")).toHaveCount(0);
   await expect(page.getByRole("main")).not.toContainText(/toolkit/i);
-  const setup = page.getByRole("region", { name: /^Getting started, 0 of 4 done$/ });
+  const setup = page.getByRole("region", { name: /^Getting started, 0 of 5 done$/ });
   await expect(setup.getByRole("link", { name: /Add your logo/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "This week" })).toBeVisible();
 
@@ -74,14 +74,14 @@ test("a new team's home shows getting set up, fits the window, and leaves templa
   // Getting started points to every template, on one page, by category, and searchable.
   await setup.getByRole("link", { name: /Switch on an automation/ }).click();
   await expect(page).toHaveURL(/\/automations\/new$/);
-  await expect(page.getByRole("button", { name: /^All 96$/ })).toHaveAttribute(
+  await expect(page.getByRole("button", { name: /^All 100$/ })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   await page.getByRole("button", { name: /^Music \d+$/ }).click();
   await expect(page.getByText("Lyric Video With Highlighted Words")).toBeVisible();
   await expect(page.getByText("Clips For Social")).toHaveCount(0);
-  await page.getByRole("button", { name: /^All 96$/ }).click();
+  await page.getByRole("button", { name: /^All 100$/ }).click();
   await page.getByLabel("Find a ready-made automation").fill("loudness");
   await expect(page.getByText("Even out loudness for platforms")).toBeVisible();
   await page.getByLabel("Find a ready-made automation").fill("");

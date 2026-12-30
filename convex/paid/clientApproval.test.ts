@@ -5,10 +5,10 @@ import type { Id } from "../_generated/dataModel";
 import { startRun } from "../lib/runStart";
 import { addPerson, addTeam, backend, licensedCopy } from "../test.setup";
 
-licensedCopy();
-
 // An Approval step that lets the client decide: the files wait in the client's portal,
-// and the client's answer there decides the step.
+// and the client's answer there decides the step. Client review is a paid feature on a
+// self-hosted copy.
+licensedCopy();
 
 const FILE = "https://files.example/launch_teaser.mp4";
 const GUEST = "riley-browser-0001";

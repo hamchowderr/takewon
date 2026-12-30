@@ -21,8 +21,10 @@ describe("the agent's sidebar", () => {
     );
     expect(screen.queryByRole("button", { name: "Agent" })).toBeNull();
     expect(screen.queryByText("Agent")).toBeNull();
-    const button = screen.getByRole("button", { name: "Open the agent" });
+    const button = screen.getByRole("button", { name: "Open the agent chat" });
     expect(button).toHaveAttribute("aria-keyshortcuts", "Meta+J Control+J");
+    // It says what it opens, so a request goes to the chat, not the Agent page.
+    expect(button).toHaveTextContent("Chat");
     await userEvent.click(button);
     expect(open.result.current).toBe(true);
   });

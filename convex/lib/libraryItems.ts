@@ -1,4 +1,4 @@
-import { titleFromFileName, withinLength } from "@takewon/automation-core";
+import { fitsUploadRule, titleFromFileName, withinLength } from "@takewon/automation-core";
 import { thumbnailOfLabel } from "@takewon/step-catalog";
 import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
@@ -160,7 +160,8 @@ export async function fileRunsOf(ctx: QueryCtx, item: Doc<"libraryItems">) {
             ({ trigger }) =>
               trigger.ask === true &&
               (trigger.fileType === "any" || trigger.fileType === family) &&
-              withinLength(trigger, upload.details),
+              withinLength(trigger, upload.details) &&
+              fitsUploadRule(trigger, upload),
           ),
       )
     : [];

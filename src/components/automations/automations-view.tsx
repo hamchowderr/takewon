@@ -2,6 +2,7 @@
 
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
+import { type Starter, suggestedStarters } from "@takewon/automation-core";
 import { useMutation, useQuery } from "convex/react";
 import { ChevronLeft, FolderOpen, FolderPlus, Plus, Workflow } from "lucide-react";
 import Link from "next/link";
@@ -17,9 +18,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import { errorMessage } from "@/lib/format";
 
+import { switchedSentence } from "@/lib/automations";
 import { useActiveTeam } from "@/lib/team-context";
 
 import { TeamFollowOns } from "./follow-ons";
+import { SuggestedTemplates } from "./suggested-templates";
 
 import { TemplateGallery } from "./template-gallery";
 import { AutomationFolderRow, FolderDialog, type FolderDialogState } from "./automation-folders";
@@ -34,6 +37,7 @@ export function AutomationsView() {
   const setEnabled = useMutation(api.automations.automations.setEnabled);
   const clients = useQuery(api.team.clients.list, { organizationId: team.id });
   const teamFolders = useQuery(api.automations.automationFolders.list, { organizationId: team.id });
+  const workflows = useQuery(api.automations.workflows.list, { organizationId: team.id });
   const moveTo = useMutation(api.automations.automationFolders.moveAutomation);
   const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
   const [folderName, setFolderName] = useState("");
@@ -112,21 +116,7 @@ export function AutomationsView() {
       {automations === undefined ? (
         <Skeleton className="h-48 rounded-xl" />
       ) : automations.length === 0 && folders.length === 0 ? (
-        <div className="grid gap-5">
-          <div className="flex items-center gap-3">
-            <div className="bg-muted flex size-10 shrink-0 items-center justify-center rounded-lg">
-              <Workflow className="size-5" aria-hidden="true" />
-            </div>
-            <div className="grid gap-0.5">
-              <h2 className="font-medium">Start from a template</h2>
-              <p className="text-muted-foreground text-sm">
-                Pick one to see what it does and name it. Change it on the canvas, switch it on, and
-                it runs by itself.
-              </p>
-            </div>
-          </div>
-          <TemplateGallery disabled={pending} emptyCanvas={false} onCreate={onCreate} />
-        </div>
+        <FirstTemplates organizationId={team.id} disabled={pending} onCreate={onCreate} />
       ) : (
         <div className="flex flex-col gap-4">
           {folderId && !folder ? (
@@ -168,9 +158,15 @@ export function AutomationsView() {
                   automation={automation}
                   folders={folders}
                   client={clients?.find((client) => client._id === automation.clientId) ?? null}
+                  workflow={
+                    workflows?.find((each) =>
+                      each.automations.some((one) => one.automationId === automation._id),
+                    )?.name ?? null
+                  }
                   onSwitch={async (enabled) => {
                     try {
                       await setEnabled({ automationId: automation._id, enabled });
+                      toast.success(switchedSentence(automation.name, automation.trigger, enabled));
                     } catch (caught) {
                       toast.error(errorMessage(caught, "It could not be switched on."));
                     }
@@ -190,6 +186,7 @@ export function AutomationsView() {
             </ItemList>
           )}
           <Pager {...pager} noun="automations" />
+          {!folder && <SuggestedTemplates organizationId={team.id} automations={automations} />}
           {/* Templates that follow on from the ones the team has, moved here from Home. */}
           {!folder && <TeamFollowOns organizationId={team.id} />}
         </div>
@@ -205,5 +202,40 @@ export function AutomationsView() {
 
       <RemoveAutomationDialog removing={removing} onClose={() => setRemoving(null)} />
     </>
+  );
+}
+
+/** A team with no automations yet starts from a template, suggested ones first. */
+function FirstTemplates({
+  organizationId,
+  disabled,
+  onCreate,
+}: {
+  organizationId: string;
+  disabled: boolean;
+  onCreate: (starter: Starter | null, name: string) => Promise<void>;
+}) {
+  const goals = useQuery(api.storyboards.contentGoals.get, { organizationId });
+  return (
+    <div className="grid gap-5">
+      <div className="flex items-center gap-3">
+        <div className="bg-muted flex size-10 shrink-0 items-center justify-center rounded-lg">
+          <Workflow className="size-5" aria-hidden="true" />
+        </div>
+        <div className="grid gap-0.5">
+          <h2 className="font-medium">Start from a template</h2>
+          <p className="text-muted-foreground text-sm">
+            Pick one to see what it does and name it. Change it on the canvas, switch it on, and it
+            runs by itself.
+          </p>
+        </div>
+      </div>
+      <TemplateGallery
+        disabled={disabled}
+        emptyCanvas={false}
+        suggested={suggestedStarters(goals?.kinds ?? [])}
+        onCreate={onCreate}
+      />
+    </div>
   );
 }

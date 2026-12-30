@@ -20,7 +20,7 @@ describe("the ready-made automations", () => {
     for (const starter of STARTERS) {
       expect(screen.getAllByText(starter.name, { exact: true }).length).toBeGreaterThan(0);
     }
-    expect(screen.getByRole("button", { name: /^All 96$/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^All 100$/ })).toBeTruthy();
   });
 
   test("narrows to one category", () => {
@@ -112,14 +112,56 @@ describe("the ready-made automations", () => {
     fireEvent.change(screen.getByLabelText("Find a ready-made automation"), {
       target: { value: "speaker" },
     });
-    expect(cards().map((card) => card.textContent)).toEqual([
-      expect.stringContaining("Clips That Follow The Speaker"),
-      expect.stringContaining("Vertical That Follows The Speaker"),
-      expect.stringContaining("Old Talk To Posts"),
-      // Its backup is found too, under After another automation.
-      expect.stringContaining("Backup When Following The Speaker Fails"),
-      expect.stringContaining("Backup When Clips Can't Follow The Speaker"),
-    ]);
+    // One list, best match first: "speaker" in the name before "speaker" in the description.
+    expect(screen.getByRole("heading", { name: /^Best matches/ })).toBeTruthy();
+    const found = cards().map((card) => card.textContent ?? "");
+    const named = [
+      "Clips That Follow The Speaker",
+      "Best Clips That Follow The Speaker",
+      "Vertical That Follows The Speaker",
+      "Backup When Following The Speaker Fails",
+      "Backup When Clips Can't Follow The Speaker",
+    ];
+    for (const name of named) {
+      expect(found.findIndex((text) => text.includes(name))).toBeLessThan(named.length);
+    }
+    expect(found.at(-1)).toContain("Old Talk To Posts");
+  });
+
+  test("finds the main job by any word: podcast clips, best moments, lesson, panel, zoom", () => {
+    renderInApp(<TemplateGallery onCreate={vi.fn()} />);
+    const search = (value: string) => {
+      fireEvent.change(screen.getByLabelText("Find a ready-made automation"), {
+        target: { value },
+      });
+      return cards().map((card) => card.textContent ?? "");
+    };
+    expect(search("podcast clips")[0]).toMatch(
+      /^.*Clips (From The Episode|That Follow The Speaker)/,
+    );
+    expect(search("best moments")).toEqual(
+      expect.arrayContaining([expect.stringContaining("Webinar Highlights")]),
+    );
+    expect(search("lesson")[0]).toContain("Lesson Chapters");
+    expect(search("panel")).toEqual(
+      expect.arrayContaining([expect.stringContaining("Webinar Highlights")]),
+    );
+    expect(search("zoom")[0]).not.toContain("Spotify Canvas");
+  });
+
+  test("shows the ones for what the team makes first", () => {
+    const pack = STARTERS.find((s) => s.id === "coaching-session-pack")!;
+    renderInApp(<TemplateGallery onCreate={vi.fn()} suggested={[pack]} />);
+    const headings = screen.getAllByRole("heading").map((heading) => heading.textContent);
+    expect(headings[0]).toMatch(/^For what you make/);
+    const forYou = screen.getByRole("region", { name: /^For what you make/ });
+    expect(within(forYou).getByText("Coaching Session Pack")).toBeTruthy();
+  });
+
+  test("opens straight on the preview of a ready-made it is given", () => {
+    const pack = STARTERS.find((s) => s.id === "lesson-chapters")!;
+    renderInApp(<TemplateGallery onCreate={vi.fn()} initial={pack} />);
+    expect(screen.getByRole("region", { name: "Lesson Chapters" })).toBeTruthy();
   });
 
   test("lists hook variants and length cuts together, for every kind of video", () => {

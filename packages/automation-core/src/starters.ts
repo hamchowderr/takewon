@@ -2,6 +2,7 @@ import type { AutomationEdge, AutomationNode } from "./graph";
 import type { Schedule } from "./schedule";
 import { WORKFLOWS } from "./starters-workflows";
 import { FOLLOW_ONS, RECIPES } from "./starters-more";
+import type { UploadFrom } from "./upload-rule";
 
 type FileType = "any" | "video" | "audio" | "image";
 
@@ -16,6 +17,10 @@ export type StarterTrigger =
       minSeconds?: number;
       /** Only files at most this long, in seconds, start the automation. */
       maxSeconds?: number;
+      /** Only files that came from this place start it (upload-rule.ts). Left out: any place. */
+      from?: UploadFrom;
+      /** Only files whose name holds one of these words, in any case. Left out: any name. */
+      nameHas?: string[];
       /**
        * True: it never runs by itself; each upload it fits shows it, ready to run with one
        * press. Left out: it runs on every upload it fits.
@@ -79,6 +84,8 @@ export interface Starter {
    * is made to follow, best fit first. Setting it up after one of them wires the two.
    */
   follows?: string[];
+  /** Other words people search for it by, such as "zoom" or "lesson", when its name and description do not say them. */
+  keywords?: string[];
 }
 
 /** Ready-made automations a team can start from and then change. */

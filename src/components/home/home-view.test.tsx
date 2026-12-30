@@ -16,6 +16,7 @@ const SETUP_DONE = {
   automationOn: true,
   firstRun: true,
   goals: true,
+  recordings: true,
 };
 const run = (n: number, status: string, extra: Record<string, unknown> = {}) => ({
   runId: `run${n}`,
@@ -34,7 +35,7 @@ function summary(overrides: Record<string, unknown> = {}) {
     week: { runs: 12, done: 10, failed: 1, going: 1 },
     recentRuns: [run(1, "done"), run(2, "failed", { error: "The toolkit did not answer." })],
     failures: [run(2, "failed", { error: "The toolkit did not answer." })],
-    automations: { total: 4, on: 3 },
+    automations: { total: 4, on: 3, offered: 0 },
     setup: SETUP_DONE,
     ...overrides,
   };
@@ -169,6 +170,21 @@ describe("the home page", () => {
     expect(list.closest(".bg-surface")).toBeNull();
   });
 
+  test("says ones setting up added are offered on uploads, as setting up said", () => {
+    answerQuery(
+      api.team.home.summary,
+      summary({
+        week: { runs: 0, done: 0, failed: 0, going: 0 },
+        automations: { total: 1, on: 0, offered: 1 },
+      }),
+    );
+    renderInApp(<HomeView />);
+    expect(screen.getByTestId("home-week").textContent).toBe(
+      "1 automation offered on uploads. Nothing has run this week.",
+    );
+    expect(screen.getByTestId("home-week").textContent).not.toMatch(/automation on/);
+  });
+
   test("shows no templates: those live on the Automations page", () => {
     answerQuery(
       api.team.home.summary,
@@ -176,7 +192,7 @@ describe("the home page", () => {
         recentRuns: [],
         failures: [],
         week: { runs: 0, done: 0, failed: 0, going: 0 },
-        automations: { total: 0, on: 0 },
+        automations: { total: 0, on: 0, offered: 0 },
         setup: { ...SETUP_DONE, automationOn: false, firstRun: false },
       }),
     );
@@ -202,8 +218,8 @@ describe("the home page", () => {
       summary({ setup: { ...SETUP_DONE, brand: false, firstRun: false } }),
     );
     const { unmount } = renderInApp(<HomeView />);
-    const setup = screen.getByRole("region", { name: "Getting started, 2 of 4 done" });
-    expect(within(setup).getByRole("progressbar").getAttribute("aria-valuenow")).toBe("2");
+    const setup = screen.getByRole("region", { name: "Getting started, 3 of 5 done" });
+    expect(within(setup).getByRole("progressbar").getAttribute("aria-valuenow")).toBe("3");
     expect(
       within(setup)
         .getByRole("link", { name: /Add your logo/ })
@@ -232,12 +248,23 @@ describe("the home page", () => {
   test("asks what the team makes until it is answered", () => {
     answerQuery(api.team.home.summary, summary({ setup: { ...SETUP_DONE, goals: false } }));
     renderInApp(<HomeView />);
-    const setup = screen.getByRole("region", { name: "Getting started, 3 of 4 done" });
+    const setup = screen.getByRole("region", { name: "Getting started, 4 of 5 done" });
     expect(
       within(setup)
         .getByRole("link", { name: /Tell us what you make/ })
         .getAttribute("href"),
     ).toBe("/get-started");
+  });
+
+  test("keeps Connect your recordings until a recording app is connected", () => {
+    answerQuery(api.team.home.summary, summary({ setup: { ...SETUP_DONE, recordings: false } }));
+    renderInApp(<HomeView />);
+    const setup = screen.getByRole("region", { name: "Getting started, 4 of 5 done" });
+    expect(
+      within(setup)
+        .getByRole("link", { name: /Connect your recordings/ })
+        .getAttribute("href"),
+    ).toBe("/settings/integrations?tab=meetings");
   });
 
   test("never mentions the toolkit: no button, no setup steps, nothing while it works", () => {

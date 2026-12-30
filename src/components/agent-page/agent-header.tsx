@@ -3,14 +3,17 @@
 import { api } from "@convex/_generated/api";
 import { AGENT } from "@takewon/review-core";
 import { useMutation } from "convex/react";
-import { ExternalLink, History, X } from "lucide-react";
+import { Bot, ExternalLink, History, Plug, X } from "lucide-react";
+import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { Face } from "@/components/review/person";
+import { integrationsTabHref } from "@/components/settings/settings-pages";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { showAgent } from "@/lib/agent-open";
 import { errorMessage } from "@/lib/format";
 import { useActiveTeam } from "@/lib/team-context";
 
@@ -45,18 +48,35 @@ export function AgentHeader({
   studioHref?: { href: string; newTab: boolean };
 }) {
   return (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-3 md:flex-nowrap">
+    <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
       <Face id={AGENT.id} name="takewon" className="size-11 rounded-xl" />
       <div className="flex min-w-0 flex-1 basis-48 flex-col">
         <h1 className="text-2xl font-semibold tracking-tight">Agent</h1>
         <p className="text-muted-foreground text-sm text-pretty">{standing(agent)}</p>
       </div>
-      <div className="-ml-3 flex w-full shrink-0 flex-wrap items-center gap-1 md:ml-0 md:w-auto">
+      <div className="-ml-3 flex w-full flex-wrap items-center gap-1 md:ml-0 md:w-auto">
+        <Button variant="secondary" onClick={() => showAgent(true)}>
+          <Bot />
+          Open Chat
+        </Button>
+        <AiApps />
         {agent && <Versions open={versionsOpen} onToggle={onVersions} />}
         {studioHref && <Studio studioHref={studioHref} />}
         {agent?.hasDraft && <Draft agent={agent} />}
       </div>
     </header>
+  );
+}
+
+/** The AI Apps page: Claude, ChatGPT, Codex, n8n and others use the team's automations by MCP. */
+function AiApps() {
+  return (
+    <Button asChild variant="ghost">
+      <Link href={integrationsTabHref("mcp")}>
+        <Plug />
+        Connect AI Apps
+      </Link>
+    </Button>
   );
 }
 
