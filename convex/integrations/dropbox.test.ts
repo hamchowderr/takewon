@@ -263,6 +263,26 @@ describe("connecting Dropbox", () => {
     expect(shown?.me?.needsReconnect).toBeFalsy();
   });
 
+  test("Better Auth's own token endpoints are refused for Dropbox", async () => {
+    const setup = await setUp();
+    await connect(setup);
+    await expireTokens(setup.t);
+    const [linked] = await dropboxAccounts(setup.t);
+    const cookie = await sessionCookie(setup.owner);
+    const headers = { cookie, "content-type": "application/json", origin: "http://localhost:3000" };
+    const body = JSON.stringify({ accountId: linked._id });
+    for (const path of ["/api/auth/refresh-token", "/api/auth/get-access-token"]) {
+      const response = await setup.t.fetch(path, { method: "POST", headers, body });
+      expect(await response.json()).toMatchObject({ message: /renewed by takewon/ });
+    }
+    const info = await setup.t.fetch(`/api/auth/account-info?accountId=${linked._id}`, {
+      method: "GET",
+      headers,
+    });
+    expect(await info.json()).toMatchObject({ message: /renewed by takewon/ });
+    expect(tokenForms.some((form) => form.get("grant_type") === "refresh_token")).toBe(false);
+  });
+
   test("an access token running low is renewed once, however many calls need it", async () => {
     const setup = await setUp();
     await connect(setup);
