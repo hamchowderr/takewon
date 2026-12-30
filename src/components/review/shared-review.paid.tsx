@@ -228,12 +228,14 @@ function Workspace({
   );
 }
 
-/** Once the team has decided, the guest sees what they decided instead of the buttons. */
-function DecidedBadge({ approved }: { approved: boolean }) {
+/** Once it is decided, the guest sees who decided what instead of the buttons. */
+function DecidedBadge({ approved, by }: { approved: boolean; by: string | null }) {
+  const team = approved ? "Approved by the team" : "The team is making changes";
+  const client = approved ? `Approved by ${by}` : `${by} asked for changes`;
   return (
     <Badge variant={approved ? "default" : "destructive"}>
       {approved ? <Check /> : <Undo2 />}
-      {approved ? "Approved by the team" : "The team is making changes"}
+      {by ? client : team}
     </Badge>
   );
 }
@@ -301,7 +303,10 @@ function Verdict({
   narrow?: boolean;
 }) {
   const { busy, say } = useSay(token, guest);
-  if (room.status !== "open") return <DecidedBadge approved={room.status === "approved"} />;
+  if (room.status !== "open") {
+    const by = room.decidedByClient && room.verdict ? room.verdict.name : null;
+    return <DecidedBadge approved={room.status === "approved"} by={by} />;
+  }
   if (!room.allowVerdict) return null;
   const verdict = room.verdict;
   const button = { verdict, narrow, busy, onSay: (approved: boolean) => void say(approved) };

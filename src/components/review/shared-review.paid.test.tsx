@@ -18,6 +18,7 @@ const room = (over: Record<string, unknown> = {}) => ({
   status: "open",
   allowVerdict: true,
   verdict: null,
+  decidedByClient: false,
   clips: [
     {
       _id: "clip_a",
@@ -216,6 +217,19 @@ describe("a review shared with a client", () => {
     open(room({ status: "approved" }));
     expect(screen.getByText("Approved by the team")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+
+  test("says the client decided when their verdict closed an approval step's room", () => {
+    signedAs();
+    const verdict = { name: "Riley", approved: true, at: 1 };
+    const first = open(room({ status: "approved", decidedByClient: true, verdict }));
+    expect(screen.getByText("Approved by Riley")).toBeVisible();
+    expect(screen.queryByText("Approved by the team")).toBeNull();
+    first.unmount();
+
+    const changes = { ...verdict, approved: false };
+    open(room({ status: "rejected", decidedByClient: true, verdict: changes }));
+    expect(screen.getByText("Riley asked for changes")).toBeVisible();
   });
 });
 
