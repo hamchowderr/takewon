@@ -220,5 +220,3 @@ export type McpServer = {
 
 /** A tool's own error, said to the agent in plain words rather than as a protocol error. */
 export class ToolSaid extends Error {}
-
-export type McpReply = { status: number; body: Record<string, unknown> | null };
