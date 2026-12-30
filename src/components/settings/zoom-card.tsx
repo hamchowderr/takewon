@@ -20,40 +20,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { useActiveTeam } from "@/lib/team-context";
-import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
+import { startZoomLink } from "@/lib/zoom-link";
 
 import { BroughtInMeetings, PastRecordings } from "./meeting-recordings";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 import { useCardActions } from "./use-card-actions";
 import { AlsoConnected } from "./connection-parts";
-
-/** What Settings says when Zoom sends someone back, by the result in the address. */
-const ZOOM_RESULTS: SignInResults = {
-  connected: { ok: true, text: "Your Zoom is connected" },
-  account_connected: {
-    ok: true,
-    text: "The whole Zoom account is connected. Every host's recordings now come in",
-  },
-  account_taken: {
-    ok: false,
-    text: "That Zoom account is already connected as a whole to another team.",
-  },
-  not_manager: {
-    ok: false,
-    text: "Only a team owner or admin can connect a whole Zoom account.",
-  },
-  cancelled: { ok: false, text: "Nothing changed: Zoom was closed before it finished." },
-  expired: { ok: false, text: "That took too long. Press the button again." },
-  taken: { ok: false, text: "That Zoom account is already connected to another team." },
-  taken_here: {
-    ok: false,
-    text: "Someone else on the team has already connected that Zoom account.",
-  },
-  not_member: { ok: false, text: "You are no longer on this team." },
-  not_ready: { ok: false, text: "Zoom is not set up on this dashboard yet." },
-  refused: { ok: false, text: "Zoom did not finish signing you in. Try again." },
-  unreachable: { ok: false, text: "Zoom could not be reached. Try again in a minute." },
-};
+import { useZoomSignInResults } from "./use-zoom-sign-in-results";
 
 type Past = {
   meetingUuid: string;
@@ -71,7 +44,6 @@ type Past = {
 export function ZoomCard() {
   const team = useActiveTeam();
   const zoom = useQuery(api.integrations.zoom.forTeam, { organizationId: team.id });
-  const startLink = useMutation(api.integrations.zoom.startLink);
   const disconnect = useMutation(api.integrations.zoom.disconnect);
   const setAutoImport = useMutation(api.integrations.zoom.setAutoImport);
   const listPast = useAction(api.integrations.zoom.pastRecordings);
@@ -79,7 +51,7 @@ export function ZoomCard() {
   const { busy, run, openSignIn } = useCardActions();
   const [past, setPast] = useState<Past[] | null>(null);
 
-  useSignInResult("zoom", ZOOM_RESULTS);
+  useZoomSignInResults(team.id);
 
   if (zoom === undefined) return <Skeleton className="h-40 rounded-xl" />;
   if (zoom === null) return null;
@@ -87,7 +59,7 @@ export function ZoomCard() {
   function connect(wholeAccount = false) {
     return openSignIn(
       wholeAccount ? "connect-account" : "connect",
-      () => startLink({ organizationId: team.id, ...(wholeAccount ? { wholeAccount: true } : {}) }),
+      () => startZoomLink(wholeAccount),
       "Zoom could not be opened. Try again.",
     );
   }

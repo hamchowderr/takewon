@@ -13,7 +13,14 @@ import { decryptSecret } from "../lib/crypto";
 import { GOOGLE_DRIVE_SCOPES } from "../lib/googleDrive";
 import { GOOGLE_MEET_SCOPES } from "../lib/googleMeet";
 import { DROPBOX_SCOPES } from "../lib/linkProviders/dropbox";
-import { DROPBOX, GOOGLE_WORKSPACE, MICROSOFT } from "../lib/linkProviders/shared";
+import {
+  DROPBOX,
+  GOOGLE_WORKSPACE,
+  MICROSOFT,
+  ZOOM,
+  ZOOM_ACCOUNT,
+} from "../lib/linkProviders/shared";
+import { ZOOM_ACCOUNT_SCOPES, ZOOM_SCOPES } from "../lib/zoomApp/app";
 import { ONEDRIVE_SCOPES, scopesFor } from "../lib/microsoftScopes";
 
 /**
@@ -26,7 +33,12 @@ import { ONEDRIVE_SCOPES, scopesFor } from "../lib/microsoftScopes";
 const PAGE = 50;
 
 /** A row as the scopes see it; `_id` keeps rows without these fields assignable. */
-type Granted = { _id: string; sharedGranted?: boolean; channelsGranted?: boolean };
+type Granted = {
+  _id: string;
+  sharedGranted?: boolean;
+  channelsGranted?: boolean;
+  wholeAccount?: boolean;
+};
 
 /**
  * The tables whose sign-ins move, each with its Better Auth provider and the scopes the
@@ -42,7 +54,17 @@ const MOVES = {
       scopesFor({ shared: row.sharedGranted, channels: row.channelsGranted }),
   },
   oneDriveConnections: { providerId: MICROSOFT, scopes: () => ONEDRIVE_SCOPES },
+  // Each Zoom app is its own provider: a whole account's sign-in is the admin app's.
+  zoomConnections: {
+    providerId: (row: Granted) => (row.wholeAccount ? ZOOM_ACCOUNT : ZOOM),
+    scopes: (row: Granted) => (row.wholeAccount ? ZOOM_ACCOUNT_SCOPES : ZOOM_SCOPES),
+  },
 } as const;
+
+/** A move's provider for one row. */
+function providerOf(move: (typeof MOVES)[Table], row: Granted): string {
+  return typeof move.providerId === "string" ? move.providerId : move.providerId(row);
+}
 type Table = keyof typeof MOVES;
 const table = v.union(...Object.keys(MOVES).map((name) => v.literal(name as Table)));
 
@@ -67,8 +89,13 @@ export const toMove = internalQuery({
 type AccountRow = { _id: string; userId: string; scope?: string | null };
 
 /** The service's own id for the account a row signs in with. */
-function accountIdOf(row: { accountId?: string; googleUserId?: string; msUserId?: string }) {
-  return row.accountId ?? row.googleUserId ?? row.msUserId ?? "";
+function accountIdOf(row: {
+  accountId?: string;
+  googleUserId?: string;
+  msUserId?: string;
+  zoomUserId?: string;
+}) {
+  return row.accountId ?? row.googleUserId ?? row.msUserId ?? row.zoomUserId ?? "";
 }
 
 /**
@@ -130,7 +157,7 @@ export const place = internalMutation({
     if (!row || row.authAccountId) return "gone";
     const authAccountId = await placeOnAccount(
       ctx,
-      { providerId: MOVES[args.table].providerId, scopes: MOVES[args.table].scopes(row) },
+      { providerId: providerOf(MOVES[args.table], row), scopes: MOVES[args.table].scopes(row) },
       { ...row, accountId: accountIdOf(row) },
       { accessToken: args.accessToken, refreshToken: args.refreshToken },
     );
@@ -151,9 +178,12 @@ export const place = internalMutation({
 
 /** How each table says its sign-in no longer works. */
 function lostSignIn(name: Table) {
-  return name === "googleMeetConnections" || name === "googleDriveConnections"
-    ? { signInLostAt: Date.now() }
-    : { needsReconnect: true };
+  if (name === "googleMeetConnections" || name === "googleDriveConnections") {
+    return { signInLostAt: Date.now() };
+  }
+  // A Zoom row has no such mark: it keeps its old sign-in, and with no linked account
+  // its next use says to connect Zoom again.
+  return name === "zoomConnections" ? {} : { needsReconnect: true };
 }
 
 async function moveTable(ctx: ActionCtx, name: Table): Promise<number> {
@@ -191,6 +221,7 @@ export const run = internalAction({
     googleDrive: v.number(),
     microsoft: v.number(),
     oneDrive: v.number(),
+    zoom: v.number(),
   }),
   handler: async (ctx) => ({
     dropbox: await moveTable(ctx, "dropboxConnections"),
@@ -198,5 +229,6 @@ export const run = internalAction({
     googleDrive: await moveTable(ctx, "googleDriveConnections"),
     microsoft: await moveTable(ctx, "microsoftConnections"),
     oneDrive: await moveTable(ctx, "oneDriveConnections"),
+    zoom: await moveTable(ctx, "zoomConnections"),
   }),
 });

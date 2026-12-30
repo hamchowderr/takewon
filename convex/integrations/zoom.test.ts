@@ -1,17 +1,24 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, test, vi } from "vitest";
-import { api, internal } from "../_generated/api";
+import { api, components, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { isFromZoom, pickRecordingFile, recordingFileName } from "../lib/zoom";
 import { addPerson, addTeam } from "../test.setup";
+import { expireLinked, linkedAccounts } from "../lib/linkAccount.testkit";
+import { ZOOM, ZOOM_ACCOUNT } from "../lib/linkProviders/shared";
 import {
   SECRET,
   refreshes,
   toolkitCalls,
   JORDAN,
   setUp,
-  comeBack,
+  beginZoom,
+  codes,
   connect,
+  revoked,
+  setRefreshStatus,
+  tradedWith,
+  zoomBack,
   sendEvent,
   FILES,
   completed,
@@ -48,17 +55,22 @@ describe("picking the file to bring in", () => {
 });
 
 describe("connecting Zoom", () => {
-  test("a member signs in with Zoom and Settings shows their account; tokens are kept secret", async () => {
+  test("a member signs in with Zoom and Settings shows their account; Better Auth keeps the tokens", async () => {
     const setup = await setUp();
-    const url = await setup.owner.as.mutation(api.integrations.zoom.startLink, {
-      organizationId: setup.team,
-    });
-    const start = new URL(url);
+    const begun = await beginZoom(setup.t, setup.owner);
+    const start = new URL(begun.url);
     expect(start.origin + start.pathname).toBe("https://zoom.test/oauth/authorize");
     expect(start.searchParams.get("client_id")).toBe("zoom-client-id");
     expect(start.searchParams.get("redirect_uri")).toBe("https://site.test/zoom/callback");
+    // Zoom's apps carry their scopes themselves, so none are asked for.
+    expect(start.searchParams.get("scope")).toBeNull();
 
-    expect(await comeBack(setup.t, url, "c1", JORDAN)).toBe("connected");
+    expect(await zoomBack(setup.t, begun, "c1", JORDAN)).toBe("linked");
+    // The code was traded with the member's app's own keys, sent as Zoom asks.
+    expect(tradedWith.c1).toBe("person");
+    expect(
+      await setup.owner.as.action(api.integrations.zoom.attach, { organizationId: setup.team }),
+    ).toBe("connected");
     const view = await setup.owner.as.query(api.integrations.zoom.forTeam, {
       organizationId: setup.team,
     });
@@ -74,36 +86,93 @@ describe("connecting Zoom", () => {
     expect(memberView?.others).toEqual([{ zoomName: "Jordan Lee", memberName: "Jordan Lee" }]);
 
     const [row] = await setup.t.run((ctx) => ctx.db.query("zoomConnections").collect());
-    expect(row.accessTokenCipher).not.toContain("access-c1");
-    expect(row.refreshTokenCipher).not.toContain("refresh-1");
+    const [linked] = await linkedAccounts(setup.t, ZOOM);
+    expect(row.authAccountId).toBe(linked._id);
+    expect(row.accessTokenCipher).toBeUndefined();
+    expect(linked.accessToken).not.toContain("access-c1");
+    expect(linked.refreshToken).not.toContain("refresh-1");
   });
 
-  test("a sign-in that is unknown, or a Zoom account already on another team, is refused", async () => {
+  test("an answer handed to the other Zoom app does not sign anyone in", async () => {
     const setup = await setUp();
-    const madeUp = await setup.t.fetch("/zoom/callback?code=c9&state=nope", { method: "GET" });
-    expect(new URL(madeUp.headers.get("location")!).searchParams.get("zoom")).toBe("expired");
-    const closed = await setup.t.fetch("/zoom/callback?error=access_denied", { method: "GET" });
-    expect(new URL(closed.headers.get("location")!).searchParams.get("zoom")).toBe("cancelled");
+    process.env.ZOOM_ACCOUNT_CLIENT_ID = "zoom-account-client-id";
+    process.env.ZOOM_ACCOUNT_CLIENT_SECRET = "zoom-account-client-secret";
+    process.env.ZOOM_ACCOUNT_WEBHOOK_SECRET = "zoom-account-webhook-secret-token";
+    const begun = await beginZoom(setup.t, setup.owner);
+    expect(await zoomBack(setup.t, begun, "c1", JORDAN, "account")).toBe("refused");
+    expect(await linkedAccounts(setup.t, ZOOM)).toEqual([]);
+    expect(await linkedAccounts(setup.t, ZOOM_ACCOUNT)).toEqual([]);
+  });
 
-    await connect(setup);
+  test("a made-up sign-in is refused, and so is a Zoom account already on another team", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const setup = await setUp();
+    const madeUp = await setup.t.fetch("/api/auth/callback/zoom?code=c9&state=nope", {
+      method: "GET",
+    });
+    expect(madeUp.status).toBe(302);
+    expect(madeUp.headers.get("location")).not.toContain("zoom=linked");
+
+    expect(await connect(setup)).toBe("connected");
+    // Better Auth links a Zoom user to one person, so someone else cannot link it at all.
     const otherTeam = await addTeam(setup.t, "Other Studio");
     const stranger = await addPerson(setup.t, "Sam Park", [otherTeam]);
-    const url = await stranger.as.mutation(api.integrations.zoom.startLink, {
-      organizationId: otherTeam,
+    expect(await connect(setup, JORDAN, { person: stranger, team: otherTeam, code: "c2" })).toBe(
+      "refused",
+    );
+    // The same person cannot put it on a second team either.
+    const second = await addTeam(setup.t, "Second Studio");
+    await setup.t.run(async (ctx) => {
+      await ctx.runMutation(components.betterAuth.adapter.create, {
+        input: {
+          model: "member",
+          data: {
+            organizationId: second,
+            userId: setup.owner.id,
+            role: "owner",
+            createdAt: Date.now(),
+          },
+        },
+      });
     });
-    expect(await comeBack(setup.t, url, "c2", JORDAN)).toBe("taken");
+    expect(await connect(setup, JORDAN, { team: second, code: "c3" })).toBe("taken");
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
   });
 
-  test("nothing to press when the dashboard has no Zoom app", async () => {
+  test("Settings says so when nothing was linked, or Zoom cannot be reached", async () => {
+    const setup = await setUp();
+    expect(
+      await setup.owner.as.action(api.integrations.zoom.attach, { organizationId: setup.team }),
+    ).toBe("refused");
+    const begun = await beginZoom(setup.t, setup.owner);
+    await zoomBack(setup.t, begun, "c1", JORDAN);
+    delete codes.c1;
+    expect(
+      await setup.owner.as.action(api.integrations.zoom.attach, { organizationId: setup.team }),
+    ).toBe("unreachable");
+  });
+
+  test("someone not on the team cannot put a Zoom on it, and the sign-in is let go", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const setup = await setUp();
+    const otherTeam = await addTeam(setup.t, "Other Studio");
+    const stranger = await addPerson(setup.t, "Sam Park", [otherTeam]);
+    expect(await connect(setup, JORDAN, { person: stranger })).toBe("not_member");
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await linkedAccounts(setup.t, ZOOM)).toEqual([]);
+    expect(revoked).toEqual(["access-c1"]);
+  });
+
+  test("nothing to connect when the dashboard has no Zoom app", async () => {
     delete process.env.ZOOM_WEBHOOK_SECRET;
     const setup = await setUp();
     expect(
       (await setup.owner.as.query(api.integrations.zoom.forTeam, { organizationId: setup.team }))
         ?.ready,
     ).toBe(false);
-    await expect(
-      setup.owner.as.mutation(api.integrations.zoom.startLink, { organizationId: setup.team }),
-    ).rejects.toThrow(/not set up/);
+    expect(
+      await setup.owner.as.action(api.integrations.zoom.attach, { organizationId: setup.team }),
+    ).toBe("not_ready");
   });
 
   test("disconnecting forgets the account and tells Zoom", async () => {
@@ -113,6 +182,8 @@ describe("connecting Zoom", () => {
     await setup.owner.as.mutation(api.integrations.zoom.disconnect, { organizationId: setup.team });
     await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
     expect(await setup.t.run((ctx) => ctx.db.query("zoomConnections").collect())).toEqual([]);
+    expect(await linkedAccounts(setup.t, ZOOM)).toEqual([]);
+    expect(revoked).toEqual(["access-c1"]);
   });
 });
 
@@ -260,12 +331,43 @@ describe("the toolkit bringing a recording in", () => {
     await t.run(async (ctx) => {
       const [found] = await ctx.db.query("zoomImports").collect();
       await ctx.db.patch(found._id, { downloadTokenCipher: undefined });
-      const [connection] = await ctx.db.query("zoomConnections").collect();
-      await ctx.db.patch(connection._id, { expiresAt: Date.now() - 1000 });
     });
+    await expireLinked(t, ZOOM);
     await t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     expect(refreshes).toBe(1);
     expect(toolkitCalls[0].body.download_headers).toEqual({ Authorization: "Bearer access-2" });
+  });
+
+  test("when Zoom refuses the renewal, the import says to connect Zoom again", async () => {
+    const { t, job } = await started();
+    await t.run(async (ctx) => {
+      const [found] = await ctx.db.query("zoomImports").collect();
+      await ctx.db.patch(found._id, { downloadTokenCipher: undefined });
+    });
+    await expireLinked(t, ZOOM);
+    setRefreshStatus(400);
+    await t.action(internal.automations.jobs.dispatch, { jobId: job._id });
+    expect(toolkitCalls).toEqual([]);
+    const after = await t.run((ctx) => ctx.db.get(job._id));
+    expect(after?.status).toBe("failed");
+    expect(after?.error).toMatch(/Connect Zoom again/);
+    expect(after?.permanent).toBe(true);
+  });
+
+  test("when Zoom cannot be reached for the renewal, the import is tried again later", async () => {
+    const { t, job } = await started();
+    await t.run(async (ctx) => {
+      const [found] = await ctx.db.query("zoomImports").collect();
+      await ctx.db.patch(found._id, { downloadTokenCipher: undefined });
+    });
+    await expireLinked(t, ZOOM);
+    setRefreshStatus(503);
+    await t.action(internal.automations.jobs.dispatch, { jobId: job._id });
+    expect(toolkitCalls).toEqual([]);
+    // Failed for now, but not for good: the job can be sent again.
+    const after = await t.run((ctx) => ctx.db.get(job._id));
+    expect(after?.error).toBe("Zoom could not be reached. Try again in a minute.");
+    expect(after?.permanent).toBeUndefined();
   });
 
   test("once the file is in, it is a ready upload in the library", async () => {

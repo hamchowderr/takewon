@@ -75,6 +75,7 @@ import type * as integrations_toolkitConnections from "../integrations/toolkitCo
 import type * as integrations_toolkitHealth from "../integrations/toolkitHealth.js";
 import type * as integrations_videoCookies from "../integrations/videoCookies.js";
 import type * as integrations_zoom from "../integrations/zoom.js";
+import type * as integrations_zoomAccount from "../integrations/zoomAccount.js";
 import type * as lib_access from "../lib/access.js";
 import type * as lib_accountTokens from "../lib/accountTokens.js";
 import type * as lib_adFiles from "../lib/adFiles.js";
@@ -193,6 +194,7 @@ import type * as lib_linkProviders_dropbox from "../lib/linkProviders/dropbox.js
 import type * as lib_linkProviders_google from "../lib/linkProviders/google.js";
 import type * as lib_linkProviders_microsoft from "../lib/linkProviders/microsoft.js";
 import type * as lib_linkProviders_shared from "../lib/linkProviders/shared.js";
+import type * as lib_linkProviders_zoom from "../lib/linkProviders/zoom.js";
 import type * as lib_logic from "../lib/logic.js";
 import type * as lib_looks from "../lib/looks.js";
 import type * as lib_masks from "../lib/masks.js";
@@ -519,6 +521,7 @@ declare const fullApi: ApiFromModules<{
   "integrations/toolkitHealth": typeof integrations_toolkitHealth;
   "integrations/videoCookies": typeof integrations_videoCookies;
   "integrations/zoom": typeof integrations_zoom;
+  "integrations/zoomAccount": typeof integrations_zoomAccount;
   "lib/access": typeof lib_access;
   "lib/accountTokens": typeof lib_accountTokens;
   "lib/adFiles": typeof lib_adFiles;
@@ -637,6 +640,7 @@ declare const fullApi: ApiFromModules<{
   "lib/linkProviders/google": typeof lib_linkProviders_google;
   "lib/linkProviders/microsoft": typeof lib_linkProviders_microsoft;
   "lib/linkProviders/shared": typeof lib_linkProviders_shared;
+  "lib/linkProviders/zoom": typeof lib_linkProviders_zoom;
   "lib/logic": typeof lib_logic;
   "lib/looks": typeof lib_looks;
   "lib/masks": typeof lib_masks;

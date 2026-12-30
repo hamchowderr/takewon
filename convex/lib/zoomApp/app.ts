@@ -1,8 +1,6 @@
 import type { Doc } from "../../_generated/dataModel";
 import { type QueryCtx } from "../../_generated/server";
 
-/** An access token with less than this left is renewed before it is used. */
-export const RENEW_MS = 5 * 60 * 1000;
 /** Zoom's download token is good for a day; past this, the account's sign-in is used. */
 export const DOWNLOAD_TOKEN_MS = 23 * 60 * 60 * 1000;
 /** How far back "Bring in a past recording" looks. */
@@ -58,11 +56,6 @@ export function site(): string {
   return (process.env.CONVEX_SITE_URL ?? "").replace(/\/+$/, "");
 }
 
-/** Where Zoom sends people back to after they sign in. */
-export function redirectUri(): string {
-  return `${site()}/zoom/callback`;
-}
-
 /** Where Zoom sends its events: each app has its own address. */
 export function eventsUrl(wholeAccount = false): string {
   return `${site()}/zoom/${wholeAccount ? "account-events" : "events"}`;
@@ -72,12 +65,6 @@ export function eventsUrl(wholeAccount = false): string {
 export function ready(wholeAccount = false): boolean {
   const app = appFor(wholeAccount);
   return Boolean(app.clientId && app.clientSecret && app.webhookSecret);
-}
-
-/** Back to Settings, saying how the Zoom sign-in went. */
-export function settingsUrl(result: string): string {
-  const base = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
-  return `${base}/settings/integrations/zoom?zoom=${encodeURIComponent(result)}`;
 }
 
 export function basicAuth(wholeAccount?: boolean): string {
