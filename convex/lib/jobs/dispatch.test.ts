@@ -1,5 +1,7 @@
 import { ToolkitError } from "@takewon/step-catalog";
 import { expect, test } from "vitest";
+import { RenewalFailedError } from "../accountTokens";
+import { DriveSignInError } from "../googleDriveApp/tokens";
 import { UploadLinkError } from "../uploads/links";
 import { failureOf } from "./dispatch";
 
@@ -26,5 +28,25 @@ test("a problem a person can fix keeps its words; anything else is the toolkit o
     message: "The toolkit could not be reached.",
     permanent: false,
     toolkitTrouble: true,
+  });
+});
+
+test("a service that could not renew a sign-in just now is tried again, in its own words", () => {
+  const outage = new RenewalFailedError(
+    "The service could not be reached. Try again in a few minutes.",
+  );
+  expect(failureOf(outage)).toEqual({
+    message: "The service could not be reached. Try again in a few minutes.",
+    permanent: false,
+    toolkitTrouble: false,
+  });
+  expect(failureOf(new DriveSignInError(outage.message, { cause: outage }))).toEqual({
+    message: "The service could not be reached. Try again in a few minutes.",
+    permanent: false,
+    toolkitTrouble: false,
+  });
+  // A sign-in the service refused still fails for good.
+  expect(failureOf(new DriveSignInError("Connect Google Drive again in Settings."))).toMatchObject({
+    permanent: true,
   });
 });

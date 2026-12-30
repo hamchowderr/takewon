@@ -1,22 +1,20 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { addPerson, addTeam, backend } from "../test.setup";
 import {
-  finishGoogleLink,
   googleAccountRefusal,
   markGoogleSignInLost,
-  saveGoogleTokens,
+  replacedAccount,
+  scopeText,
 } from "./googleLink";
 
 // Connecting a Google account, the part Google Meet and Google Drive share: who may
-// connect which account, and keeping its tokens.
+// connect which account, and what happens to its linked sign-in.
 
 const ACCOUNT = {
   googleUserId: "g-1",
   googleEmail: "jordan@example.test",
   googleName: "Jordan Lee",
-  accessTokenCipher: "a",
-  refreshTokenCipher: "r",
-  expiresAt: 0,
+  authAccountId: "acct-1",
   connectedAt: 0,
   autoImport: true,
 };
@@ -68,8 +66,8 @@ describe("who may connect a Google account", () => {
   });
 });
 
-describe("a connected account's tokens", () => {
-  test("a renewed token is kept and the account works again; a lost one is marked once", async () => {
+describe("a connected account's sign-in", () => {
+  test("a lost sign-in is marked once", async () => {
     const { t, team, owner } = await setUp();
     const id = await t.run((ctx) =>
       ctx.db.insert("googleMeetConnections", {
@@ -84,45 +82,20 @@ describe("a connected account's tokens", () => {
     expect(lost).toBeTypeOf("number");
     await t.run((ctx) => markGoogleSignInLost(ctx, id));
     expect((await t.run((ctx) => ctx.db.get(id)))?.signInLostAt).toBe(lost);
-
-    await t.run((ctx) => saveGoogleTokens(ctx, id, { accessTokenCipher: "a2", expiresAt: 5 }));
-    const row = await t.run((ctx) => ctx.db.get(id));
-    expect(row).toMatchObject({ accessTokenCipher: "a2", refreshTokenCipher: "r", expiresAt: 5 });
-    expect(row?.signInLostAt).toBeUndefined();
-  });
-});
-
-describe("finishing a Google sign-in", () => {
-  const link = (over: Partial<Parameters<typeof finishGoogleLink>[1]> = {}) => ({
-    code: "c1",
-    redirectUri: "https://site.test/callback",
-    granted: () => true,
-    fallbackName: "Google account",
-    take: async () => ({ organizationId: "team", userId: "user" }),
-    save: async () => "connected",
-    settingsUrl: (result: string) => `/settings?google=${result}`,
-    ...over,
   });
 
-  test("an unknown start, or no Google app, goes back to Settings saying so", async () => {
-    const { t } = await setUp();
-    expect(await t.action((ctx) => finishGoogleLink(ctx, link({ take: async () => null })))).toBe(
-      "/settings?google=expired",
-    );
-    delete process.env.GOOGLE_MEET_CLIENT_SECRET;
-    expect(await t.action((ctx) => finishGoogleLink(ctx, link()))).toBe(
-      "/settings?google=not_ready",
-    );
-  });
-
-  test("Google out of reach is said plainly", async () => {
-    const { t } = await setUp();
-    vi.stubGlobal("fetch", async () => {
-      throw new Error("offline");
+  test("connecting another Google account hands back the one it replaced", () => {
+    expect(replacedAccount(null, "acct-2")).toEqual({});
+    expect(replacedAccount({ authAccountId: "acct-2" }, "acct-2")).toEqual({});
+    expect(replacedAccount({}, "acct-2")).toEqual({});
+    expect(replacedAccount({ authAccountId: "acct-1" }, "acct-2")).toEqual({
+      replaced: "acct-1",
     });
-    expect(await t.action((ctx) => finishGoogleLink(ctx, link()))).toBe(
-      "/settings?google=unreachable",
-    );
-    vi.unstubAllGlobals();
+  });
+
+  test("scopes read the same as Better Auth stores them and as Google sends them", () => {
+    expect(scopeText("openid,email, https://x/drive")).toBe("openid email https://x/drive");
+    expect(scopeText("openid email")).toBe("openid email");
+    expect(scopeText(null)).toBe("");
   });
 });

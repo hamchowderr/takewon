@@ -10,34 +10,24 @@ import {
   type QueryCtx,
 } from "../_generated/server";
 import { requireMember } from "../lib/teamAuthz";
+import { latestOnTeam, requireConnection, teamConnections } from "../lib/connections";
 import {
-  beginLink,
-  latestOnTeam,
-  requireConnection,
-  takeLinkStart,
-  teamConnections,
-} from "../lib/connections";
-import {
-  finishGoogleLink,
+  attachGoogle,
   googleAccountRefusal,
   googleConnectionArgs,
-  googleTokenArgs,
   markGoogleSignInLost,
-  saveGoogleTokens,
+  replacedAccount,
 } from "../lib/googleLink";
-import { googleAuthorizeUrl, googleReady, revokeGoogleToken } from "../lib/googleOAuth";
+import { googleReady } from "../lib/googleOAuth";
 import {
   DRIVE_ITEM_FIELDS,
-  DRIVE_STATE_PREFIX,
   type DriveItem,
   FOLDER_MIME,
-  GOOGLE_DRIVE_SCOPES,
   grantedDrive,
   isDriveId,
   pickDriveFile,
 } from "../lib/googleDrive";
 
-import { redirectUri } from "../lib/googleMeetApp/app";
 import {
   MAX_FOLDERS,
   MAX_PULL_FOLDERS,
@@ -65,15 +55,8 @@ import { checkArgs, checkDriveChanges } from "../lib/googleDriveApp/watch";
  * Google Drive, both ways. It uses the dashboard's one Google app, the same as Google Meet
  * (GOOGLE_MEET_CLIENT_ID and GOOGLE_MEET_CLIENT_SECRET) and its return address, so hosted
  * teams connect with one click and nobody enters keys. Each member connects their own
- * Drive from Settings. A Drive sign-in's state starts with "drive.", which is how the
- * shared return address tells it from a Meet one.
+ * Drive from Settings; the linked Google account also serves Google Meet.
  */
-
-/** Back to Settings, saying how the Google Drive sign-in went. */
-export function settingsUrl(result: string): string {
-  const base = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
-  return `${base}/settings/integrations/google-drive?drive=${encodeURIComponent(result)}`;
-}
 
 async function findMine(ctx: Pick<QueryCtx, "db">, organizationId: string, userId: string) {
   return await ctx.db
@@ -127,17 +110,29 @@ export const forTeam = query({
   },
 });
 
-/** Starts a Google Drive sign-in from Settings and returns the address to open. */
-export const startLink = mutation({
+/**
+ * Back from Google: puts the Google account the member just linked to their own account
+ * on this team for Google Drive. Returns how it went, for Settings.
+ */
+export const attach = action({
   args: { organizationId: v.string() },
   returns: v.string(),
-  handler: async (ctx, args) => {
-    const nonce = await beginLink(ctx, "googleDriveLinkStarts", args.organizationId, {
-      name: "Google Drive",
-      ready: googleReady(),
-    });
-    return googleAuthorizeUrl(GOOGLE_DRIVE_SCOPES, `${DRIVE_STATE_PREFIX}${nonce}`, redirectUri());
-  },
+  handler: async (ctx, args): Promise<string> =>
+    await attachGoogle(ctx, {
+      organizationId: args.organizationId,
+      granted: grantedDrive,
+      fallbackName: "Google Drive",
+      linker: () => ctx.runQuery(internal.integrations.googleDrive.linker, args),
+      save: (account) => ctx.runMutation(internal.integrations.googleDrive.saveConnection, account),
+    }),
+});
+
+/** The member attaching a Google account they linked. Throws for someone not on the team. */
+export const linker = internalQuery({
+  args: { organizationId: v.string() },
+  handler: async (ctx, args) => ({
+    userId: (await requireMember(ctx, args.organizationId)).userId,
+  }),
 });
 
 /** Forgets the caller's Google Drive on this team and tells Google. Files brought in stay. */
@@ -159,32 +154,24 @@ export const disconnect = mutation({
       }
     }
     await ctx.db.delete(mine._id);
-    await ctx.scheduler.runAfter(0, internal.integrations.googleDrive.revoke, {
-      tokenCipher: mine.refreshTokenCipher,
-    });
+    // Google is told too once Google Meet does not use the account either.
+    if (mine.authAccountId) {
+      await ctx.scheduler.runAfter(0, internal.integrations.googleAccount.release, {
+        authAccountId: mine.authAccountId,
+      });
+    }
   },
-});
-
-export const revoke = internalAction({
-  args: { tokenCipher: v.string() },
-  handler: async (_ctx, args) => await revokeGoogleToken(args.tokenCipher),
 });
 
 // Signing in.
 
-/** Uses up a started sign-in. Null when it is unknown or too old. */
-export const takeStart = internalMutation({
-  args: { nonce: v.string() },
-  handler: async (ctx, args) => await takeLinkStart(ctx, "googleDriveLinkStarts", args.nonce),
-});
-
 /** Saves a Google Drive a member connected. Returns how it went, for Settings. */
 export const saveConnection = internalMutation({
   args: googleConnectionArgs,
-  returns: v.string(),
+  returns: v.object({ result: v.string(), replaced: v.optional(v.string()) }),
   handler: async (ctx, args) => {
     const refusal = await googleAccountRefusal(ctx, "googleDriveConnections", args);
-    if (refusal) return refusal;
+    if (refusal) return { result: refusal };
     const mine = await findMine(ctx, args.organizationId, args.userId);
     // The same Drive signing in again keeps its place; another one starts over.
     const same = mine?.googleUserId === args.googleUserId ? mine : null;
@@ -202,28 +189,8 @@ export const saveConnection = internalMutation({
     }
     const connectionId = mine ? mine._id : await ctx.db.insert("googleDriveConnections", fields);
     await ctx.scheduler.runAfter(0, internal.integrations.googleDrive.scanLater, { connectionId });
-    return "connected";
+    return { result: "connected", ...replacedAccount(mine, args.authAccountId) };
   },
-});
-
-/**
- * Finishes a Google Drive sign-in: trades the code for tokens, finds the account, saves
- * it. `nonce` is the state without its "drive." start.
- */
-export const finishLink = internalAction({
-  args: { code: v.string(), nonce: v.string() },
-  returns: v.string(),
-  handler: async (ctx, args): Promise<string> =>
-    await finishGoogleLink(ctx, {
-      code: args.code,
-      redirectUri: redirectUri(),
-      granted: grantedDrive,
-      fallbackName: "Google Drive",
-      take: () =>
-        ctx.runMutation(internal.integrations.googleDrive.takeStart, { nonce: args.nonce }),
-      save: (account) => ctx.runMutation(internal.integrations.googleDrive.saveConnection, account),
-      settingsUrl,
-    }),
 });
 
 // Tokens.
@@ -231,12 +198,6 @@ export const finishLink = internalAction({
 export const connection = internalQuery({
   args: { connectionId: v.id("googleDriveConnections") },
   handler: async (ctx, args) => await ctx.db.get(args.connectionId),
-});
-
-export const saveTokens = internalMutation({
-  args: { connectionId: v.id("googleDriveConnections"), ...googleTokenArgs },
-  handler: async (ctx, { connectionId, ...tokens }) =>
-    await saveGoogleTokens(ctx, connectionId, tokens),
 });
 
 /** Google no longer accepts the account's sign-in: stop asking, and say so in Settings. */

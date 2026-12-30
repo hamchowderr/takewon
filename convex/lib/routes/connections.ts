@@ -3,9 +3,8 @@ import { httpAction } from "../../_generated/server";
 import { settingsUrl } from "../../integrations/discord";
 import { rolePageUrl } from "../../integrations/discordLinkedRole";
 import { activityStorageHost, discordUserFromCode } from "../../integrations/discordActivity";
-import { settingsUrl as googleMeetSettingsUrl } from "../googleMeetApp/app";
-import { settingsUrl as googleDriveSettingsUrl } from "../../integrations/googleDrive";
-import { DRIVE_STATE_PREFIX } from "../googleDrive";
+import { GOOGLE_WORKSPACE } from "../linkProviders/shared";
+import { toAuthCallback } from "./authCallback";
 import { settingsUrl as teamsSettingsUrl, TEAMS_STATE_PREFIX } from "../microsoftTeamsApp/app";
 import {
   logRefusal,
@@ -130,24 +129,12 @@ export function connectionRoutes(http: HttpRouter): void {
     });
   }
 
-  // Google sends people back here after they connect their Google account for Meet or Drive.
+  // Google sends people back here after they link their Google account for Meet or Drive.
+  // Better Auth finishes the sign-in on the dashboard, where its state cookie is.
   http.route({
     path: "/google-meet/callback",
     method: "GET",
-    handler: signInReturn(
-      (ctx, code, state) =>
-        // A Google Drive sign-in uses the same Google app and comes back here too.
-        state.startsWith(DRIVE_STATE_PREFIX)
-          ? ctx.runAction(internal.integrations.googleDrive.finishLink, {
-              code,
-              nonce: state.slice(DRIVE_STATE_PREFIX.length),
-            })
-          : ctx.runAction(internal.integrations.googleMeet.finishLink, { code, state }),
-      (failed, url) =>
-        url.searchParams.get("state")?.startsWith(DRIVE_STATE_PREFIX)
-          ? googleDriveSettingsUrl(failed)
-          : googleMeetSettingsUrl(failed),
-    ),
+    handler: toAuthCallback(GOOGLE_WORKSPACE),
   });
 
   // Microsoft sends people back here after they connect their Microsoft 365 account.

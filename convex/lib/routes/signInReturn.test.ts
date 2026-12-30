@@ -9,8 +9,6 @@ const RETURNS = [
   ["/discord/role-callback", "/discord/linked-role?discord="],
   ["/slack/callback", "/settings/integrations/slack?slack="],
   ["/zoom/callback", "/settings/integrations/zoom?zoom="],
-  ["/google-meet/callback", "/settings/integrations/google-meet?meet="],
-  ["/google-meet/callback?state=drive.abc", "/settings/integrations/google-drive?drive="],
 ] as const;
 
 async function back(path: string, query: string) {
@@ -29,6 +27,15 @@ describe("coming back from a sign-in without a code", () => {
 });
 
 describe("services that sign in through Better Auth", () => {
+  test("/google-meet/callback hands the whole answer on to Better Auth's callback", async () => {
+    expect(await back("/google-meet/callback", "code=abc&state=xyz")).toBe(
+      "http://localhost:3000/api/auth/callback/google-workspace?code=abc&state=xyz",
+    );
+    expect(await back("/google-meet/callback", "error=access_denied")).toBe(
+      "http://localhost:3000/api/auth/callback/google-workspace?error=access_denied",
+    );
+  });
+
   test("/dropbox/callback hands the whole answer on to Better Auth's callback", async () => {
     expect(await back("/dropbox/callback", "code=abc&state=xyz")).toBe(
       "http://localhost:3000/api/auth/callback/dropbox?code=abc&state=xyz",

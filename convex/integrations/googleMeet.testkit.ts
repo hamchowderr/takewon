@@ -1,8 +1,9 @@
 // Shared setup for the googleMeet tests: the stand-ins for outside services and the
 // steps most tests start with. Not a function module: the dotted name keeps it out of deploys.
-import { afterEach, beforeEach, expect, vi } from "vitest";
-import { api } from "../_generated/api";
+import { afterEach, beforeEach, vi } from "vitest";
 import { GOOGLE_MEET_SCOPES } from "../lib/googleMeet";
+import { linkGoogle } from "../lib/googleLink.testkit";
+import { expireLinked } from "../lib/linkAccount.testkit";
 import { addPerson, addTeam, backend } from "../test.setup";
 import { connectToolkit } from "../test.toolkit";
 
@@ -17,7 +18,8 @@ type GoogleUser = { sub: string; email: string; name: string };
 export let codes: Record<string, GoogleUser> = {};
 export let granted = GOOGLE_MEET_SCOPES.join(" ");
 export let refreshes = 0;
-let refreshWorks = true;
+/** How Google answers a renewal: 200 renews, 400 refuses the sign-in, 503 is down. */
+let refreshAnswer = 200;
 export let revoked: string[] = [];
 export let toolkitCalls: { url: string; body: Record<string, unknown> }[] = [];
 export let conferenceFilters: string[] = [];
@@ -40,7 +42,8 @@ function tokenAnswer(form: URLSearchParams) {
     return Response.json({ error: "invalid_client" }, { status: 401 });
   }
   if (form.get("grant_type") === "refresh_token") {
-    if (!refreshWorks || form.get("refresh_token") !== "refresh-1") {
+    if (refreshAnswer === 503) return new Response("down", { status: 503 });
+    if (refreshAnswer !== 200 || form.get("refresh_token") !== "refresh-1") {
       return Response.json({ error: "invalid_grant" }, { status: 400 });
     }
     refreshes++;
@@ -171,7 +174,7 @@ beforeEach(() => {
   codes = {};
   granted = GOOGLE_MEET_SCOPES.join(" ");
   refreshes = 0;
-  refreshWorks = true;
+  refreshAnswer = 200;
   revoked = [];
   toolkitCalls = [];
   conferenceFilters = [];
@@ -211,28 +214,19 @@ export async function setUp({ toolkit = true } = {}) {
   return { t, team, owner, member };
 }
 
-/** Plays Google: the person signs in, and Google sends them back with a code. */
-export async function comeBack(
-  t: ReturnType<typeof backend>,
-  startUrl: string,
-  code: string,
-  user: GoogleUser,
+/** Connects Google Meet from Settings: Google answers with `code` for `user`. */
+export async function connect(
+  setup: Awaited<ReturnType<typeof setUp>>,
+  user = JORDAN,
+  { person = setup.owner, team = setup.team, code = "c1" } = {},
 ) {
   codes[code] = user;
-  const state = new URL(startUrl).searchParams.get("state");
-  const back = await t.fetch(`/google-meet/callback?code=${code}&state=${state}`, {
-    method: "GET",
-  });
-  expect(back.status).toBe(302);
-  return new URL(back.headers.get("location") ?? "").searchParams.get("meet");
+  return await linkGoogle(setup.t, { person, team, service: "meet", code });
 }
 
-export async function connect(setup: Awaited<ReturnType<typeof setUp>>, user = JORDAN) {
-  const url = await setup.owner.as.mutation(api.integrations.googleMeet.startLink, {
-    organizationId: setup.team,
-  });
-  return await comeBack(setup.t, url, "c1", user);
-}
+/** Makes the linked Google account's access token run out `at` (now when not given). */
+export const expireGoogle = (setup: Awaited<ReturnType<typeof setUp>>, at?: number) =>
+  expireLinked(setup.t, "google-workspace", at);
 
 export const HOUR = 60 * 60 * 1000;
 
@@ -335,7 +329,7 @@ export function setGranted(value: typeof granted) {
   granted = value;
 }
 
-/** For tests in other files, which cannot reassign `refreshWorks` themselves. */
-export function setRefreshWorks(value: typeof refreshWorks) {
-  refreshWorks = value;
+/** For tests in other files, which cannot reassign `refreshAnswer` themselves. */
+export function setRefreshAnswer(value: typeof refreshAnswer) {
+  refreshAnswer = value;
 }

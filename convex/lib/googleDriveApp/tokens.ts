@@ -1,7 +1,7 @@
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { type ActionCtx } from "../../_generated/server";
-import { renewGoogleToken } from "../googleOAuth";
+import { accessTokenOf, RenewalFailedError, SignInLostError } from "../accountTokens";
 
 /**
  * The toolkit may hold a job in its queue before it fetches the file, so the sign-in it is
@@ -9,7 +9,6 @@ import { renewGoogleToken } from "../googleOAuth";
  */
 const DOWNLOAD_FRESH_MS = 50 * 60 * 1000;
 
-/** A Google sign-in started from Settings must come back within this long. */
 /** An access token with less than this left is renewed before it is used. */
 export const RENEW_MS = 5 * 60 * 1000;
 
@@ -17,7 +16,7 @@ export class DriveSignInError extends Error {}
 
 /**
  * A working access token for a connected Drive, renewed when it has less than `freshFor`
- * left. Google keeps the same refresh token unless it sends a new one.
+ * left. Better Auth holds the sign-in (lib/googleLink.ts).
  */
 export async function accessTokenFor(
   ctx: ActionCtx,
@@ -29,17 +28,22 @@ export async function accessTokenFor(
     { connectionId },
   );
   if (!row) throw new DriveSignInError("This Google Drive is no longer connected.");
-  const token = await renewGoogleToken(row, freshFor, {
-    lost: () => ctx.runMutation(internal.integrations.googleDrive.markSignInLost, { connectionId }),
-    save: (tokens) =>
-      ctx.runMutation(internal.integrations.googleDrive.saveTokens, { connectionId, ...tokens }),
-  });
-  if (token === null) {
+  if (!row.authAccountId) {
+    // Only between a deploy and its move of sign-ins (team/accountMoves.ts).
+    throw new DriveSignInError("This Google sign-in is being moved. Try again in a minute.");
+  }
+  try {
+    return await accessTokenOf(ctx, row.authAccountId, freshFor);
+  } catch (error) {
+    if (error instanceof RenewalFailedError) {
+      throw new DriveSignInError(error.message, { cause: error });
+    }
+    if (!(error instanceof SignInLostError)) throw error;
+    await ctx.runMutation(internal.integrations.googleDrive.markSignInLost, { connectionId });
     throw new DriveSignInError(
       "Google no longer accepts this account's sign-in. Connect Google Drive again in Settings.",
     );
   }
-  return token;
 }
 
 /**

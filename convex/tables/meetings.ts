@@ -74,10 +74,14 @@ export const meetingsTables = {
     googleUserId: v.string(),
     googleEmail: v.string(),
     googleName: v.string(),
-    accessTokenCipher: v.string(),
-    refreshTokenCipher: v.string(),
-    // When the access token stops working.
-    expiresAt: v.number(),
+    // The member's linked Google account on Better Auth, which holds the sign-in (see
+    // convex/lib/googleLink.ts). Optional until every connection has moved there.
+    authAccountId: v.optional(v.string()),
+    // The sign-in as it was kept before Better Auth held it: cleared when it moves
+    // (convex/team/accountMoves.ts), and removed once every connection has moved.
+    accessTokenCipher: v.optional(v.string()),
+    refreshTokenCipher: v.optional(v.string()),
+    expiresAt: v.optional(v.number()),
     connectedAt: v.number(),
     // False: new recordings wait to be brought in by hand from Settings.
     autoImport: v.boolean(),
@@ -92,6 +96,7 @@ export const meetingsTables = {
     // Set when Google stopped accepting the sign-in (taken back, or run out).
     signInLostAt: v.optional(v.number()),
   })
+    .index("by_auth_account", ["authAccountId"])
     .index("by_organization", ["organizationId"])
     .index("by_member", ["organizationId", "userId"])
     .index("by_google_user", ["googleUserId"]),

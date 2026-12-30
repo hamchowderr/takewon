@@ -1,10 +1,14 @@
 import { describe, expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
+import { GOOGLE_DRIVE_SCOPES } from "../lib/googleDrive";
 import { grantedAll, GOOGLE_MEET_SCOPES, meetingTitle } from "../lib/googleMeet";
 import { addPerson, addTeam } from "../test.setup";
+import { beginGoogle, googleBack, linkGoogle } from "../lib/googleLink.testkit";
+import { expireLinked, linkedAccounts } from "../lib/linkAccount.testkit";
 import {
   G,
+  codes,
   refreshes,
   revoked,
   toolkitCalls,
@@ -14,7 +18,6 @@ import {
   driveLists,
   JORDAN,
   setUp,
-  comeBack,
   connect,
   HOUR,
   meetingEnded,
@@ -22,7 +25,8 @@ import {
   connectedEarlier,
   oldRecordingInDrive,
   setGranted,
-  setRefreshWorks,
+  setRefreshAnswer,
+  expireGoogle,
 } from "./googleMeet.testkit";
 
 describe("reading Google's answers", () => {
@@ -57,17 +61,17 @@ describe("reading Google's answers", () => {
 describe("connecting Google Meet", () => {
   test("a member signs in with Google and Settings shows their account; tokens are kept secret", async () => {
     const setup = await setUp();
-    const url = await setup.owner.as.mutation(api.integrations.googleMeet.startLink, {
-      organizationId: setup.team,
-    });
-    const start = new URL(url);
+    const begun = await beginGoogle(setup.t, setup.owner, "meet");
+    const start = new URL(begun.url);
     expect(start.origin + start.pathname).toBe(`${G}/o/oauth2/v2/auth`);
     expect(start.searchParams.get("client_id")).toBe("google-client-id");
     expect(start.searchParams.get("redirect_uri")).toBe("https://site.test/google-meet/callback");
     expect(start.searchParams.get("access_type")).toBe("offline");
     expect(start.searchParams.get("scope")).toContain("drive.meet.readonly");
 
-    expect(await comeBack(setup.t, url, "c1", JORDAN)).toBe("connected");
+    codes.c1 = JORDAN;
+    const back = { person: setup.owner, team: setup.team, service: "meet" as const };
+    expect(await googleBack(setup.t, begun, { ...back, query: "code=c1" })).toBe("connected");
     const view = await setup.owner.as.query(api.integrations.googleMeet.forTeam, {
       organizationId: setup.team,
     });
@@ -84,36 +88,35 @@ describe("connecting Google Meet", () => {
     expect(memberView?.others).toEqual([{ googleName: "Jordan Lee", memberName: "Jordan Lee" }]);
 
     const [row] = await setup.t.run((ctx) => ctx.db.query("googleMeetConnections").collect());
-    expect(row.accessTokenCipher).not.toContain("access-c1");
-    expect(row.refreshTokenCipher).not.toContain("refresh-1");
+    const [linked] = await linkedAccounts(setup.t, "google-workspace");
+    expect(row.authAccountId).toBe(linked._id);
+    expect(linked.accessToken).not.toContain("access-c1");
+    expect(linked.refreshToken).not.toContain("refresh-1");
   });
 
-  test("a sign-in that is unknown, missing access, or already on another team, is refused", async () => {
+  test("a sign-in that is cancelled, missing access, or already on another team, is refused", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     const setup = await setUp();
-    const madeUp = await setup.t.fetch("/google-meet/callback?code=c9&state=nope", {
-      method: "GET",
-    });
-    expect(new URL(madeUp.headers.get("location")!).searchParams.get("meet")).toBe("expired");
-    const closed = await setup.t.fetch("/google-meet/callback?error=access_denied", {
-      method: "GET",
-    });
-    expect(new URL(closed.headers.get("location")!).searchParams.get("meet")).toBe("cancelled");
+    const closed = await beginGoogle(setup.t, setup.owner, "meet");
+    const back = { person: setup.owner, team: setup.team, service: "meet" as const };
+    expect(await googleBack(setup.t, closed, { ...back, query: "error=access_denied" })).toBe(
+      "refused",
+    );
 
     // The person unticked Drive on Google's page: nothing is kept, and Google is told.
     setGranted("openid email profile https://www.googleapis.com/auth/meetings.space.readonly");
     expect(await connect(setup)).toBe("missing_access");
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
     expect(await setup.t.run((ctx) => ctx.db.query("googleMeetConnections").collect())).toEqual([]);
-    expect(revoked).toEqual(["refresh-1"]);
+    expect(revoked).toEqual(["access-c1"]);
 
     setGranted(GOOGLE_MEET_SCOPES.join(" "));
-    await connect(setup);
+    expect(await connect(setup, JORDAN, { code: "c2" })).toBe("connected");
     const otherTeam = await addTeam(setup.t, "Other Studio");
     const stranger = await addPerson(setup.t, "Sam Park", [otherTeam]);
-    const url = await stranger.as.mutation(api.integrations.googleMeet.startLink, {
-      organizationId: otherTeam,
-    });
-    expect(await comeBack(setup.t, url, "c2", JORDAN)).toBe("taken");
+    expect(await connect(setup, JORDAN, { person: stranger, team: otherTeam, code: "c3" })).toBe(
+      "refused",
+    );
   });
 
   test("nothing to press when the dashboard has no Google app", async () => {
@@ -126,11 +129,11 @@ describe("connecting Google Meet", () => {
         })
       )?.ready,
     ).toBe(false);
-    await expect(
-      setup.owner.as.mutation(api.integrations.googleMeet.startLink, {
+    expect(
+      await setup.owner.as.action(api.integrations.googleMeet.attach, {
         organizationId: setup.team,
       }),
-    ).rejects.toThrow(/not set up/);
+    ).toBe("not_ready");
   });
 
   test("disconnecting forgets the account and tells Google", async () => {
@@ -142,7 +145,45 @@ describe("connecting Google Meet", () => {
     });
     await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
     expect(await setup.t.run((ctx) => ctx.db.query("googleMeetConnections").collect())).toEqual([]);
-    expect(revoked).toEqual(["refresh-1"]);
+    expect(revoked).toEqual(["access-c1"]);
+  });
+
+  test("Meet and Drive share one linked Google account, let go once neither uses it", async () => {
+    vi.useFakeTimers();
+    const setup = await setUp();
+    await connect(setup);
+    codes.d1 = JORDAN;
+    // include_granted_scopes: Google answers with everything the account has granted.
+    setGranted([...GOOGLE_MEET_SCOPES, ...GOOGLE_DRIVE_SCOPES].join(" "));
+    expect(
+      await linkGoogle(setup.t, {
+        person: setup.owner,
+        team: setup.team,
+        service: "drive",
+        code: "d1",
+      }),
+    ).toBe("connected");
+    const linked = await linkedAccounts(setup.t, "google-workspace");
+    expect(linked).toHaveLength(1);
+    expect(linked[0].scope).toContain("drive.meet.readonly");
+    expect(linked[0].scope).toContain(GOOGLE_DRIVE_SCOPES[GOOGLE_DRIVE_SCOPES.length - 1]);
+    const [meet] = await setup.t.run((ctx) => ctx.db.query("googleMeetConnections").collect());
+    const [drive] = await setup.t.run((ctx) => ctx.db.query("googleDriveConnections").collect());
+    expect(meet.authAccountId).toBe(linked[0]._id);
+    expect(drive.authAccountId).toBe(linked[0]._id);
+
+    await setup.owner.as.mutation(api.integrations.googleMeet.disconnect, {
+      organizationId: setup.team,
+    });
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(revoked).toEqual([]);
+    expect(await linkedAccounts(setup.t, "google-workspace")).toHaveLength(1);
+    await setup.owner.as.mutation(api.integrations.googleDrive.disconnect, {
+      organizationId: setup.team,
+    });
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(revoked).toHaveLength(1);
+    expect(await linkedAccounts(setup.t, "google-workspace")).toEqual([]);
   });
 });
 
@@ -250,9 +291,15 @@ describe("checking for finished recordings", () => {
   test("when Google stops accepting the sign-in, checks stop and Settings says so", async () => {
     const setup = await setUp();
     const row = await connectedEarlier(setup);
-    await setup.t.run((ctx) => ctx.db.patch(row._id, { expiresAt: Date.now() - 1000 }));
-    setRefreshWorks(false);
+    await expireGoogle(setup, Date.now() - 1000);
     meetingEnded();
+    // Google being down keeps the sign-in.
+    setRefreshAnswer(503);
+    expect(
+      await setup.t.action(internal.integrations.googleMeet.checkOne, { connectionId: row._id }),
+    ).toBe(0);
+    expect((await connectionOf(setup)).signInLostAt).toBeUndefined();
+    setRefreshAnswer(400);
     expect(
       await setup.t.action(internal.integrations.googleMeet.checkOne, { connectionId: row._id }),
     ).toBe(0);
@@ -261,7 +308,8 @@ describe("checking for finished recordings", () => {
     });
     expect(view?.me?.signInLost).toBe(true);
     // Connecting again picks up where it left off.
-    await connect(setup);
+    setRefreshAnswer(200);
+    await connect(setup, JORDAN, { code: "c2" });
     expect((await connectionOf(setup)).signInLostAt).toBeUndefined();
   });
 
@@ -296,10 +344,7 @@ describe("the toolkit bringing a recording in", () => {
     const { t, job } = await started();
     // The toolkit may queue the job a while, so it gets a sign-in with most of its hour
     // left: one with half an hour to go is renewed first.
-    await t.run(async (ctx) => {
-      const [row] = await ctx.db.query("googleMeetConnections").collect();
-      await ctx.db.patch(row._id, { expiresAt: Date.now() + 30 * 60 * 1000 });
-    });
+    await expireLinked(t, "google-workspace", Date.now() + 30 * 60 * 1000);
     const before = refreshes;
     await t.action(internal.automations.jobs.dispatch, { jobId: job._id });
     expect(toolkitCalls).toHaveLength(1);

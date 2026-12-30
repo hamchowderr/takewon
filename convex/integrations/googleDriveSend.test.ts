@@ -3,6 +3,7 @@ import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { PIECE_BYTES } from "../lib/dropbox";
 import { GOOGLE_DRIVE_SCOPES } from "../lib/googleDrive";
+import { linkGoogle } from "../lib/googleLink.testkit";
 import { addPerson, addTeam, backend } from "../test.setup";
 import { bucketRead, connectToolkit, fakeToolkitStorage } from "../test.toolkit";
 
@@ -130,12 +131,11 @@ async function setUp() {
 type SetUp = Awaited<ReturnType<typeof setUp>>;
 
 async function connect(setup: SetUp) {
-  const url = await setup.owner.as.mutation(api.integrations.googleDrive.startLink, {
-    organizationId: setup.team,
-  });
-  const state = new URL(url).searchParams.get("state") ?? "";
-  await setup.t.fetch(`/google-meet/callback?code=c1&state=${encodeURIComponent(state)}`, {
-    method: "GET",
+  await linkGoogle(setup.t, {
+    person: setup.owner,
+    team: setup.team,
+    service: "drive",
+    code: "c1",
   });
 }
 

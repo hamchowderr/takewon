@@ -1,7 +1,7 @@
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { type ActionCtx } from "../../_generated/server";
-import { renewGoogleToken } from "../googleOAuth";
+import { accessTokenOf, RenewalFailedError, SignInLostError } from "../accountTokens";
 import { googleUrls } from "../googleMeet";
 import { RENEW_MS, DOWNLOAD_FRESH_MS } from "./app";
 
@@ -9,7 +9,7 @@ export class GoogleSignInError extends Error {}
 
 /**
  * A working access token for a connected Google account, renewed when it has less than
- * `freshFor` left. Google keeps the same refresh token unless it sends a new one.
+ * `freshFor` left. Better Auth holds the sign-in (lib/googleLink.ts).
  */
 export async function accessTokenFor(
   ctx: ActionCtx,
@@ -21,17 +21,22 @@ export async function accessTokenFor(
     { connectionId },
   );
   if (!row) throw new GoogleSignInError("This Google account is no longer connected.");
-  const token = await renewGoogleToken(row, freshFor, {
-    lost: () => ctx.runMutation(internal.integrations.googleMeet.markSignInLost, { connectionId }),
-    save: (tokens) =>
-      ctx.runMutation(internal.integrations.googleMeet.saveTokens, { connectionId, ...tokens }),
-  });
-  if (token === null) {
+  if (!row.authAccountId) {
+    // Only between a deploy and its move of sign-ins (team/accountMoves.ts).
+    throw new GoogleSignInError("This Google sign-in is being moved. Try again in a minute.");
+  }
+  try {
+    return await accessTokenOf(ctx, row.authAccountId, freshFor);
+  } catch (error) {
+    if (error instanceof RenewalFailedError) {
+      throw new GoogleSignInError(error.message, { cause: error });
+    }
+    if (!(error instanceof SignInLostError)) throw error;
+    await ctx.runMutation(internal.integrations.googleMeet.markSignInLost, { connectionId });
     throw new GoogleSignInError(
       "Google no longer accepts this account's sign-in. Connect Google Meet again in Settings.",
     );
   }
-  return token;
 }
 
 /** The address the toolkit fetches a recording's file from, in the organizer's Drive. */
