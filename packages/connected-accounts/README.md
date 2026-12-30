@@ -42,7 +42,11 @@ const token = await accounts.accessToken(ctx, accountId, {
 
 `read` gives back `{ accessToken, expiresAt }` (milliseconds, or null for a token that does
 not run out) or null when the account is gone. `renew` renews with the provider, stores the
-new token and gives it back. Options: `marginMs`, `leaseMs`, `pollMs`.
+new token and gives it back. Its second argument has `stillHeld()`: check it just before
+storing, and store nothing when it is false. Give the provider's answer a time limit well
+under `leaseMs` (default 30 seconds). A renewal that ran past its lease throws `LeaseLost`,
+since another call may have renewed in its place; try again later. Options: `marginMs`,
+`leaseMs`, `pollMs`.
 
 ## Testing
 

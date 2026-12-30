@@ -41,7 +41,11 @@ function tokenAnswer(init?: RequestInit): Response {
   tradedWith[form.get("code") ?? form.get("refresh_token") ?? ""] =
     auth === ACCOUNT_AUTH ? "account" : "person";
   if (form.get("grant_type") === "refresh_token") {
-    if (form.get("refresh_token") !== "refresh-1") return new Response("no", { status: 400 });
+    // Zoom refuses a refresh token it no longer accepts as invalid_grant.
+    const refused = () =>
+      Response.json({ reason: "Invalid Token!", error: "invalid_grant" }, { status: 400 });
+    if (form.get("refresh_token") !== "refresh-1") return refused();
+    if (refreshStatus === 400) return refused();
     if (refreshStatus !== 200) return new Response("no", { status: refreshStatus });
     refreshes++;
     return Response.json({

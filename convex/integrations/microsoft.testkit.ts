@@ -22,8 +22,9 @@ type MsUser = {
 };
 export let codes: Record<string, MsUser> = {};
 export let refreshes = 0;
-// How Microsoft answers a renewal: renewed, refused (400) or down for a while (503).
-let refreshAnswer: 200 | 400 | 503 = 200;
+// How Microsoft answers a renewal: renewed, refused (400), refused until the member signs
+// in again (interaction_required) or down for a while (503).
+let refreshAnswer: 200 | 400 | "interaction_required" | 503 = 200;
 // The scopes the account was granted so far: Microsoft sends them all back with tokens.
 let granted = new Set<string>();
 export let toolkitCalls: { url: string; body: Record<string, unknown> }[] = [];
@@ -56,6 +57,9 @@ function tokenAnswer(form: URLSearchParams) {
   }
   if (form.get("grant_type") === "refresh_token") {
     if (refreshAnswer === 503) return new Response("down", { status: 503 });
+    if (refreshAnswer === "interaction_required") {
+      return Response.json({ error: "interaction_required" }, { status: 400 });
+    }
     if (refreshAnswer === 400 || form.get("refresh_token") !== "refresh-1") {
       return Response.json({ error: "invalid_grant" }, { status: 400 });
     }
