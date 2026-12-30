@@ -31,7 +31,10 @@ test("shows the toolkit's load, fixes a share link, and picks a failed run up", 
 }) => {
   await page.goto("/sign-up");
   await page.locator("#name").fill("Ari Cole");
-  await page.locator("#email").fill(`ari.selfhost.${stamp}@example.test`);
+  // A new address for each repeat, so the test can run several times in a row.
+  await page
+    .locator("#email")
+    .fill(`ari.selfhost.${stamp}.${test.info().repeatEachIndex}@example.test`);
   await page.locator("#password").fill("self-hosting-e2e-1");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });

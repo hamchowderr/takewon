@@ -18,18 +18,21 @@ afterEach(() => {
 
 async function setUp(duration: number | undefined, runningFor: number) {
   process.env.CONNECTIONS_SECRET ??= "a-test-secret-that-is-long-enough-1234";
-  // The server is asked about the job and says it is still running.
-  vi.stubGlobal(
-    "fetch",
-    async () =>
-      new Response(
-        JSON.stringify({
-          code: 200,
-          response: { job_id: "tk-1", job_status: "running", response: null },
-        }),
-        { status: 200 },
-      ),
-  );
+  // The server is asked about the job and says it is still running. Cancel requests are kept.
+  const cancelled: string[] = [];
+  vi.stubGlobal("fetch", async (url: string | URL, init?: RequestInit) => {
+    if (String(url).endsWith("/v1/toolkit/job/cancel")) {
+      cancelled.push(JSON.parse(String(init?.body)).job_id);
+      return new Response(JSON.stringify({ code: 200 }), { status: 200 });
+    }
+    return new Response(
+      JSON.stringify({
+        code: 200,
+        response: { job_id: "tk-1", job_status: "running", response: null },
+      }),
+      { status: 200 },
+    );
+  });
   const apiKeyCipher = await encryptSecret("toolkit-key");
   const t = backend();
   const team = await addTeam(t, "Salt House");
@@ -80,7 +83,7 @@ async function setUp(duration: number | undefined, runningFor: number) {
     });
     return { itemId, jobId };
   });
-  return { t, ...ids };
+  return { t, cancelled, ...ids };
 }
 
 async function check(t: ReturnType<typeof backend>) {
@@ -90,8 +93,10 @@ async function check(t: ReturnType<typeof backend>) {
 
 test("a 64-minute video still transcribing after 3 h 13 min is stopped, and the file says why", async () => {
   vi.useFakeTimers();
-  const { t, itemId, jobId } = await setUp(64 * 60, 193 * MIN);
+  const { t, itemId, jobId, cancelled } = await setUp(64 * 60, 193 * MIN);
   await check(t);
+  // The toolkit is told to stop too, so its worker takes other jobs.
+  expect(cancelled).toEqual(["tk-1"]);
   const { job, item } = await t.run(async (ctx) => ({
     job: await ctx.db.get(jobId as Id<"jobs">),
     item: await ctx.db.get(itemId as Id<"libraryItems">),
@@ -105,10 +110,11 @@ test("a 64-minute video still transcribing after 3 h 13 min is stopped, and the 
 
 test("the same video two hours in is left running", async () => {
   vi.useFakeTimers();
-  const { t, jobId } = await setUp(64 * 60, 120 * MIN);
+  const { t, jobId, cancelled } = await setUp(64 * 60, 120 * MIN);
   await check(t);
   const job = await t.run((ctx) => ctx.db.get(jobId as Id<"jobs">));
   expect(job?.status).toBe("running");
+  expect(cancelled).toEqual([]);
 });
 
 test("a video of unknown length gets the six hours every job gets", async () => {

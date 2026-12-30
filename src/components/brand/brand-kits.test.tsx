@@ -1,6 +1,12 @@
 import { api } from "@convex/_generated/api";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { BUILT_IN_BY_SHAPE, BUILT_IN_STYLES, NO_CAPTION_SETUP } from "@takewon/automation-core";
+import {
+  BUILTIN_CAPTION_KITS,
+  BUILTIN_CAPTION_STYLES,
+  BUILTIN_MORE_CAPTION_STYLES,
+} from "@takewon/style-library";
 import { describe, expect, test } from "vitest";
 
 import { navMain } from "@/components/app-shell/app-sidebar";
@@ -38,6 +44,11 @@ function kitPage(over: Record<string, unknown> = {}) {
     team: null,
     mine: false,
     onCamera: null,
+    captions: {
+      setup: NO_CAPTION_SETUP,
+      builtIn: BUILT_IN_STYLES,
+      builtInByShape: BUILT_IN_BY_SHAPE,
+    },
     canEdit: true,
     ...over,
   };
@@ -290,6 +301,24 @@ describe("a brand kit", () => {
     expect(missingTourTargets(BRAND_TOUR, { includeOptional: true })).toEqual([]);
   });
 
+  test("warns when brand colours make captions and cards hard to read, and offers a fix", () => {
+    answerQuery(
+      api.style.brandKits.get,
+      kitPage({ own: { colors: { primary: "#1E3A8A", background: "#0F172A", text: "#E2E8F0" } } }),
+    );
+    answerQuery(api.library.storage.listUploads, []);
+    renderInApp(<KitEditor />);
+    const warnings = screen.getByRole("group", { name: "Hard to read" });
+    expect(warnings).toHaveTextContent(
+      "As the word being said in captions, the main colour (#1E3A8A) disappears on dark video.",
+    );
+    expect(warnings).toHaveTextContent("Titles in the main colour (#1E3A8A) are hard to read");
+    const [fix] = within(warnings).getAllByRole("button", { name: /^Use #/ });
+    const shade = fix!.textContent!.replace("Use ", "");
+    fireEvent.click(fix!);
+    expect(screen.getByLabelText("Main colour")).toHaveValue(shade);
+  });
+
   test("the preview draws the kit: its colours and fonts", () => {
     answerQuery(api.style.brandKits.get, kitPage());
     answerQuery(api.library.storage.listUploads, []);
@@ -319,15 +348,16 @@ const kitEntry = (id: string, name: string, kitKind: string) => ({
 
 const library = {
   entries: [
-    kitEntry("builtin:kit/caption-premium", "Premium Quiet", "caption"),
-    kitEntry("builtin:kit/caption-music", "Music", "caption"),
+    ...BUILTIN_CAPTION_STYLES,
+    ...BUILTIN_MORE_CAPTION_STYLES,
+    ...BUILTIN_CAPTION_KITS,
     kitEntry("builtin:kit/titles-news", "News Titles", "titles"),
   ],
   clients: {},
 };
 
 describe("captions and titles in a kit", () => {
-  test("the team's kit picks a caption kit and a titles kit from the library", async () => {
+  test("the team's kit shows the team's one caption look, with a still of each kit", async () => {
     const user = userEvent.setup();
     answerQuery(api.style.brandKits.get, kitPage());
     answerQuery(api.library.storage.listUploads, []);
@@ -335,8 +365,17 @@ describe("captions and titles in a kit", () => {
     const save = mutationOf(api.style.brandKits.save);
     renderInApp(<KitEditor />);
     const captions = screen.getByLabelText("Caption kit");
-    expect(captions).toHaveTextContent("Captions from Settings");
-    await pick(user, captions, "Premium Quiet");
+    // The built-in look for each shape matches Short-Form Punch, so that kit shows as picked.
+    expect(captions).toHaveTextContent("Short-Form Punch");
+    const shapes = screen.getByRole("list", { name: "Captions on each shape" });
+    expect(shapes).toHaveTextContent("Vertical: Bold highlight");
+    expect(shapes).toHaveTextContent("Wide: Clean");
+    await user.click(captions);
+    const option = await screen.findByRole("option", { name: "Premium Quiet" });
+    expect(option.querySelector("[aria-hidden='true']")).toBeTruthy();
+    await user.click(option);
+    expect(shapes).toHaveTextContent("Vertical: Quiet");
+    expect(shapes).toHaveTextContent("Wide: Arthouse");
     await pick(user, screen.getByLabelText("Titles kit"), "News Titles");
     await user.click(screen.getByRole("button", { name: "Save brand kit" }));
     expect(save).toHaveBeenCalledWith({
@@ -348,21 +387,38 @@ describe("captions and titles in a kit", () => {
     });
   });
 
-  test("a client's kit says which kit it gets from the team's, and can pick its own", async () => {
+  test("a client's kit keeps the team's caption look, or picks its own", async () => {
     const user = userEvent.setup();
-    const team = { ...teamKit, kits: { captions: "builtin:kit/caption-premium" } };
+    const captions = {
+      setup: {
+        ...NO_CAPTION_SETUP,
+        byShape: { vertical: "Clean", wide: "Clean", square: "Clean" },
+      },
+      builtIn: BUILT_IN_STYLES,
+      builtInByShape: BUILT_IN_BY_SHAPE,
+    };
     answerQuery(
       api.style.brandKits.get,
-      kitPage({ name: "Example Studio", clientId: "k1", own: {}, finished: team, team }),
+      kitPage({
+        name: "Example Studio",
+        clientId: "k1",
+        own: {},
+        finished: teamKit,
+        team: teamKit,
+        captions,
+      }),
     );
     answerQuery(api.library.storage.listUploads, []);
     answerQuery(api.style.styleLibrary.list, library);
     const save = mutationOf(api.style.brandKits.save);
     renderInApp(<KitEditor clientId={"k1" as never} />);
-    const captions = screen.getByLabelText("Caption kit");
-    expect(captions).toHaveTextContent("From your team's kit: Premium Quiet");
+    const picker = screen.getByLabelText("Caption kit");
+    expect(picker).toHaveTextContent("Your team's caption look");
+    const shapes = screen.getByRole("list", { name: "Captions on each shape" });
+    expect(shapes).toHaveTextContent("Vertical: Clean");
     expect(screen.getByLabelText("Titles kit")).toHaveTextContent("Your team's titles");
-    await pick(user, captions, "Music");
+    await pick(user, picker, "Music");
+    expect(shapes).toHaveTextContent("Vertical: Downbeat");
     await user.click(screen.getByRole("button", { name: "Save brand kit" }));
     expect(save).toHaveBeenCalledWith({
       organizationId: TEAM.id,

@@ -42,14 +42,18 @@ async function studio() {
         .withIndex("by_upload", (q) => q.eq("uploadId", uploadId))
         .first(),
     ))!;
-  /** A switched-on automation started by video uploads, asking first or not. */
-  const automation = (name: string, ask: boolean) =>
+  /** A switched-on automation started by video uploads, asking first or not, with any rules. */
+  const automation = (
+    name: string,
+    ask: boolean,
+    rules: { from?: "zoom" | "here"; nameHas?: string[] } = {},
+  ) =>
     t.run((ctx) =>
       ctx.db.insert("automations", {
         organizationId: team,
         name,
         enabled: true,
-        trigger: { kind: "upload", fileType: "video", ...(ask ? { ask: true } : {}) },
+        trigger: { kind: "upload", fileType: "video", ...rules, ...(ask ? { ask: true } : {}) },
         nodes: [],
         edges: [],
         hookToken: `token-${name}`,
@@ -79,13 +83,38 @@ describe("what starts on an upload", () => {
     ).toBe(null);
   });
 
+  test("a From or Name rule tells a coaching call from a course lesson", async () => {
+    const { t, team, maya, upload, automation } = await studio();
+    const coaching = await automation("Coaching clips", false, { from: "zoom" });
+    const lessons = await automation("Lesson recap", false, { nameHas: ["lesson", "module"] });
+    const startsOn = async (uploadId: Id<"uploads">) =>
+      (
+        await t.query(internal.automations.automations.loadUploadForTrigger, { uploadId })
+      )?.starts.map((start) => start.automationId) ?? [];
+
+    const lesson = await upload("Module 3 Lesson.mp4");
+    expect(await startsOn(lesson)).toEqual([lessons]);
+
+    const call = await upload("Call with Sam.mp4");
+    await t.run((ctx) => ctx.db.patch(call, { source: "zoom" }));
+    expect(await startsOn(call)).toEqual([coaching]);
+
+    // With rules, neither counts as running on every upload.
+    const live = await maya.as.query(api.automations.automations.runOnUpload, {
+      organizationId: team,
+    });
+    expect(live.map((each) => each.everyUpload)).toEqual([false, false]);
+  });
+
   test("On this upload lists only the ones that run by themselves, for members", async () => {
     const { team, maya, stranger, automation } = await studio();
     await automation("Podcast clips", false);
     await automation("Sermon pack", true);
     expect(
       await maya.as.query(api.automations.automations.runOnUpload, { organizationId: team }),
-    ).toEqual([expect.objectContaining({ name: "Podcast clips", fileTypes: ["video"] })]);
+    ).toEqual([
+      expect.objectContaining({ name: "Podcast clips", fileTypes: ["video"], everyUpload: true }),
+    ]);
     await expect(
       stranger.as.query(api.automations.automations.runOnUpload, { organizationId: team }),
     ).rejects.toThrow();
