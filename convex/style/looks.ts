@@ -32,7 +32,7 @@ import {
   query,
 } from "../_generated/server";
 import { cutsOf } from "../library/broll";
-import { sendAgainLater } from "./lookResends";
+import { waitsToSendAgain } from "./lookResends";
 import { MANAGER_ROLES, requireMember } from "../lib/teamAuthz";
 import { captionSetupOf } from "../lib/captions";
 import { forgetLutFile, teamLooksOf } from "../lib/looks";
@@ -218,21 +218,9 @@ export async function onLookJobFinished(ctx: MutationCtx, job: Doc<"jobs">): Pro
   if (!job.lookStudyId) return;
   const studied = await ctx.db.get(job.lookStudyId);
   if (!studied || studied.status !== "working") return;
-  if (studied.measureJobId) {
-    if (job._id !== studied.measureJobId) return;
-    // The job as it is now: the one passed in may be from before it was marked finished.
-    const crop = await ctx.db.get(job._id);
-    const url = crop?.status === "done" ? crop.outputs[0] : undefined;
-    if (url)
-      await ctx.scheduler.runAfter(0, internal.style.looks.measure, { studyId: studied._id, url });
-    // A crop that failed leaves the model's own colours, which are still a look.
-    else await ctx.db.patch(studied._id, { status: "ready" });
-    return;
-  }
+  if (studied.measureJobId) return await onMeasureFinished(ctx, studied, job._id);
   if (studied.proposal) return;
-  if (await sendAgainLater(ctx, studied, job._id)) return;
-  // A part is waiting to be sent again: the look waits for it.
-  if (studied.resending?.length) return;
+  if (await waitsToSendAgain(ctx, studied, job._id)) return;
   const [sheet, cuts, clip] = await Promise.all([
     ctx.db.get(studied.sheetJobId),
     studied.cutsJobId ? ctx.db.get(studied.cutsJobId) : null,
@@ -259,6 +247,22 @@ export async function onLookJobFinished(ctx: MutationCtx, job: Doc<"jobs">): Pro
     ...(shotSeconds ? { shotSeconds } : {}),
   });
   await ctx.scheduler.runAfter(0, internal.style.looks.ask, { studyId: studied._id });
+}
+
+/** When the measuring crop is done, its colours are read. */
+async function onMeasureFinished(
+  ctx: MutationCtx,
+  studied: Doc<"lookStudies">,
+  jobId: Id<"jobs">,
+): Promise<void> {
+  if (jobId !== studied.measureJobId) return;
+  // The job as it is now: the one passed in may be from before it was marked finished.
+  const crop = await ctx.db.get(jobId);
+  const url = crop?.status === "done" ? crop.outputs[0] : undefined;
+  if (url)
+    await ctx.scheduler.runAfter(0, internal.style.looks.measure, { studyId: studied._id, url });
+  // A crop that failed leaves the model's own colours, which are still a look.
+  else await ctx.db.patch(studied._id, { status: "ready" });
 }
 
 /** Goes on with a study after a part could not be sent again (lookResends.ts). */

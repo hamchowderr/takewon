@@ -17,7 +17,7 @@ const LOOK_PARTS: LookPart[] = ["sheetJobId", "cutsJobId", "clipJobId"];
  * failed is sent again a little later, a few times, instead of ending the study or
  * copying the look without its pace. Returns whether the finished job is waiting for that.
  */
-export async function sendAgainLater(
+async function sendAgainLater(
   ctx: MutationCtx,
   studied: Doc<"lookStudies">,
   jobId: Id<"jobs">,
@@ -74,3 +74,16 @@ export const sendPartAgain = internalMutation({
     await pump(ctx, studied.organizationId);
   },
 });
+
+/**
+ * True when the look must wait: the finished part failed and is sent again later, or another
+ * part is already waiting to be sent again.
+ */
+export async function waitsToSendAgain(
+  ctx: MutationCtx,
+  studied: Doc<"lookStudies">,
+  jobId: Id<"jobs">,
+): Promise<boolean> {
+  if (await sendAgainLater(ctx, studied, jobId)) return true;
+  return (studied.resending?.length ?? 0) > 0;
+}
