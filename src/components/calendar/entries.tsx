@@ -106,7 +106,7 @@ function entryLabel(entry: Entry): string {
   switch (entry.type) {
     case "post":
       return `${entry.post.title}, ${platformLabel(entry.post.platform)} at ${timeLabel(entry.at)}${
-        entry.post.status === "posted" ? ", posted" : ""
+        entry.post.status === "planned" ? "" : `, ${entry.post.status}`
       }`;
     case "due":
       return `${entry.due.label} for ${entry.due.project.name}, due`;
@@ -213,7 +213,12 @@ function EntryBody({ entry }: { entry: Entry }) {
           <Named
             name={entry.post.title}
             posted={entry.post.status === "posted"}
-            under={<Under>{timeLabel(entry.at)}</Under>}
+            under={
+              <Under>
+                {timeLabel(entry.at)}
+                {entry.post.status === "approved" && " · Approved"}
+              </Under>
+            }
           />
           {entry.post.status === "posted" && (
             <Check aria-hidden="true" className="size-3 shrink-0 self-start text-emerald-600" />
