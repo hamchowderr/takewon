@@ -114,17 +114,16 @@ describe("moving Google sign-ins to Better Auth", () => {
     expect(await linkedAccounts(setup.t, "google-workspace")).toHaveLength(1);
   });
 
-  test("a Google account already linked to someone else asks to be connected again", async () => {
+  test("a Google account already linked to someone else is removed", async () => {
     const setup = await setUp();
     await oldMeet(setup, setup.member.id);
     await setup.t.action(internal.team.accountMoves.run, {});
     const ownerRow = await oldMeet(setup);
     expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({
       googleMeet: 0,
+      removed: 1,
     });
-    const row = await setup.t.run((ctx) => ctx.db.get(ownerRow));
-    expect(row?.signInLostAt).toBeTypeOf("number");
-    expect(row?.authAccountId).toBeUndefined();
+    expect(await setup.t.run((ctx) => ctx.db.get(ownerRow))).toBeNull();
   });
 
   test("the newest sign-in's tokens are kept when an older row moves after it", async () => {

@@ -137,12 +137,15 @@ export const disconnect = mutation({
     const { userId } = await requireMember(ctx, args.organizationId);
     const mine = await findMine(ctx, args.organizationId, userId);
     if (!mine) return;
-    await forget(ctx, mine);
+    await forgetOneDrive(ctx, mine);
   },
 });
 
 /** Removes a OneDrive connection and everything kept only for it. */
-async function forget(ctx: MutationCtx, row: Doc<"oneDriveConnections">): Promise<void> {
+export async function forgetOneDrive(
+  ctx: MutationCtx,
+  row: Doc<"oneDriveConnections">,
+): Promise<void> {
   await forgetFolders(ctx, row._id);
   // Automations that sent files to it stop doing so.
   const automations = await ctx.db
@@ -199,7 +202,7 @@ export const saveConnection = internalMutation({
       await ctx.db.patch(mine._id, { ...args, needsReconnect: undefined });
       return { result: "connected", kept: true };
     }
-    if (mine) await forget(ctx, mine);
+    if (mine) await forgetOneDrive(ctx, mine);
     await ctx.db.insert("oneDriveConnections", {
       ...args,
       connectedAt: Date.now(),

@@ -79,16 +79,18 @@ describe("moving Zoom sign-ins to Better Auth", () => {
     expect(await linkedAccounts(setup.t, ZOOM)).toHaveLength(1);
   });
 
-  test("a Zoom user already linked to someone else stays put and is asked to connect again", async () => {
+  test("a Zoom user already linked to someone else is removed and shows as not connected", async () => {
     const setup = await setUp();
     await oldZoom(setup, { userId: setup.member.id });
     await setup.t.action(internal.team.accountMoves.run, {});
     const ownerRow = await oldZoom(setup);
-    expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({ zoom: 0 });
-    const row = await setup.t.run((ctx) => ctx.db.get(ownerRow));
-    expect(row?.authAccountId).toBeUndefined();
+    expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({
+      zoom: 0,
+      removed: 1,
+    });
+    expect(await setup.t.run((ctx) => ctx.db.get(ownerRow))).toBeNull();
     await expect(
       setup.owner.as.action(api.integrations.zoom.pastRecordings, { organizationId: setup.team }),
-    ).rejects.toThrow(/connect Zoom again/);
+    ).rejects.toThrow(/not_connected|Connect Zoom/);
   });
 });

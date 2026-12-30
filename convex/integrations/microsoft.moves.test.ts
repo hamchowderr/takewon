@@ -117,16 +117,15 @@ describe("moving Microsoft sign-ins to Better Auth", () => {
     expect(await linkedAccounts(setup.t, "microsoft")).toHaveLength(1);
   });
 
-  test("a Microsoft account already linked to someone else asks to be connected again", async () => {
+  test("a Microsoft account already linked to someone else is removed", async () => {
     const setup = await setUp();
     await oldMicrosoft(setup, setup.member.id);
     await setup.t.action(internal.team.accountMoves.run, {});
     const ownerRow = await oldMicrosoft(setup);
     expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({
       microsoft: 0,
+      removed: 1,
     });
-    const row = await setup.t.run((ctx) => ctx.db.get(ownerRow));
-    expect(row?.needsReconnect).toBe(true);
-    expect(row?.authAccountId).toBeUndefined();
+    expect(await setup.t.run((ctx) => ctx.db.get(ownerRow))).toBeNull();
   });
 });

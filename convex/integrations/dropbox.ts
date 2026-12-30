@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
-import { action, internalAction, mutation, query } from "../_generated/server";
+import type { Doc } from "../_generated/dataModel";
+import { action, internalAction, mutation, type MutationCtx, query } from "../_generated/server";
 import { requireMember } from "../lib/authz";
 import { sendSwitch, setSendSwitch } from "../lib/driveSend";
 import { bucketOf, presign } from "../lib/bucket";
@@ -168,24 +169,29 @@ export const disconnect = mutation({
     const { userId } = await requireMember(ctx, args.organizationId);
     const mine = await findMine(ctx, args.organizationId, userId);
     if (!mine) return;
-    for (const folder of await foldersOf(ctx, mine._id)) await ctx.db.delete(folder._id);
-    const automations = await ctx.db
-      .query("automations")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .take(500);
-    for (const automation of automations) {
-      if (automation.dropboxSend?.connectionId === mine._id) {
-        await ctx.db.patch(automation._id, { dropboxSend: undefined });
-      }
-    }
-    await ctx.db.delete(mine._id);
-    if (mine.authAccountId) {
-      await ctx.scheduler.runAfter(0, internal.integrations.dropboxLink.release, {
-        authAccountId: mine.authAccountId,
-      });
-    }
+    await forgetDropbox(ctx, mine);
   },
 });
+
+/** Removes a Dropbox connection, its watched folders and automations' sends to it. */
+export async function forgetDropbox(ctx: MutationCtx, row: Doc<"dropboxConnections">) {
+  for (const folder of await foldersOf(ctx, row._id)) await ctx.db.delete(folder._id);
+  const automations = await ctx.db
+    .query("automations")
+    .withIndex("by_organization", (q) => q.eq("organizationId", row.organizationId))
+    .take(500);
+  for (const automation of automations) {
+    if (automation.dropboxSend?.connectionId === row._id) {
+      await ctx.db.patch(automation._id, { dropboxSend: undefined });
+    }
+  }
+  await ctx.db.delete(row._id);
+  if (row.authAccountId) {
+    await ctx.scheduler.runAfter(0, internal.integrations.dropboxLink.release, {
+      authAccountId: row.authAccountId,
+    });
+  }
+}
 
 /**
  * Reads the caller's whole Dropbox (team folders too, on a team account) and lists every
