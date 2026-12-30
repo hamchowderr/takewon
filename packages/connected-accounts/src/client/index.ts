@@ -99,34 +99,41 @@ export class ConnectedAccounts {
         key,
         leaseMs: this.leaseMs,
       });
-      if (taken.lease !== null) {
-        const lease = taken.lease;
-        const release = () => ctx.runMutation(this.component.lock.release, { key, lease });
-        let outcome: { token: T | null; renewed: boolean };
-        try {
-          // Someone may have renewed between the read and the lease.
-          const again = await steps.read();
-          outcome =
-            !again || this.fresh(again)
-              ? { token: again, renewed: false }
-              : {
-                  token: await steps.renew(again, {
-                    stillHeld: () => ctx.runQuery(this.component.lock.holds, { key, lease }),
-                  }),
-                  renewed: true,
-                };
-        } catch (error) {
-          await release();
-          throw error;
-        }
-        // A lease that ran out and was taken means another call may have renewed too.
-        if (!(await release()) && outcome.renewed) throw new LeaseLost(key);
-        return outcome.token;
-      }
+      if (taken.lease !== null) return await this.renewHeld(ctx, key, taken.lease, steps);
       if (Date.now() >= giveUpAt) {
         throw new Error(`Timed out waiting for another renewal of connected account ${key}.`);
       }
       await sleep(Math.min(this.pollMs, taken.heldForMs));
     }
+  }
+
+  /** Renews the token while this call holds the lease, then lets the lease go. */
+  private async renewHeld<T extends Token>(
+    ctx: RunFunctions,
+    key: string,
+    lease: string,
+    steps: TokenSteps<T>,
+  ): Promise<T | null> {
+    const release = () => ctx.runMutation(this.component.lock.release, { key, lease });
+    let outcome: { token: T | null; renewed: boolean };
+    try {
+      // Someone may have renewed between the read and the lease.
+      const again = await steps.read();
+      outcome =
+        !again || this.fresh(again)
+          ? { token: again, renewed: false }
+          : {
+              token: await steps.renew(again, {
+                stillHeld: () => ctx.runQuery(this.component.lock.holds, { key, lease }),
+              }),
+              renewed: true,
+            };
+    } catch (error) {
+      await release();
+      throw error;
+    }
+    // A lease that ran out and was taken means another call may have renewed too.
+    if (!(await release()) && outcome.renewed) throw new LeaseLost(key);
+    return outcome.token;
   }
 }
