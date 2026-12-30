@@ -56,7 +56,7 @@ describe("content goals", () => {
     for (const one of every) {
       for (const other of every) if (one !== other) expect(clashes(one, other)).toBe(false);
     }
-    expect(every.length).toBeLessThanOrEqual(CONTENT_KINDS.length);
+    expect(every.length).toBeLessThanOrEqual(2 * CONTENT_KINDS.length);
   });
 
   it("names every kind in Title Case", () => {
@@ -73,10 +73,19 @@ describe("content goals", () => {
     expect(kind?.detail).toMatch(/^Webinars/);
     const pack = STARTERS.find((starter) => starter.id === "recording-pack");
     expect(pack?.name).toMatch(/Webinar/);
-    expect(suggestedStarters([kind!.id]).map((starter) => starter.id)).toEqual(["recording-pack"]);
+    expect(suggestedStarters([kind!.id]).map((starter) => starter.id)).toEqual([
+      "webinar-highlights",
+    ]);
   });
 
-  it("offers one per kind, each once, in the order the kinds are listed", () => {
+  it("gives a podcaster clips as well as the master, since clips are the main job", () => {
+    expect(suggestedStarters(["podcast"]).map((starter) => starter.id)).toEqual([
+      "podcast-master",
+      "clips-follow-speaker",
+    ]);
+  });
+
+  it("offers each once, in the order the kinds are listed", () => {
     const ids = suggestedStarters(["talks", "coaching"]).map((starter) => starter.id);
     expect(ids).toEqual(["coaching-session-pack", "recording-pack"]);
     expect(suggestedStarters([])).toEqual([]);
@@ -85,10 +94,11 @@ describe("content goals", () => {
 
   it("maps every posting app to a Clips platform and back", () => {
     for (const app of POSTING_APPS) expect(getPlatform(app.placement), app.id).toBeDefined();
-    expect(placementsFor(["youtube", "tiktok"])).toEqual(["TikTok", "YouTube Shorts"]);
+    // In the order they were picked, since clips are made for the first.
+    expect(placementsFor(["youtube", "tiktok", "youtube"])).toEqual(["YouTube Shorts", "TikTok"]);
     expect(appsForPlacements(["YouTube Shorts", "TikTok", "YouTube"])).toEqual([
-      "tiktok",
       "youtube",
+      "tiktok",
     ]);
   });
 

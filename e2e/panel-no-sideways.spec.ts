@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // The automation editor never scrolls sideways: not the page, not the list of steps, not
 // the canvas's frame and not a step's settings, for every kind of step, at the window
@@ -41,6 +42,20 @@ async function sideways(page: Page) {
   });
 }
 
+/**
+ * On a narrow window a step's settings come up in a sheet over the canvas, and the canvas
+ * shows the first steps near full size: closes the sheet and fits every step in view.
+ */
+async function closeSheet(page: Page) {
+  const sheet = page.getByRole("dialog");
+  if (await sheet.isVisible()) {
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+  }
+  await page.getByRole("button", { name: "Fit to screen" }).click();
+  await page.waitForTimeout(300);
+}
+
 async function openSettings(page: Page) {
   const more = page.getByRole("button", { name: "More options" });
   if ((await more.count()) > 0 && (await more.getAttribute("aria-expanded")) !== "true")
@@ -65,6 +80,7 @@ test("no part of the automation editor scrolls sideways, for any step, at any wi
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
 
   const palette = page.getByRole("complementary", { name: "Steps you can add" });
@@ -99,7 +115,15 @@ test("no part of the automation editor scrolls sideways, for any step, at any wi
     await page.waitForTimeout(350); // the column finishes opening
     for (const problem of await sideways(page)) problems.push(`${name}: ${problem}`);
     await panel.getByRole("button", { name: "Remove step" }).click();
-    await expect(page.locator(".react-flow__node-step")).toHaveCount(0);
+    // A pair such as "Recap post for LinkedIn" adds two steps: remove the one left too.
+    const left = page.locator(".react-flow__node-step");
+    await expect(async () => {
+      if ((await left.count()) > 0) {
+        await left.first().click({ timeout: 2_000 });
+        await panel.getByRole("button", { name: "Remove step" }).click({ timeout: 2_000 });
+      }
+      await expect(left).toHaveCount(0, { timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
   }
   expect(problems).toEqual([]);
 
@@ -118,6 +142,7 @@ test("no part of the automation editor scrolls sideways, for any step, at any wi
   for (const size of sizes) {
     await page.setViewportSize(size);
     for (const title of ["Fit with a blurred background", "Clips for a platform"]) {
+      await closeSheet(page);
       await page.locator(".react-flow__node-step", { hasText: title }).click();
       await expect(panel).toBeVisible();
       await openSettings(page);
@@ -126,12 +151,14 @@ test("no part of the automation editor scrolls sideways, for any step, at any wi
         problems.push(`${size.width}x${size.height} ${title}: ${problem}`);
     }
     // The trigger's settings too.
+    await closeSheet(page);
     await page.locator(".react-flow__node-trigger").click();
     await expect(panel).toBeVisible();
     await page.waitForTimeout(350);
     for (const problem of await sideways(page))
       problems.push(`${size.width}x${size.height} trigger: ${problem}`);
     // With the list of steps open beside the settings as well.
+    await closeSheet(page);
     await openList();
     await page.waitForTimeout(350);
     for (const problem of await sideways(page))

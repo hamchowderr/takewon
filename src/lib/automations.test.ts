@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { triggerSummary } from "./automations";
+import { switchedSentence, triggerSummary } from "./automations";
 
 describe("what a project slot trigger says", () => {
   test("names the slots and the status in plain words", () => {
@@ -38,6 +38,33 @@ describe("what a daily schedule says", () => {
     );
     expect(triggerSummary({ kind: "upload", fileType: "video" })).toBe(
       "Starts when a video file is uploaded",
+    );
+  });
+});
+
+describe("what switching on or off means next", () => {
+  test("says what starts it now, by its trigger", () => {
+    expect(switchedSentence("Weekly Clips", { kind: "upload", fileType: "video" }, true)).toBe(
+      "Weekly Clips is on. From now on it starts when a video file is uploaded.",
+    );
+    expect(
+      switchedSentence(
+        "Daily Reel",
+        { kind: "schedule", schedule: { mode: "interval", minutes: 60 } },
+        true,
+      ),
+    ).toBe("Daily Reel is on. From now on it runs every hour.");
+    expect(switchedSentence("Pack", { kind: "upload", fileType: "video", ask: true }, true)).toBe(
+      "Pack is on. Offered on each video upload, to run with one press.",
+    );
+    expect(switchedSentence("By Hand", { kind: "manual" }, true)).toBe(
+      "By Hand is on. It starts when you press Run now.",
+    );
+  });
+
+  test("says nothing starts it once it is off", () => {
+    expect(switchedSentence("Weekly Clips", { kind: "manual" }, false)).toBe(
+      "Weekly Clips is off. Nothing starts it until you switch it on again.",
     );
   });
 });

@@ -13,7 +13,15 @@ describe("the MCP settings", () => {
     renderInApp(<McpSettings />);
     expect(screen.getByRole("button", { name: "Copy the MCP server address" })).toBeTruthy();
     const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
-    expect(tabs).toEqual(["Claude", "ChatGPT", "Cursor", "Claude Code", "n8n", "Other Apps"]);
+    expect(tabs).toEqual([
+      "Claude",
+      "ChatGPT",
+      "Cursor",
+      "Claude Code",
+      "Codex",
+      "n8n",
+      "Other Apps",
+    ]);
     expect(screen.getByRole("tabpanel").textContent).toContain("Add custom connector");
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.getByText("Nothing is connected yet.")).toBeTruthy();
@@ -24,6 +32,9 @@ describe("the MCP settings", () => {
     renderInApp(<McpSettings />);
     fireEvent.click(screen.getByRole("tab", { name: /Claude Code/ }));
     expect(screen.getByText(/^claude mcp add --transport http content-automations/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Codex" }));
+    expect(screen.getByText(/^codex mcp add content-automations --url /)).toBeTruthy();
+    expect(screen.getByText("codex mcp login content-automations")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: /Cursor/ }));
     expect(screen.getByRole("tabpanel").textContent).toContain('"mcpServers"');
   });

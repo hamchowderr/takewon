@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SettingSections, sectionsOf } from "@/components/steps/setting-groups";
 import { fieldLabel } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
@@ -353,31 +354,42 @@ function GroupEditor({ schema, value, onChange, id }: EditorProps) {
     string,
     unknown
   >;
+  const properties = schema.properties ?? {};
+  const part = (field: string) => {
+    const fieldSchema = properties[field];
+    const simple = isSimple(fieldSchema);
+    const fieldId = `${id}-${field}`;
+    return (
+      <div key={field} className={cn("flex min-w-0 flex-col gap-1", !simple && "col-span-2")}>
+        <label
+          htmlFor={fieldId}
+          className="text-muted-foreground truncate text-xs"
+          title={fieldSchema.description}
+        >
+          {fieldLabel(field)}
+        </label>
+        <Editor
+          schema={fieldSchema}
+          name={field}
+          value={group[field]}
+          onChange={(next) => onChange({ ...group, [field]: next })}
+          id={fieldId}
+        />
+      </div>
+    );
+  };
+  const sections = sectionsOf(Object.keys(properties));
+  if (sections) {
+    return (
+      <SettingSections
+        sections={sections}
+        isSet={(field) => group[field] !== undefined && group[field] !== ""}
+        renderPart={part}
+      />
+    );
+  }
   return (
-    <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
-      {Object.entries(schema.properties ?? {}).map(([field, fieldSchema]) => {
-        const simple = isSimple(fieldSchema);
-        const fieldId = `${id}-${field}`;
-        return (
-          <div key={field} className={cn("flex min-w-0 flex-col gap-1", !simple && "col-span-2")}>
-            <label
-              htmlFor={fieldId}
-              className="text-muted-foreground truncate text-xs"
-              title={fieldSchema.description}
-            >
-              {fieldLabel(field)}
-            </label>
-            <Editor
-              schema={fieldSchema}
-              name={field}
-              value={group[field]}
-              onChange={(next) => onChange({ ...group, [field]: next })}
-              id={fieldId}
-            />
-          </div>
-        );
-      })}
-    </div>
+    <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">{Object.keys(properties).map(part)}</div>
   );
 }
 

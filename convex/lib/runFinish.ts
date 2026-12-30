@@ -244,13 +244,14 @@ async function variantLabels(
 /**
  * Records the decision on an approval step and moves the run on. `userId` is the person
  * deciding, who must be one of the reviewers it named or a team owner or admin; null when
- * the time limit ran out and the step decided by itself.
+ * the time limit ran out and the step decided by itself; `{ client }` when the client
+ * decided from their portal, on a step that lets them.
  */
 export async function decideApproval(
   ctx: MutationCtx,
   step: Doc<"runSteps">,
   approved: boolean,
-  userId: string | null,
+  userId: string | null | { client: string },
   /** Why it was sent back, in the reviewer's words, shown as the step's error. */
   reason?: string,
   /** For an Agent step's tool that asks first: settings the person changed. */
@@ -258,7 +259,7 @@ export async function decideApproval(
 ): Promise<void> {
   const run = await ctx.db.get(step.runId);
   if (!run) return;
-  if (userId !== null) {
+  if (typeof userId === "string") {
     const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
       organizationId: run.organizationId,
     });
@@ -272,13 +273,18 @@ export async function decideApproval(
     }
   }
   // An Agent step waiting on a tool that asks first carries on either way.
-  if (step.agentPause) {
+  if (step.agentPause && (userId === null || typeof userId === "string")) {
     await decideAgentTool(ctx, step, approved, userId, edits, reason);
     return;
   }
   const byNode = await stepsByNode(ctx, run._id);
   const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
-  const decided = userId === null ? { decidedAutomatically: true } : { decidedBy: userId };
+  const decided =
+    userId === null
+      ? { decidedAutomatically: true }
+      : typeof userId === "string"
+        ? { decidedBy: userId }
+        : { decidedByClient: userId.client };
 
   if (approved && node) {
     // An approval hands on exactly the files it was shown.
@@ -329,7 +335,7 @@ export async function decideApproval(
       retries: 0,
     });
   }
-  await closeReviewForStep(ctx, step._id, approved, userId);
+  await closeReviewForStep(ctx, step._id, approved, typeof userId === "string" ? userId : null);
   await advance(ctx, run._id);
 }
 

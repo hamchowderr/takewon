@@ -19,7 +19,7 @@ import { AgentTestResult } from "./agent-test-result";
 import { AgentToolAskCard } from "./agent-tool-ask";
 import { ApprovalWaitingNote, decidedSentence } from "./approval-status.paid";
 import { type WordFix, WordFixes } from "./word-fixes";
-import { StepFacts, StepFiles } from "./step-files";
+import { HandedOnFiles, StepFacts, StepFiles } from "./step-files";
 import { StepLog } from "./step-log";
 import { until } from "./step-sentence";
 import { nodeLook } from "./node-look";
@@ -160,6 +160,24 @@ function AgentParts({
 }
 
 /** One step of the run: what it did, and below it the detail it has. */
+/** A step's files: folded when they are handed on to a later step, shown when they are not. */
+function FilesFrom({
+  node,
+  step,
+  passed,
+}: {
+  node: AutomationNode;
+  step: RunStep;
+  passed: Map<string, string[]>;
+}) {
+  const label = `Files from ${nodeTitle(node)}`;
+  const files = filesMadeBy(node, step);
+  const handedOn = [...passed.keys()].some((line) => line.startsWith(`${node.id}>`));
+  // In-between files, on their way to the finished ones further down.
+  if (handedOn) return <HandedOnFiles label={label} files={files} />;
+  return <StepFiles label={label} files={files} />;
+}
+
 function StepRow({
   node,
   step,
@@ -224,7 +242,7 @@ function StepRow({
       {child && <StartedRunLink run={child} />}
       {/* A logic step reads its files only to decide; that is not news to anyone. */}
       {node.kind === "step" && <StepFacts facts={step.facts} />}
-      <StepFiles label={`Files from ${nodeTitle(node)}`} files={filesMadeBy(node, step)} />
+      <FilesFrom node={node} step={step} passed={passed} />
       {(step.jobs.length > 0 || step.retries > 0) && (
         <StepLog runStepId={step._id} title={nodeTitle(node)} />
       )}

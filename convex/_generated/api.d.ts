@@ -400,6 +400,7 @@ import type * as style_carousels from "../style/carousels.js";
 import type * as style_creators from "../style/creators.js";
 import type * as style_editStyleDefault from "../style/editStyleDefault.js";
 import type * as style_lookLuts from "../style/lookLuts.js";
+import type * as style_lookResends from "../style/lookResends.js";
 import type * as style_looks from "../style/looks.js";
 import type * as style_styleLibrary from "../style/styleLibrary.js";
 import type * as style_stylePreviews from "../style/stylePreviews.js";
@@ -845,6 +846,7 @@ declare const fullApi: ApiFromModules<{
   "style/creators": typeof style_creators;
   "style/editStyleDefault": typeof style_editStyleDefault;
   "style/lookLuts": typeof style_lookLuts;
+  "style/lookResends": typeof style_lookResends;
   "style/looks": typeof style_looks;
   "style/styleLibrary": typeof style_styleLibrary;
   "style/stylePreviews": typeof style_stylePreviews;

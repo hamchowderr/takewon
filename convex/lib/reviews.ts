@@ -1,4 +1,9 @@
-import { fileNameOfLink, isMachineName } from "@takewon/automation-core";
+import {
+  type AutomationNode,
+  approvalSettings,
+  fileNameOfLink,
+  isMachineName,
+} from "@takewon/automation-core";
 import { clipTitleFrom, COMMENT_LIMIT, TITLE_LIMIT } from "@takewon/review-core";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -32,6 +37,8 @@ export async function openReview(
     createdBy: string | null;
     runId?: Id<"runs">;
     runStepId?: Id<"runSteps">;
+    /** The client whose portal it waits in, when an approval step lets them decide. */
+    forClientId?: Id<"clients">;
     /** Readable names for the files, by link. */
     names?: Record<string, string>;
   },
@@ -45,6 +52,7 @@ export async function openReview(
     runId: review.runId,
     runStepId: review.runStepId,
     createdBy: review.createdBy,
+    forClientId: review.forClientId,
   });
   const now = Date.now();
   for (const [at, url] of urls.entries()) {
@@ -73,6 +81,8 @@ export async function openReviewForApproval(
     .query("runSteps")
     .withIndex("by_run", (q) => q.eq("runId", run._id))
     .take(200);
+  const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
+  const clientDecides = node !== undefined && approvalSettings(node.input).client;
   await openReview(ctx, {
     organizationId: run.organizationId,
     title: reviewTitle(run, step),
@@ -80,6 +90,7 @@ export async function openReviewForApproval(
     createdBy: null,
     runId: run._id,
     runStepId: step._id,
+    forClientId: clientDecides ? run.clientId : undefined,
     names: outputNamesOf(run, steps),
   });
 }

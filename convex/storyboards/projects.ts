@@ -299,11 +299,17 @@ export const setStatus = mutation({
 });
 
 /**
- * Runs one of the team's automations on a slot's newest file, for the slot's project: the
- * run uses the project's client, and its finished files go back into the project.
+ * Runs one of the team's automations for a slot's project: the run uses the project's
+ * client, and its finished files go back into the project. It starts from the slot's
+ * newest file, or for an empty slot, from the newest file of another slot of the same
+ * project (`from`), such as the full episode.
  */
 export const runOnSlot = mutation({
-  args: { deliverableId: v.id("deliverables"), automationId: v.id("automations") },
+  args: {
+    deliverableId: v.id("deliverables"),
+    automationId: v.id("automations"),
+    from: v.optional(v.id("deliverables")),
+  },
   handler: async (ctx, args) => {
     const { slot, userId } = await loadSlot(ctx, args.deliverableId);
     const automation = await ctx.db.get(args.automationId);
@@ -312,13 +318,17 @@ export const runOnSlot = mutation({
     }
     const project = await ctx.db.get(slot.projectId);
     if (!project) return fail("not_found", "That project is gone.");
-    const newest = slot.versions[slot.versions.length - 1]?.url;
-    if (!newest) return fail("invalid_input", "Put a file in this slot first.");
+    const source = args.from ? await ctx.db.get(args.from) : slot;
+    if (!source || source.projectId !== slot.projectId) {
+      return fail("not_found", "That file is not in this project.");
+    }
+    const file = newest(source);
+    if (!file) return fail("invalid_input", "Pick a slot with a file to start from.");
     const started = await startRun(
       ctx,
       automation,
       "manual",
-      { file_url: newest, project: project.name, slot: slot.label },
+      { file_url: file, project: project.name, slot: slot.label },
       userId,
       { project: projectOf(project, slot._id) },
     );

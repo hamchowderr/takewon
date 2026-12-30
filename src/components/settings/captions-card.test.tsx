@@ -186,6 +186,33 @@ describe("Captions in Settings", () => {
     expect(sent.styles[0]!.look).toMatchObject({ box: true, pop: true, box_color: "#1F3A2E" });
   });
 
+  test("warns when the highlight disappears on dark video, and uses a readable shade", () => {
+    const save = mutationOf(api.team.teamSettings.setCaptions);
+    card({
+      ...NO_CAPTION_SETUP,
+      styles: [
+        {
+          name: "Brand",
+          look: {
+            style: "highlight",
+            word_color: "#1B3A6B",
+            line_color: "#FFFFFF",
+            outline_color: "#000000",
+            outline_width: 3,
+          },
+        },
+      ],
+    });
+    const editor = screen.getByRole("group", { name: "Change Brand" });
+    const warnings = within(editor).getByRole("group", { name: "Hard to read" });
+    expect(warnings).toHaveTextContent("The word being said (#1B3A6B) disappears on dark video.");
+    fireEvent.click(within(warnings).getByRole("button", { name: /^Use #/ }));
+    expect(within(editor).queryByRole("group", { name: "Hard to read" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const sent = save.mock.calls[0][0].captions as CaptionSetup;
+    expect(sent.styles[0]!.look.word_color).not.toBe("#1B3A6B");
+  });
+
   test("a name another style has is refused", () => {
     card(OURS);
     const editor = screen.getByRole("group", { name: "Change Night Shift" });

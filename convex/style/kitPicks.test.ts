@@ -22,16 +22,71 @@ async function team() {
 }
 
 describe("a kit picks a caption kit and a titles kit", () => {
-  test("team work gets the team kit's caption look for each shape", async () => {
+  test("the team kit's caption kit becomes the team's one caption look", async () => {
+    const { t, salt, maya } = await team();
+    await maya.as.mutation(api.style.brandKits.save, {
+      organizationId: salt,
+      kit: { kits: { captions: PREMIUM }, colors: { primary: "#112233" } },
+    });
+    const setup = await t.run((ctx) => captionSetupForWork(ctx, { organizationId: salt }));
+    expect(setup.byShape).toMatchObject({ vertical: "Quiet", square: "Quiet", wide: "Arthouse" });
+    // Kept in one place: Settings shows it, and the kit holds no pick of its own.
+    const settings = await maya.as.query(api.team.teamSettings.get, { organizationId: salt });
+    expect(settings.captions.byShape).toMatchObject({ vertical: "Quiet", wide: "Arthouse" });
+    const kit = await maya.as.query(api.style.brandKits.get, { organizationId: salt });
+    expect(kit?.own).toEqual({ colors: { primary: "#112233" } });
+    expect(kit?.captions.setup.byShape.vertical).toBe("Quiet");
+  });
+
+  test("Settings and Style Setup change the same look the brand kit picked", async () => {
     const { t, salt, maya } = await team();
     await maya.as.mutation(api.style.brandKits.save, {
       organizationId: salt,
       kit: { kits: { captions: PREMIUM } },
     });
-    const setup = await t.run((ctx) => captionSetupForWork(ctx, { organizationId: salt }));
-    expect(setup.byShape).toMatchObject({ vertical: "Quiet", square: "Quiet", wide: "Arthouse" });
-    const kit = await maya.as.query(api.style.brandKits.get, { organizationId: salt });
-    expect(kit?.sources["kits.captions"]).toBe("team");
+    const settings = await maya.as.query(api.team.teamSettings.get, { organizationId: salt });
+    await maya.as.mutation(api.team.teamSettings.setCaptions, {
+      organizationId: salt,
+      captions: { ...settings.captions, byShape: { ...settings.captions.byShape, wide: "Clean" } },
+    });
+    let setup = await t.run((ctx) => captionSetupForWork(ctx, { organizationId: salt }));
+    expect(setup.byShape).toMatchObject({ vertical: "Quiet", wide: "Clean" });
+
+    await maya.as.mutation(api.style.styleSetup.apply, {
+      organizationId: salt,
+      captionStyle: { name: "Salt House brand", look: { style: "highlight" } },
+    });
+    setup = await t.run((ctx) => captionSetupForWork(ctx, { organizationId: salt }));
+    expect(setup.byShape).toEqual({
+      vertical: "Salt House brand",
+      wide: "Salt House brand",
+      square: "Salt House brand",
+    });
+  });
+
+  test("an automation for a client shows the client's look on its caption steps", async () => {
+    const { salt, maya, dev, acme } = await team();
+    await dev.as.mutation(api.style.brandKits.save, {
+      organizationId: salt,
+      clientId: acme,
+      kit: { kits: { captions: MUSIC } },
+    });
+    const automationId = await maya.as.mutation(api.automations.automations.create, {
+      organizationId: salt,
+      name: "Clips",
+    });
+    const before = await maya.as.query(api.style.brandKits.captionsFor, {
+      organizationId: salt,
+      automationId,
+    });
+    expect(before?.from).toEqual({ kind: "team" });
+    await maya.as.mutation(api.team.clients.setForAutomation, { automationId, clientId: acme });
+    const after = await maya.as.query(api.style.brandKits.captionsFor, {
+      organizationId: salt,
+      automationId,
+    });
+    expect(after?.from).toEqual({ kind: "client", name: "Acme", clientId: acme });
+    expect(after?.setup.byShape.vertical).toBe("Downbeat");
   });
 
   test("a client's pick wins on its work only, and Brand: Me falls back to the team's", async () => {

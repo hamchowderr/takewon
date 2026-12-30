@@ -1,4 +1,5 @@
 import { expect, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // The watched-folder trigger, in a real browser: the folder is picked from the bucket,
 // or made there, and nobody types a path. The bucket is the stand-in toolkit's, and the
@@ -27,6 +28,7 @@ test("the watched folder is picked from the bucket", async ({ page }) => {
 
   await page.goto("/automations/new");
   await page.getByRole("button", { name: /Vertical And Captioned From A Watched Folder/ }).click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.locator(".react-flow__node-trigger").click();
 

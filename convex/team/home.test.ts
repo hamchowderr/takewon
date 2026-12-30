@@ -68,7 +68,27 @@ describe("the home summary", () => {
       "The toolkit did not answer.",
       "An earlier failure.",
     ]);
-    expect(summary.automations).toEqual({ total: 2, on: 1 });
+    expect(summary.automations).toEqual({ total: 2, on: 1, offered: 0 });
+  });
+
+  test("counts one that setting up added, offered on uploads, apart from those on", async () => {
+    const { t, teamId, olu } = await team();
+    await t.run((ctx) =>
+      ctx.db.insert("automations", {
+        organizationId: teamId,
+        name: "Coaching Session Pack",
+        enabled: true,
+        trigger: { kind: "upload", fileType: "video", ask: true },
+        nodes: [],
+        edges: [],
+        hookToken: "token",
+        nextRunAt: null,
+        createdBy: olu.id,
+        updatedAt: Date.now(),
+      }),
+    );
+    const summary = await olu.as.query(api.team.home.summary, { organizationId: teamId });
+    expect(summary.automations).toEqual({ total: 3, on: 1, offered: 1 });
   });
 
   test("keeps home short: the latest five runs and three failures", async () => {
@@ -113,6 +133,7 @@ describe("the home summary", () => {
       automationOn: true,
       firstRun: true,
       goals: false,
+      recordings: false,
     });
     await t.run(async (ctx) => {
       await ctx.db.insert("toolkitConnections", {
@@ -133,9 +154,27 @@ describe("the home summary", () => {
         updatedAt: 0,
         updatedBy: "test",
       });
+      await ctx.db.insert("zoomConnections", {
+        organizationId: teamId,
+        userId: olu.id,
+        zoomUserId: "z1",
+        zoomAccountId: "acct",
+        zoomEmail: "olu@example.com",
+        zoomName: "Olu Bello",
+        accessTokenCipher: "x",
+        refreshTokenCipher: "x",
+        expiresAt: 0,
+        connectedAt: 0,
+        autoImport: true,
+      });
     });
     const after = await olu.as.query(api.team.home.summary, { organizationId: teamId });
-    expect(after.setup).toMatchObject({ toolkit: true, bucket: true, brand: true });
+    expect(after.setup).toMatchObject({
+      toolkit: true,
+      bucket: true,
+      brand: true,
+      recordings: true,
+    });
   });
 
   test("is only for the team's own members", async () => {

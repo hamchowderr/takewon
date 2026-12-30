@@ -1,0 +1,23 @@
+{
+  "format": "takewon-automation",
+  "version": 1,
+  "name": "Trimmed with a thumbnail",
+  "trigger": { "kind": "upload", "fileType": "video" },
+  "nodes": [
+    {
+      "id": "trim",
+      "kind": "step",
+      "stepId": "video-trim",
+      "input": { "start": "00:00:00", "end": "00:00:02" },
+      "position": { "x": 0, "y": 0 }
+    },
+    {
+      "id": "thumb",
+      "kind": "step",
+      "stepId": "video-thumbnail",
+      "input": {},
+      "position": { "x": 320, "y": 0 }
+    }
+  ],
+  "edges": [{ "id": "trim>thumb", "source": "trim", "target": "thumb" }]
+}
