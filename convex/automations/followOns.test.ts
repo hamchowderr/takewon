@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 
@@ -7,6 +7,16 @@ import { startRun } from "../lib/runStart";
 
 const FILE = "https://files.example/uploads/Station Interview.mp4";
 const TRIMMED = "https://files.example/out/trimmed.mp4";
+
+// Runs started here schedule work; fake timers keep it from running (and
+// logging) after the file has finished.
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 async function setUp() {
   const t = backend();
