@@ -33,7 +33,8 @@ test("a look is copied from a video once, then any video is put into it", async 
   test.setTimeout(300_000);
   await page.goto("/sign-up");
   await page.locator("#name").fill("Noor Haddad");
-  await page.locator("#email").fill(`noor.${stamp}@example.test`);
+  // A new address for each repeat, so the test can run several times in a row.
+  await page.locator("#email").fill(`noor.${stamp}.${test.info().repeatEachIndex}@example.test`);
   await page.locator("#password").fill("looks-e2e-123456");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
@@ -69,13 +70,15 @@ test("a look is copied from a video once, then any video is put into it", async 
   await opened.click();
   await expect(page).toHaveURL(/\/library\/[a-z0-9]+$/);
   await pause(2000);
-  // The video's size is read just after it goes up; until then the study says to wait.
-  // Once a click starts the study the button is gone, so a retry only clicks it while it shows.
-  await expect(async () => {
-    const copy = page.getByRole("button", { name: "Copy its look" });
-    if (await copy.isVisible()) await copy.click();
-    await expect(page.locator("[data-look-study]")).toBeVisible({ timeout: 3000 });
-  }).toPass({ timeout: 60_000 });
+  // The video's length and size are read just after it goes up, and the study needs them:
+  // the page lists both once they are in, and only then is the look copied.
+  const facts = page.getByRole("list", { name: "About the file" });
+  await expect(facts.getByRole("listitem", { name: /^Length: / })).toBeVisible({
+    timeout: 120_000,
+  });
+  await expect(facts.getByRole("listitem", { name: /^Picture size: / })).toBeVisible();
+  await page.getByRole("button", { name: "Copy its look" }).click();
+  await expect(page.locator("[data-look-study]")).toBeVisible();
   await pause(1500);
   await expect(page.locator("[data-look-study='ready']")).toBeVisible({ timeout: 180_000 });
   const sheet = page.getByRole("img", { name: `Six frames from ${SAMPLE_NAME}` });
