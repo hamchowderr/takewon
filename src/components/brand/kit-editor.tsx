@@ -394,7 +394,7 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
           <LogosSection {...field} />
           <ColoursSection {...field} />
           <FontsSection {...field} />
-          <KitPicks organizationId={organizationId} {...field} />
+          <KitPicks organizationId={organizationId} captions={loaded.captions} {...field} />
           <OpeningSection {...field} />
           {!layered && (
             <SpellingWords
