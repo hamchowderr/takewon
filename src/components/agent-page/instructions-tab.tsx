@@ -7,6 +7,7 @@ import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { showAgent } from "@/lib/agent-open";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { errorMessage } from "@/lib/format";
@@ -50,9 +51,16 @@ export function InstructionsTab({ agent }: { agent: LoadedAgent }) {
             Instructions
           </label>
           <p className="text-muted-foreground text-sm text-pretty">
-            What your team&apos;s agent should always or never do. Anyone can still ask for
-            something different in a chat.
-            {!agent.canEdit && " Only a team owner or admin can change it."}
+            What your team&apos;s agent should always or never do, for everyone on the team. To ask
+            it for something now,{" "}
+            <button
+              type="button"
+              onClick={() => showAgent(true)}
+              className="text-foreground font-medium underline underline-offset-4"
+            >
+              open the chat
+            </button>
+            .{!agent.canEdit && " Only a team owner or admin can change it."}
           </p>
         </div>
         {agent.canEdit && !writing && (

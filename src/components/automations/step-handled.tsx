@@ -176,6 +176,22 @@ function brandLines(
   return { lines, unset };
 }
 
+/**
+ * A line for each setting an earlier step or the trigger fills in. Numbered settings
+ * filled the same way, such as Hook take 1 to 5 from a creator's folder, share one line.
+ */
+function filledLines(node: NodeContent, filled: Record<string, string>): Handled[] {
+  const lines = new Map<string, Handled>();
+  for (const [name, note] of Object.entries(filled)) {
+    if (!isBlank(node.input[name])) continue;
+    const text = note.replace(/^Automatic\. Uses /, "").replace(/\. Fill it in.*$/, "");
+    const same = lines.get(text);
+    if (same) same.label = same.label.replace(/ \d+( URLs?)?$/, "s");
+    else lines.set(text, { label: fieldLabel(name), text });
+  }
+  return [...lines.values()];
+}
+
 /** Everything a step takes care of by itself, and the brand settings it still needs. */
 export function handledFor({
   node,
@@ -210,12 +226,7 @@ export function handledFor({
         ]
       : []),
     ...automaticLine(node, automaticField),
-    ...Object.entries(filled)
-      .filter(([name]) => isBlank(node.input[name]))
-      .map(([name, note]) => ({
-        label: fieldLabel(name),
-        text: note.replace(/^Automatic\. Uses /, "").replace(/\. Fill it in.*$/, ""),
-      })),
+    ...filledLines(node, filled),
     ...byKind(node),
     ...disclosureLine(node),
     ...Object.keys(nodeTypeOf(node)?.fromStart ?? {})

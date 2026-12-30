@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // The automation editor keeps changes by itself, in a real browser: a moment after each
 // change, on the way out by any link, on Enter in the name, and into the draft while the
@@ -22,6 +23,7 @@ async function newAutomation(page: Page) {
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   return page.url();
 }

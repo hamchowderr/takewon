@@ -23,6 +23,7 @@ import { createSlackAppUrl, slackManifest } from "@/lib/slack-manifest";
 import { useActiveTeam } from "@/lib/team-context";
 import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
+import { ChatApprovalsNote } from "./chat-approvals-note";
 import { NONE, useAlertChannel } from "./use-alert-channel";
 import { SettingsSection } from "./settings-shell";
 
@@ -363,6 +364,7 @@ export function SlackCard() {
             team gets a note saying so.
           </p>
           <ReviewAlerts channel={slack.alertChannel} canEdit={slack.canEdit} />
+          <ChatApprovalsNote app="Slack" />
           <MySlackLink linkedAt={slack.myLink?.linkedAt ?? null} oneClick={slack.oneClick} />
           {slack.canEdit && (
             <div className="flex flex-wrap gap-2">

@@ -134,4 +134,15 @@ describe("the Review list", () => {
     expect(row.querySelectorAll("[data-strip] video")).toHaveLength(1);
     expect(within(row).getByText("+2")).toBeInTheDocument();
   });
+
+  test("counts comments to resolve on every review, as each card does", () => {
+    answerQuery(api.review.reviews.list, [
+      review({ _id: "r1", comments: 1, open: 1 }),
+      review({ _id: "r2", status: "approved", comments: 3, open: 2 }),
+    ]);
+    renderInApp(<ReviewsView />);
+    const tiles = within(screen.getByLabelText("At a glance"));
+    expect(tiles.getByText("Comments to resolve").nextElementSibling).toHaveTextContent("3");
+    expect(screen.getByText(/2 to resolve/)).toBeInTheDocument();
+  });
 });

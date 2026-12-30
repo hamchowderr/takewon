@@ -5,7 +5,7 @@ import type { Id } from "@convex/_generated/dataModel";
 import type { DeliverableStatus } from "@convex/lib/packages";
 import { CALENDAR_PLATFORMS } from "@takewon/automation-core";
 import { useMutation } from "convex/react";
-import { Check, Clapperboard, ListOrdered, Trash2 } from "lucide-react";
+import { Clapperboard, ListOrdered, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -16,15 +16,22 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Segmented } from "@/components/ui/segmented";
 import { useActiveTeam } from "@/lib/team-context";
 
-import { DUE_HOUR, fromInputValue, toInputValue } from "./dates";
+import { dayAndTime, DUE_HOUR, fromInputValue, toInputValue } from "./dates";
 import type { Due, Post } from "./entries";
 import { type LibraryFile, LibraryPicker, PickedFiles } from "./library-picker";
 import { movePostLocally, setDueLocally } from "./optimistic";
 import { attempt, type Client, ClientSelect, Field, PlatformSelect } from "./side-panel-parts";
 
 type When = "queue" | "later" | "time";
+
+const POST_STATUSES = [
+  { value: "planned", label: "Planned" },
+  { value: "approved", label: "Approved" },
+  { value: "posted", label: "Posted" },
+] as const;
 
 export function AddPost({
   start,
@@ -235,20 +242,22 @@ export function PostDetails({ post, onClose }: { post: Post; onClose: () => void
         </p>
       )}
       {post.client && <p className="text-muted-foreground text-sm">For {post.client.name}</p>}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant={post.status === "posted" ? "outline" : "default"}
-          onClick={() =>
-            void attempt(
-              () => update({ postId: post._id, posted: post.status !== "posted" }),
-              "It could not be marked.",
-            )
+      <div className="flex flex-col gap-1.5">
+        <Segmented
+          aria-label="Status"
+          value={post.status}
+          onValueChange={(status) =>
+            void attempt(() => update({ postId: post._id, status }), "It could not be marked.")
           }
-        >
-          <Check />
-          {post.status === "posted" ? "Mark Not Posted" : "Mark Posted"}
-        </Button>
+          options={POST_STATUSES}
+        />
+        <p className="text-muted-foreground text-xs">
+          {post.status === "posted" && post.postedAt !== null
+            ? `Marked posted ${dayAndTime(post.postedAt)}.`
+            : "Post it yourself, then mark it posted."}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
         {!post.queued && (
           <Button
             size="sm"

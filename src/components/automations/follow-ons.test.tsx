@@ -71,7 +71,7 @@ describe("what runs after an automation", () => {
 
 describe("the ready-made list", () => {
   test("has follow-ons in their own category, each saying what it runs after", async () => {
-    renderInApp(<TemplateGallery onPick={() => {}} />);
+    renderInApp(<TemplateGallery onCreate={() => {}} />);
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: /^After another automation 11$/ }));

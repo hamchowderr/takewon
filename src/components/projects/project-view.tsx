@@ -472,6 +472,7 @@ function Project({ project }: { project: Loaded }) {
                 <SlotPanel
                   key={selected._id}
                   slot={selected}
+                  sources={slots.filter((slot) => slot._id !== selected._id && slot.versions > 0)}
                   reviewId={project.review?._id ?? null}
                   onClose={() => setSelectedId(null)}
                 />

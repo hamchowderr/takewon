@@ -11,7 +11,15 @@ import {
 } from "@takewon/step-catalog";
 import { clipsGraph } from "./setup";
 import type { Starter, StarterCategory } from "./starters";
-import { after, step, chain, approval, IMAGE_FIRST } from "./starters-parts";
+import {
+  after,
+  bestMoments,
+  step,
+  chain,
+  approval,
+  IMAGE_FIRST,
+  shapeStep,
+} from "./starters-parts";
 
 /**
  * Ready-made automations that carry on from another one: each starts by itself when a run
@@ -71,9 +79,9 @@ export const FOLLOW_ONS: Starter[] = [
     trigger: after(),
     follows: ["caption-uploads", "talking-head-broll", "clip-with-end-card"],
     nodes: [
-      step("vertical_1", "recipe-blur-fill", 0, 0, { width: 1080, height: 1920 }),
-      step("square_1", "recipe-blur-fill", 0, 1, { width: 1080, height: 1080 }),
-      step("feed_1", "recipe-blur-fill", 0, 2, { width: 1080, height: 1350 }),
+      shapeStep("vertical_1", 0, 0, [1080, 1920]),
+      shapeStep("square_1", 0, 1, [1080, 1080]),
+      shapeStep("feed_1", 0, 2, [1080, 1350]),
     ],
     edges: [],
   },
@@ -108,12 +116,14 @@ export const FOLLOW_ONS: Starter[] = [
     id: "clips-from-episode",
     category: "after",
     name: "Clips From The Episode",
+    keywords: ["podcast"],
     description:
-      "Starts when an episode, a recording pack or a cleaned-up recording is finished. The cleaned-up video is cut at pauses in speech into captioned clips that fit the platform you pick.",
+      "Starts when an episode, a recording pack or a cleaned-up recording is finished. The 5 best moments of the cleaned-up video become captioned clips that fit the platform you pick.",
     group: "workflow",
     trigger: after(),
     follows: ["podcast-package", "recording-pack", "clean-up-recording"],
-    ...clipsGraph({ platform: "Instagram Reels", captions: true, approve: false }),
+    nodes: [bestMoments(), step("caption_1", "video-caption", 1)],
+    edges: chain("moments_1", "caption_1"),
   },
   {
     id: "caption-cleaned-recording",

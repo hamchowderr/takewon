@@ -7,6 +7,7 @@ import { PROJECT_TOUR } from "../src/components/projects/project-tour";
 import { REVIEW_TOUR } from "../src/components/review/review-tour";
 import { BRAND_TOUR } from "../src/components/brand/brand-tour";
 import type { Tour } from "../src/components/ui/tour";
+import { makeFromTemplate } from "./templates";
 
 // Each page's own guided tour, in a real browser against a real local backend: it starts
 // on someone's first visit, every card keeps clear of what it points at, it is remembered
@@ -127,6 +128,7 @@ test("each page's tour shows someone around on their first visit, and again when
   await walk(page, NEW_AUTOMATION_TOUR);
   await takeAgain(page, NEW_AUTOMATION_TOUR);
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await walk(page, EDITOR_TOUR);
   await takeAgain(page, EDITOR_TOUR);
@@ -194,6 +196,7 @@ test.describe("on a phone", () => {
     await page.goto("/automations/new");
     await walk(page, NEW_AUTOMATION_TOUR);
     await page.getByRole("button", { name: "Empty canvas" }).first().click();
+    await makeFromTemplate(page);
     await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
     await walk(page, EDITOR_TOUR);
 

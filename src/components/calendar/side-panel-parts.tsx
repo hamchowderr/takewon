@@ -12,6 +12,7 @@ import { errorMessage } from "@/lib/format";
 export type Panel =
   | { mode: "waiting" }
   | { mode: "slots" }
+  | { mode: "out" }
   | { mode: "add"; at?: number; platform?: string }
   | { mode: "post"; id: Id<"calendarPosts"> }
   | { mode: "due"; id: Id<"deliverables"> };

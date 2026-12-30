@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
-import { FolderRow, ItemList, ItemRow, MetaLine, Pager, pageNumbers, usePages } from "./item-list";
+import { FolderRow, ItemBadge, ItemList, ItemRow, MetaLine, Pager, pageNumbers, usePages } from "./item-list";
 
 function Numbers({ count }: { count: number }) {
   const items = Array.from({ length: count }, (_, n) => `Item ${n + 1}`);
@@ -19,6 +19,32 @@ function Numbers({ count }: { count: number }) {
 }
 
 describe("the card-row list", () => {
+  test("a click on a status badge opens the row; a control among the badges stays its own", () => {
+    const opened: string[] = [];
+    const pressed: string[] = [];
+    render(
+      <ItemList label="Runs">
+        <ItemRow
+          name="Weekly clips"
+          onOpen={() => opened.push("row")}
+          badges={
+            <>
+              <ItemBadge dot="green">Done</ItemBadge>
+              <button type="button" onClick={() => pressed.push("retry")}>
+                Retry
+              </button>
+            </>
+          }
+        />
+      </ItemList>,
+    );
+    fireEvent.click(screen.getByText("Done"));
+    expect(opened).toEqual(["row"]);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(pressed).toEqual(["retry"]);
+    expect(opened).toEqual(["row"]);
+  });
+
   test("a row that opens something darkens under a pointer cursor; one that doesn't stays still", () => {
     render(
       <ItemList label="Rows">

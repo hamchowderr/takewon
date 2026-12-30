@@ -4,6 +4,7 @@ import {
   CAPTION_LOOKS,
   CAPTION_POSITIONS,
   type CaptionLook,
+  captionProblems,
   type CaptionStyle,
   LOOK_WORDS,
   POSITION_WORDS,
@@ -23,12 +24,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ReadableWarnings } from "@/components/brand/readable-warnings";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
+/** The word effects that colour the word being said. */
+const HIGHLIGHTS: string[] = ["highlight", "karaoke"];
+
 /**
  * Changing one of the team's own styles: a still of it beside the few things people change
- * most, with the rest folded under More options.
+ * most, with the rest folded under More options. Colours that are hard to read on video
+ * are flagged with a readable shade to use.
  */
 export function StyleEditor({
   style,
@@ -120,6 +126,13 @@ export function StyleEditor({
             onChange={(word_color) => set({ word_color })}
           />
         </div>
+        <ReadableWarnings
+          problems={captionProblems(look).filter(
+            (problem) => problem.field !== "word_color" || HIGHLIGHTS.includes(effect),
+          )}
+          disabled={!canEdit}
+          onUse={(field, color) => set({ [field]: color })}
+        />
         <LookField label="Position">
           <RadioGroup
             value={look.position ?? "bottom_center"}

@@ -1,6 +1,7 @@
 import { expect, test } from "./test";
 
 import { DROPBOX, DROPBOX_ACCOUNT } from "./dropbox-data.mjs";
+import { makeFromTemplate } from "./templates";
 
 // Dropbox both ways, in a real browser against a real backend: a member connects Dropbox
 // from Settings (the stand-in signs in at once), the dashboard reads the whole Dropbox and
@@ -91,6 +92,7 @@ test("connects Dropbox, ticks folders to bring in, and sends clips back", async 
   // An automation switched to send its finished files to Dropbox, into a folder picked here.
   await page.goto("/automations/new");
   await page.getByRole("button", { name: /Vertical And Captioned From A Watched Folder/ }).click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const send = page.getByRole("switch", { name: "Send finished files to Dropbox" });
   await expect(send).not.toBeChecked();

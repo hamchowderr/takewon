@@ -33,6 +33,7 @@ const MEDIA: Record<string, string> = {
   "https://files.example.com/dark.mp4": "dark.mp4",
   "https://files.example.com/white-logo.png": "white-logo.png",
   "https://files.example.com/music.mp3": "music.mp3",
+  "https://files.example.com/small.mp4": "small.mp4",
 };
 const urlFor = (file: string) => Object.keys(MEDIA).find((url) => MEDIA[url] === file)!;
 
@@ -131,6 +132,30 @@ describe("recipes", () => {
     expect(() => toRequest(art, { ...minimalInput(art), wave_style: "cline:x" })).toThrow();
   });
 
+  it("crops to a shape, not to pixels for one size of video", () => {
+    const crop = getStep("recipe-crop-vertical")!;
+    const filter = (input: Record<string, unknown>) =>
+      toRequest(crop, { ...minimalInput(crop), ...input }).filters[0].filter;
+    expect(filter({})).toContain(
+      "crop=w='min(iw,ih*9/16)':h='min(ih,iw*16/9)':x='(iw-ow)*0.5':y='(ih-oh)/2',scale=1080:1920",
+    );
+    expect(filter({ shape: "1:1", across: 0 })).toContain("x='(iw-ow)*0':");
+    expect(filter({ shape: "1:1" })).toContain("scale=1080:1080");
+    expect(filter({ shape: "4:5", width: 720 })).toContain("scale=720:900");
+    expect(() => toRequest(crop, { ...minimalInput(crop), shape: "16:9" })).toThrow();
+    expect(() => toRequest(crop, { ...minimalInput(crop), across: 2 })).toThrow();
+  });
+
+  it("draws an on-screen ad label only when one is picked", () => {
+    const fill = getStep("recipe-blur-fill")!;
+    const filter = (extra: Record<string, unknown>) =>
+      toRequest(fill, { ...minimalInput(fill), ...extra }).filters[0].filter;
+    expect(filter({})).not.toContain("drawtext");
+    expect(filter({ on_screen_label: "#ad" })).toContain("text='#ad'");
+    expect(filter({ on_screen_label: "Paid partnership" })).toContain(":x=54:y=288");
+    expect(() => fill.input.parse({ ...minimalInput(fill), on_screen_label: "x':y" })).toThrow();
+  });
+
   it("refuses odd sizes, which H.264 cannot make", () => {
     const fill = getStep("recipe-blur-fill")!;
     expect(() => fill.input.parse({ ...minimalInput(fill), width: 1081 })).toThrow();
@@ -217,6 +242,11 @@ describe.skipIf(!hasFfmpeg)("recipes on a real FFmpeg", () => {
       ]);
     video("a.mp4", "testsrc", 440);
     video("b.mp4", "testsrc2", 660);
+    ffmpeg([
+      ...["-f", "lavfi", "-i", "testsrc=size=1280x720:rate=10:duration=1"],
+      ...["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"],
+      path.join(dir, "small.mp4"),
+    ]);
     const still = (name: string, size: string) =>
       ffmpeg([
         ...["-f", "lavfi", "-i", `color=c=gray:size=${size}`, "-frames:v", "1"],
@@ -277,6 +307,48 @@ describe.skipIf(!hasFfmpeg)("recipes on a real FFmpeg", () => {
     },
     60_000,
   );
+
+  it("crops any size of video to the shape picked, sound or none", () => {
+    const crop = getStep("recipe-crop-vertical")!;
+    const size = (file: string) =>
+      execFileSync(
+        "ffprobe",
+        ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height"].concat([
+          "-of",
+          "csv=p=0",
+          file,
+        ]),
+        { encoding: "utf8" },
+      ).trim();
+    const wide = run(toRequest(crop, minimalInput(crop)), "crop-wide");
+    expect(size(wide)).toBe("1080,1920");
+    const small = run(
+      toRequest(crop, { video_url: urlFor("small.mp4"), shape: "1:1", across: 1 }),
+      "crop-small",
+    );
+    expect(size(small)).toBe("1080,1080");
+  });
+
+  it("writes an ad label on the fitted video when one is picked", () => {
+    const fill = getStep("recipe-blur-fill")!;
+    // The corner the label sits in, as grey levels.
+    const corner = (file: string) =>
+      execFileSync("ffmpeg", [
+        ...["-hide_banner", "-loglevel", "error", "-nostdin", "-ss", "0.5", "-i", file],
+        ...["-vf", "crop=360:200:40:270", "-frames:v", "1", "-f", "rawvideo"],
+        ...["-pix_fmt", "gray", "-"],
+      ]);
+    const input = { ...minimalInput(fill), width: 1080, height: 1920 };
+    const plain = corner(run(toRequest(fill, input), "fill-plain"));
+    const labelled = corner(
+      run(toRequest(fill, { ...input, on_screen_label: "Paid partnership" }), "fill-labelled"),
+    );
+    let changed = 0;
+    for (let at = 0; at < plain.length; at++) {
+      if (Math.abs(plain[at] - labelled[at]) > 40) changed += 1;
+    }
+    expect(changed).toBeGreaterThan(2000);
+  });
 
   it("draws an audiogram's wave in full colour, on a blurred fill", () => {
     const art = getStep("recipe-cover-art-video")!;

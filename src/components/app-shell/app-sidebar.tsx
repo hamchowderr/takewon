@@ -76,6 +76,7 @@ import { useQuietQuery } from "@/lib/use-quiet-query";
 import { useUnseenAlerts } from "@/components/inbox/alert-notices";
 import { adminRouteFor, adminRoutes } from "@/components/admin/admin-routes";
 
+import { EditionNote } from "./edition-note";
 import { NavUser, type ShellUser } from "./nav-user";
 
 // The agent joins this list when its phase lands.
@@ -340,8 +341,9 @@ export function AppSidebar({
 
 /**
  * The team's name at the top of the menu. It switches between the teams the person is on,
- * and does nothing else: settings and inviting live in Settings, opened from the person's
- * own menu, the way Linear and Slack keep switching apart from settings.
+ * and says what the Hosted (or Self-hosted) under the name means. Settings and inviting
+ * live in Settings, opened from the person's own menu, the way Linear and Slack keep
+ * switching apart from settings.
  */
 function TeamMenu({ teamName, edition }: { teamName: string; edition: string }) {
   const { isMobile } = useSidebar();
@@ -399,6 +401,7 @@ function TeamMenu({ teamName, edition }: { teamName: string; edition: string }) 
                 {team.id === active.id && <Check className="size-4" aria-hidden="true" />}
               </DropdownMenuItem>
             ))}
+            <EditionNote hosted={edition === "Hosted"} />
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
