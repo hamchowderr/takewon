@@ -53,15 +53,27 @@ export async function newestAccountOf(
   );
 }
 
-/** A working access token for a linked account, renewed first when it runs low. */
+/** The service could not renew the sign-in just now; it is kept, and tried again later. */
+export class RenewalFailedError extends Error {}
+
+/**
+ * A working access token for a linked account, renewed first when it has less than
+ * `freshForMs` left (5 minutes when not given). Throws SignInLostError when the service
+ * refused the sign-in, and RenewalFailedError when it could not be asked.
+ */
 export async function accessTokenOf(
   ctx: Pick<ActionCtx, "runAction">,
   authAccountId: string,
+  freshForMs?: number,
 ): Promise<string> {
   const got = await ctx.runAction(internal.integrations.linkedAccounts.accessToken, {
     authAccountId,
+    ...(freshForMs === undefined ? {} : { freshForMs }),
   });
   if ("lost" in got) throw new SignInLostError("The service no longer accepts this sign-in.");
+  if ("failed" in got) {
+    throw new RenewalFailedError("The service could not be reached. Try again in a few minutes.");
+  }
   return got.accessToken;
 }
 

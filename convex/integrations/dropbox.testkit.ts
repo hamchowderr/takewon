@@ -25,7 +25,8 @@ export type Account = {
 };
 
 export let codes: Record<string, Account> = {};
-let refuseRefresh = false;
+/** How Dropbox answers a renewal: false renews, a number is the error status it answers. */
+let refuseRefresh: false | number = false;
 export let tokenForms: URLSearchParams[] = [];
 // Every file and folder in the Dropbox, by path.
 export let tree: DropboxEntry[] = [];
@@ -105,7 +106,8 @@ function tokenAnswer(form: URLSearchParams) {
     return new Response("no", { status: 401 });
   }
   if (form.get("grant_type") === "refresh_token") {
-    if (refuseRefresh) return Response.json({ error: "invalid_grant" }, { status: 400 });
+    if (refuseRefresh === 503) return new Response("Service Unavailable", { status: 503 });
+    if (refuseRefresh) return Response.json({ error: "invalid_grant" }, { status: refuseRefresh });
     // Dropbox keeps the same refresh token and sends only a new access token.
     return Response.json({ access_token: "access-renewed", expires_in: 14_400 });
   }

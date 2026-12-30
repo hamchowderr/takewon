@@ -175,7 +175,7 @@ describe("connecting Dropbox", () => {
     const setup = await setUp();
     await connect(setup);
     await expireTokens(setup.t);
-    setRefuseRefresh(true);
+    setRefuseRefresh(400);
     await expect(
       setup.owner.as.action(api.integrations.dropboxFolders.browse, {
         organizationId: setup.team,
@@ -186,6 +186,38 @@ describe("connecting Dropbox", () => {
       organizationId: setup.team,
     });
     expect(shown?.me?.needsReconnect).toBe(true);
+  });
+
+  test("a 401 on renewal also asks for the account to be connected again", async () => {
+    const setup = await setUp();
+    await connect(setup);
+    await expireTokens(setup.t);
+    setRefuseRefresh(401);
+    await expect(
+      setup.owner.as.action(api.integrations.dropboxFolders.browse, {
+        organizationId: setup.team,
+        path: "",
+      }),
+    ).rejects.toThrow(/Connect it again/);
+  });
+
+  test("Dropbox being down keeps the sign-in, and the next try renews it", async () => {
+    const setup = await setUp();
+    await connect(setup);
+    await expireTokens(setup.t);
+    setRefuseRefresh(503);
+    const browse = () =>
+      setup.owner.as.action(api.integrations.dropboxFolders.browse, {
+        organizationId: setup.team,
+        path: "",
+      });
+    await expect(browse()).rejects.toThrow(/could not be reached/);
+    const shown = await setup.owner.as.query(api.integrations.dropbox.forTeam, {
+      organizationId: setup.team,
+    });
+    expect(shown?.me?.needsReconnect).toBeFalsy();
+    setRefuseRefresh(false);
+    await expect(browse()).resolves.toBeDefined();
   });
 
   test("an access token running low is renewed once, however many calls need it", async () => {
