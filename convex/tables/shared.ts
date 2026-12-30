@@ -1,21 +1,6 @@
-import { defineTable } from "convex/server";
 import { v } from "convex/values";
 
-/**
- * Table pieces several integrations share: a started sign-in, and how bringing a file in
- * went.
- */
-
-/** A sign-in someone started from Settings, matched when the service sends them back. */
-export const linkStartTable = () =>
-  defineTable({
-    nonce: v.string(),
-    organizationId: v.string(),
-    userId: v.string(),
-    createdAt: v.number(),
-  })
-    .index("by_nonce", ["nonce"])
-    .index("by_organization", ["organizationId"]);
+/** Table pieces several integrations share: how bringing a file in went. */
 
 /**
  * Where a file being brought in stands. "duplicate": it was already in Uploads some other
