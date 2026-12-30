@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // Several triggers on one automation's canvas, in a real browser against a real backend:
 // adding a second trigger, giving it its own step, running only its steps, and removing it.
@@ -41,6 +42,7 @@ test("one automation with two triggers, each running its own steps", async ({ pa
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.getByLabel("Automation name").fill("Two ways in");
 

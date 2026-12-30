@@ -1,4 +1,5 @@
 import { expect, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // A Translate Subtitles step, in a real browser against a real backend: languages are
 // picked from the full list by typing, kept when the automation is saved and opened
@@ -20,6 +21,7 @@ test("a Translate Subtitles step keeps the languages picked across a reload", as
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.getByRole("button", { name: "Add step" }).click();
   await page.getByLabel("Search steps").fill("Translate Subtitles");

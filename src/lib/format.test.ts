@@ -22,4 +22,10 @@ describe("format", () => {
     expect(formatDuration(185_000)).toBe("3m 5s");
     expect(formatDuration(-5)).toBe("0s");
   });
+
+  test("says long runs in hours and days, never thousands of minutes", () => {
+    expect(formatDuration(1710 * 60_000)).toBe("28h 30m");
+    expect(formatDuration(60 * 60_000)).toBe("1h 0m");
+    expect(formatDuration(52 * 3_600_000)).toBe("2d 4h");
+  });
 });

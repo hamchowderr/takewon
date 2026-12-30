@@ -167,6 +167,44 @@ describe("names say what was done to each file", () => {
     ]);
   });
 
+  test("parallel branches each name their files after their own pieces", () => {
+    // One cleanup step feeds three branches (TikTok, Reels, Shorts), each Clips then Caption
+    // video. The canvas lists the clips of every branch before any captions.
+    const branches = ["tiktok", "reels", "shorts"];
+    const clips = branches.map((b) => [0, 1].map((n) => out(`${JOB}${b}_output_${n}.mp4`)));
+    const captioned = branches.map((b) => [0, 1].map((n) => out(`${JOB}${b}${n}_captioned.mp4`)));
+    const names = runOutputNames(
+      "Claude Event Interview",
+      [
+        ...clips.map((files) => ({ stepId: "video-split", outputs: files, from: {} })),
+        ...captioned.map((files, branch) => ({
+          stepId: "video-caption",
+          outputs: files,
+          from: Object.fromEntries(files.map((file, n) => [file, clips[branch][n]])),
+        })),
+      ],
+      Object.fromEntries(
+        clips.flatMap((files, branch) =>
+          files.map((file) => [file, ["TikTok", "Reels", "Shorts"][branch]]),
+        ),
+      ),
+    );
+    expect(captioned.map((files) => files.map((file) => names[file]))).toEqual([
+      [
+        "Claude Event Interview TikTok part 1 captioned",
+        "Claude Event Interview TikTok part 2 captioned",
+      ],
+      [
+        "Claude Event Interview Reels part 1 captioned",
+        "Claude Event Interview Reels part 2 captioned",
+      ],
+      [
+        "Claude Event Interview Shorts part 1 captioned",
+        "Claude Event Interview Shorts part 2 captioned",
+      ],
+    ]);
+  });
+
   test("one file after another keeps just the latest step's words", () => {
     const trimmed = out(`${JOB}_output_0.mp4`);
     const captioned = out(`${JOB}_captioned.mp4`);

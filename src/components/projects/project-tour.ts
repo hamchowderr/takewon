@@ -22,7 +22,7 @@ export const PROJECT_TOUR: Tour = {
       id: "tour-project-slots",
       title: "Slots",
       content:
-        "Each slot moves from to do, through review and approval, to published. Click one to put a file in or to run an automation on it. Give it a due date on the calendar.",
+        "Each slot moves from to do, through review and approval, to published. Click one to put a file in, or to run an automation or workflow that fills it from the project's files. Give it a due date on the calendar.",
       side: "top",
       align: "start",
     },

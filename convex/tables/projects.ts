@@ -1,6 +1,7 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
+  calendarPostStatus,
   cutValidator,
   deliverableKindValidator,
   deliverableStatusValidator,
@@ -235,7 +236,10 @@ export const projectsTables = {
     queuedAt: v.number(),
     // The repeating slot that placed it, while it keeps that slot's time.
     slotId: v.optional(v.id("calendarSlots")),
-    status: v.union(v.literal("planned"), v.literal("posted")),
+    // Posting is by hand: someone approves it, posts it themselves, then marks it posted.
+    status: calendarPostStatus,
+    // When it was marked posted.
+    postedAt: v.optional(v.number()),
     // The file it posts, from the library.
     libraryItemId: v.optional(v.id("libraryItems")),
     clientId: v.optional(v.id("clients")),
@@ -245,7 +249,8 @@ export const projectsTables = {
     .index("by_organization_and_at", ["organizationId", "at"])
     .index("by_slot", ["slotId"])
     .index("by_libraryItem", ["libraryItemId"])
-    .index("by_client", ["clientId"]),
+    .index("by_client", ["clientId"])
+    .index("by_organization_and_postedAt", ["organizationId", "postedAt"]),
 
   // A repeating time on the calendar, such as "Mondays at 10:00 for Instagram". Queued
   // posts for its platform fill its next free times.

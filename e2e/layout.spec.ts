@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // Nothing in the app is drawn on top of anything else: the steps you can add, a step's
 // settings and the agent each take their own column beside the canvas, and the canvas's
@@ -273,6 +274,7 @@ test("the first-step hint and the On switches stay clear at a small laptop size"
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const hint = page.getByTestId("canvas-first-step-hint");
   await expect(hint).toBeVisible();

@@ -7,6 +7,9 @@ import Link from "next/link";
 
 import { PickList } from "@/components/ui/pick-list";
 
+import { type TeamCaptions } from "@/components/automations/caption-style-picker";
+
+import { KitCaptionLook } from "./kit-caption-look";
 import { KitField, KitSection } from "./kit-layout";
 
 type Pick = "captions" | "titles";
@@ -15,11 +18,6 @@ const KIT_KIND: Record<Pick, string> = { captions: "caption", titles: "titles" }
 
 const ROWS: { pick: Pick; label: string; description: string }[] = [
   {
-    pick: "captions",
-    label: "Caption kit",
-    description: "A caption look for tall, wide and square videos.",
-  },
-  {
     pick: "titles",
     label: "Titles kit",
     description: "How name lower thirds, titles and chapter cards look.",
@@ -27,19 +25,21 @@ const ROWS: { pick: Pick; label: string; description: string }[] = [
 ];
 
 /**
- * The kit's picks from the library: a caption kit and a titles kit. A client's kit or yours
- * left on "From your team's kit" uses the team's pick.
+ * The kit's picks from the library: its caption look and a titles kit. A client's kit or
+ * yours left on the team's choice uses the team's.
  */
 export function KitPicks({
   organizationId,
   kit,
   team,
+  captions,
   onChange,
   disabled,
 }: {
   organizationId: string;
   kit: BrandKit;
   team: BrandKit | null;
+  captions: TeamCaptions;
   onChange: (kit: BrandKit) => void;
   disabled: boolean;
 }) {
@@ -67,6 +67,14 @@ export function KitPicks({
         </>
       }
     >
+      <KitCaptionLook
+        kit={kit}
+        team={team}
+        captions={captions}
+        entries={entries}
+        onChange={(next) => set("captions", next)}
+        disabled={disabled}
+      />
       {ROWS.map(({ pick, label, description }) => {
         const value = kit.kits?.[pick] ?? "";
         const inherited = team?.kits?.[pick];
@@ -80,12 +88,8 @@ export function KitPicks({
         const none = team
           ? inherited
             ? `From your team's kit: ${nameOf(inherited)}`
-            : pick === "captions"
-              ? "Your team's captions"
-              : "Your team's titles"
-          : pick === "captions"
-            ? "Captions from Settings"
-            : "Titles from Settings";
+            : "Your team's titles"
+          : "Titles from Settings";
         const id = `kit-kits-${pick}`;
         return (
           <KitField key={pick} label={label} htmlFor={id} description={description}>

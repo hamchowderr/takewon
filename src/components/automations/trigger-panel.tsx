@@ -1,8 +1,7 @@
 "use client";
 
 import { KINDS, STATUSES } from "@convex/lib/packages";
-import { Check, Copy, Plus, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { Plus, Trash2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -15,10 +14,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { hookUrl, type Trigger, TRIGGER_LABELS, type TriggerKind } from "@/lib/automations";
+import { type Trigger, TRIGGER_LABELS, type TriggerKind } from "@/lib/automations";
 
 import { AutomationPicker } from "./automation-picker";
 import { RunsAtOnce } from "./runs-at-once";
+import { UploadTriggerFields } from "./upload-trigger";
+import { WebhookTriggerFields } from "./webhook-trigger";
 
 import { TimeZonePicker, zoneCity } from "./time-zone-picker";
 import { LocalFolder } from "./local-folder";
@@ -34,7 +35,7 @@ const TRIGGER_HINTS: Record<TriggerKind, string> = {
   manual: "Only when someone presses Run now",
   webhook: "When another app sends it a message",
   schedule: "Every so often, or each day at a set time",
-  upload: "When a file is added to the Library",
+  upload: "When a file comes into the Library, from here, Zoom, Teams, Meet or a drive",
   folder: "When a file lands in one of your folders",
   finished: "Right after another automation runs",
   slot: "When a project slot moves to a new status",
@@ -64,25 +65,6 @@ function defaultFor(kind: TriggerKind): Trigger {
   if (kind === "finished") return { kind, automationId: "", when: "done" };
   if (kind === "slot") return { kind, status: "approved", slotKind: "any" };
   return { kind: kind as "manual" | "webhook" };
-}
-
-function CopyButton({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      onClick={async () => {
-        await navigator.clipboard.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1500);
-      }}
-    >
-      {copied ? <Check /> : <Copy />}
-      {copied ? "Copied" : label}
-    </Button>
-  );
 }
 
 function TriggerName({ kind }: { kind: TriggerKind }) {
@@ -125,8 +107,6 @@ export function TriggerPanel({
   /** How many of the automation's runs go at once (null: no limit); left out to hide it. */
   runsAtOnce?: number | null;
 }) {
-  const address = hookUrl(automationId, hookToken);
-
   return (
     <FieldGroup>
       <Field>
@@ -168,25 +148,7 @@ export function TriggerPanel({
       </Field>
 
       {trigger.kind === "webhook" && (
-        <Field>
-          <FieldLabel htmlFor="trigger-address">Address</FieldLabel>
-          <Input id="trigger-address" readOnly value={address} className="font-mono text-xs" />
-          <div>
-            <CopyButton text={address} label="Copy address" />
-          </div>
-          <FieldDescription>
-            Send a POST here to start a run once the automation is switched on. To hand it a file,
-            send JSON with the file&apos;s link as <code>file_url</code>, or several links as{" "}
-            <code>files</code>. Anything else you send is kept with the run. Treat the address like
-            a password.
-          </FieldDescription>
-          <FieldDescription>
-            The answer says where to read how the run went. Add <code>callback_url</code> to be sent
-            its end when it finishes, signed with the token. Send the same{" "}
-            <code>Idempotency-Key</code> header again and no second run starts. The token can go in
-            an <code>X-Takewon-Token</code> header instead of the address.
-          </FieldDescription>
-        </Field>
+        <WebhookTriggerFields automationId={automationId} hookToken={hookToken} />
       )}
 
       {trigger.kind === "finished" && (
@@ -358,60 +320,7 @@ export function TriggerPanel({
       )}
 
       {trigger.kind === "upload" && (
-        <Field>
-          <FieldLabel id="trigger-upload-mode">On each upload</FieldLabel>
-          <Segmented
-            aria-labelledby="trigger-upload-mode"
-            value={trigger.ask ? "ask" : "auto"}
-            onValueChange={(mode) => {
-              const next = { ...trigger };
-              if (mode === "ask") next.ask = true;
-              else delete next.ask;
-              onChange(next);
-            }}
-            options={[
-              { value: "auto", label: "Run by itself" },
-              { value: "ask", label: "Ask me each time" },
-            ]}
-          />
-          <FieldDescription>
-            {trigger.ask
-              ? "It never runs by itself. Each matching upload shows it on the file's page, ready to run with one press."
-              : "It runs on every matching upload. You can untick it for one upload under On this upload."}
-          </FieldDescription>
-        </Field>
-      )}
-
-      {trigger.kind === "upload" && trigger.fileType !== "image" && (
-        <Field>
-          <FieldLabel>Only files of this length</FieldLabel>
-          <div className="flex items-center gap-2">
-            {(["minSeconds", "maxSeconds"] as const).map((key) => (
-              <Input
-                key={key}
-                type="number"
-                inputMode="decimal"
-                min={0}
-                aria-label={key === "minSeconds" ? "Shortest, in seconds" : "Longest, in seconds"}
-                placeholder={key === "minSeconds" ? "Shortest" : "Longest"}
-                value={trigger[key] ?? ""}
-                onChange={(event) => {
-                  const typed = event.target.value === "" ? undefined : Number(event.target.value);
-                  const next = { ...trigger };
-                  if (typed !== undefined && Number.isFinite(typed) && typed >= 0) {
-                    next[key] = typed;
-                  } else delete next[key];
-                  onChange(next);
-                }}
-              />
-            ))}
-            <span className="text-muted-foreground shrink-0 text-sm">seconds</span>
-          </div>
-          <FieldDescription>
-            Optional. Each upload&apos;s length is read from the file, so a short-clip automation
-            can skip long recordings. Leave both empty for any length.
-          </FieldDescription>
-        </Field>
+        <UploadTriggerFields trigger={trigger} onChange={onChange} automationId={automationId} />
       )}
 
       {trigger.kind === "schedule" && (

@@ -40,6 +40,10 @@ export const stylesTables = {
     clipUrl: v.optional(v.string()),
     // The caption's spot cropped as raw pixels, to measure its exact colours.
     measureJobId: v.optional(v.id("jobs")),
+    // Parts (sheetJobId, cutsJobId, clipJobId) waiting to be sent again after a busy or
+    // unreachable toolkit failed them, and how many times parts were sent again.
+    resending: v.optional(v.array(v.string())),
+    resends: v.optional(v.number()),
     width: v.number(),
     height: v.number(),
     duration: v.number(),

@@ -20,7 +20,7 @@ describe("the agent's robot icon", () => {
     );
     expect(container.querySelector("svg[class*='sparkles']")).toBeNull();
     expect(container.querySelectorAll("svg")).toHaveLength(1);
-    const open = screen.getByRole("button", { name: "Open the agent" });
+    const open = screen.getByRole("button", { name: "Open the agent chat" });
     expect(open.querySelector("svg.lucide-bot")).not.toBeNull();
     expect(open.querySelector("svg[class*='panel-right']")).toBeNull();
   });

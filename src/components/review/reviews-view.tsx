@@ -141,7 +141,8 @@ export function ReviewsView() {
 
   const waiting = reviews?.filter((review) => review.status === "open") ?? [];
   const decided = reviews?.filter((review) => review.status !== "open") ?? [];
-  const toResolve = waiting.reduce((sum, review) => sum + review.open, 0);
+  // Counted on every review, decided ones too, as each card counts its own.
+  const toResolve = (reviews ?? []).reduce((sum, review) => sum + review.open, 0);
 
   return (
     <>

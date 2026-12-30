@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // Copy, paste and duplicate on the automation canvas, in a real browser: keys and the
 // panel's button, a copy that keeps its settings, and pasting into another automation.
@@ -10,6 +11,7 @@ async function newAutomation(page: Page, name: string) {
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await expect(page).toHaveURL(/\/automations\/new$/);
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.getByLabel("Automation name").fill(name);
 }
