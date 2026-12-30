@@ -165,6 +165,8 @@ describe("the MCP server", () => {
         details: { duration: 60, width: 1080, height: 1920, hasVideo: true },
       }),
     );
+    // Hold the preview job, which would fail here with no toolkit, while its state is read.
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
     expect((await call(t, key, "preview_style", { id: "builtin:sound/pop" })).data).toMatchObject({
       status: "working",
       address: expect.stringContaining("/effects/view?id="),
@@ -172,6 +174,7 @@ describe("the MCP server", () => {
     expect(
       (await call(t, key, "check_style_preview", { id: "builtin:sound/pop" })).data,
     ).toMatchObject({ status: "working", on: "Talk.mp4" });
+    vi.useRealTimers();
   });
 
   test("drafts a new effect that waits for a person to approve it", async () => {
