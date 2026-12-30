@@ -208,6 +208,13 @@ export const view = query({
         };
       }),
     );
+    // Rooms an approval step opened for the client to decide.
+    const approvals = await ctx.db
+      .query("reviews")
+      .withIndex("by_forClient_and_status", (q) =>
+        q.eq("forClientId", client._id).eq("status", "open"),
+      )
+      .take(PROJECTS_SHOWN);
     return {
       agency: {
         name: teamName ?? "Your team",
@@ -216,6 +223,11 @@ export const view = query({
       },
       client: { name: client.name },
       projects: rows.sort((a, b) => b.updatedAt - a.updatedAt),
+      approvals: approvals.map((review) => ({
+        _id: review._id,
+        title: review.title,
+        at: review._creationTime,
+      })),
     };
   },
 });
@@ -261,25 +273,51 @@ export const openReview = mutation({
     if (!review) {
       throw new ConvexError({ code: "not_found", message: "Nothing is ready to review yet." });
     }
-    // The portal's own link to the room, never the one the team shares by hand: that one
-    // has its own settings and stays open when the portal is switched off.
-    const existing = (await sharesOf(ctx, review._id)).find(
-      (share) => share.portalId === portal._id,
-    );
-    if (existing) return existing.token;
-    const token = newToken();
-    await ctx.db.insert("reviewShares", {
-      reviewId: review._id,
-      organizationId: review.organizationId,
-      token,
-      createdBy: portal.createdBy,
-      allowVerdict: portal.allowVerdict,
-      showTeamComments: portal.showTeamComments,
-      portalId: portal._id,
-    });
-    return token;
+    return await portalShare(ctx, portal, review);
   },
 });
+
+/**
+ * Opens a room an approval step is waiting on for the client to decide. The client may
+ * always give their verdict there, since it is what the step waits for (findShare).
+ */
+export const openApproval = mutation({
+  args: { token: v.string(), reviewId: v.string() },
+  handler: async (ctx, args) => {
+    const found = await portalFor(ctx, args.token);
+    if (!found) throw closed();
+    const id = ctx.db.normalizeId("reviews", args.reviewId);
+    const review = id ? await ctx.db.get(id) : null;
+    if (!review || review.forClientId !== found.client._id) {
+      throw new ConvexError({ code: "not_found", message: "That approval is not here." });
+    }
+    return await portalShare(ctx, found.portal, review);
+  },
+});
+
+/**
+ * The portal's own link to a room, made when it has none yet. Never the one the team
+ * shares by hand: that one has its own settings and stays open when the portal is off.
+ */
+async function portalShare(
+  ctx: MutationCtx,
+  portal: Doc<"clientPortals">,
+  review: Doc<"reviews">,
+): Promise<string> {
+  const existing = (await sharesOf(ctx, review._id)).find((share) => share.portalId === portal._id);
+  if (existing) return existing.token;
+  const token = newToken();
+  await ctx.db.insert("reviewShares", {
+    reviewId: review._id,
+    organizationId: review.organizationId,
+    token,
+    createdBy: portal.createdBy,
+    allowVerdict: portal.allowVerdict,
+    showTeamComments: portal.showTeamComments,
+    portalId: portal._id,
+  });
+  return token;
+}
 
 /** The team's logo file, when the portal behind this link is live. */
 export const logoTarget = internalQuery({

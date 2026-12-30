@@ -45,6 +45,7 @@ export function AutomationRow({
   automation,
   folders,
   client,
+  workflow,
   onSwitch,
   onMove,
   onRemove,
@@ -52,6 +53,8 @@ export function AutomationRow({
   automation: Automation;
   folders: Folder[];
   client: Client | null;
+  /** The name of the workflow it is part of, if any. */
+  workflow: string | null;
   onSwitch: (enabled: boolean) => void;
   onMove: (folderId: Id<"automationFolders"> | null) => void;
   onRemove: () => void;
@@ -85,6 +88,9 @@ export function AutomationRow({
       badges={
         <>
           {client && <ItemBadge title="The client it works for">{client.name}</ItemBadge>}
+          {workflow && (
+            <ItemBadge title="The workflow it is part of">{workflow} workflow</ItemBadge>
+          )}
           {automation.hasDraft && (
             <ItemBadge dot="amber" title="Has changes that are not published yet">
               Draft

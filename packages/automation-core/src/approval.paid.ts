@@ -28,6 +28,11 @@ export interface ApprovalSettings {
    * fixes are kept as those files' words, so a Caption video step after it draws them.
    */
   fixWords: boolean;
+  /**
+   * Whether the client approves: on an automation set For a client with a portal, the
+   * review waits in the client's portal and their answer decides the step.
+   */
+  client: boolean;
 }
 
 /** An Approval step's settings, with anything missing or odd read as the default. */
@@ -46,7 +51,13 @@ export function approvalSettings(input: Record<string, unknown>): ApprovalSettin
   const limit =
     typeof amount === "number" && Number.isFinite(amount) && amount > 0 ? { amount, unit } : null;
   const whenTimeUp = input.whenTimeUp === "approve" ? "approve" : "reject";
-  return { reviewers, limit, whenTimeUp, fixWords: input.fixWords === true };
+  return {
+    reviewers,
+    limit,
+    whenTimeUp,
+    fixWords: input.fixWords === true,
+    client: input.client === true,
+  };
 }
 
 /** A problem with an Approval step's settings in plain words, or null when they are fine. */

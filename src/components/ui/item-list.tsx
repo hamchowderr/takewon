@@ -2,7 +2,15 @@
 
 import { ChevronLeft, ChevronRight, Folder, MoreVertical } from "lucide-react";
 import Link from "next/link";
-import { Children, Fragment, type ReactNode, useMemo, useState } from "react";
+import {
+  Children,
+  Fragment,
+  type MouseEvent,
+  type ReactNode,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -70,9 +78,13 @@ export function MetaLine({ children, className }: { children: ReactNode; classNa
   );
 }
 
+/** What in a row's badges is its own control, so a click on it does not open the row. */
+const OWN_CONTROL = "a, button, input, select, textarea, label, [role='button'], [role='menuitem']";
+
 /**
  * One row. The name opens the item: a link with `href`, a button with `onOpen`. The whole
- * row answers a click on the name; the badges and menu stay their own controls.
+ * row answers a click, badges included; the menu and any control in the badges stay their
+ * own.
  */
 export function ItemRow({
   name,
@@ -105,6 +117,15 @@ export function ItemRow({
   selected?: boolean;
   className?: string;
 } & { [key: `data-${string}`]: string | undefined }) {
+  const open = useRef<HTMLAnchorElement & HTMLButtonElement>(null);
+  // The badges sit above the name's stretched click area so their tooltips show; a click
+  // on a plain badge (a status such as Done) opens the row like anywhere else on it.
+  const openFromBadges = (event: MouseEvent<HTMLDivElement>) => {
+    const target = event.target as Element;
+    // Clicks in the menu bubble here through its portal: those are not on the row.
+    if (!event.currentTarget.contains(target) || target.closest(OWN_CONTROL)) return;
+    open.current?.click();
+  };
   const stretch =
     "cursor-pointer text-left font-medium outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50";
   return (
@@ -127,6 +148,7 @@ export function ItemRow({
       <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
         {href ? (
           <Link
+            ref={open}
             href={href}
             transitionTypes={["nav-forward"]}
             aria-label={openLabel}
@@ -136,6 +158,7 @@ export function ItemRow({
           </Link>
         ) : onOpen ? (
           <button
+            ref={open}
             type="button"
             onClick={onOpen}
             aria-label={openLabel}
@@ -149,7 +172,10 @@ export function ItemRow({
         {meta}
       </div>
       {(badges || menu) && (
-        <div className="relative z-10 ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <div
+          onClick={href || onOpen ? openFromBadges : undefined}
+          className="relative z-10 ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2"
+        >
           {badges}
           {menu && (
             <DropdownMenu>

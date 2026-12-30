@@ -47,6 +47,7 @@ describe("what a team makes", () => {
   });
 
   test("is saved in order, becomes the agent's platforms and makes new files searchable", async () => {
+    // Kinds keep the order they are listed in; apps keep the order they were picked in.
     const { t, team, owner, member } = await setUp();
     await owner.as.mutation(api.team.teamSettings.setAgent, {
       organizationId: team,
@@ -60,7 +61,7 @@ describe("what a team makes", () => {
     const goals = await member.as.query(api.storyboards.contentGoals.get, { organizationId: team });
     expect(goals).toMatchObject({
       kinds: ["coaching", "podcast"],
-      apps: ["instagram", "youtube"],
+      apps: ["youtube", "instagram"],
       answered: true,
       canEdit: false,
     });
@@ -69,7 +70,7 @@ describe("what a team makes", () => {
     expect(settings.agent).toEqual({
       model: "anthropic/claude-opus-5-5",
       houseRules: "Be brief.",
-      platforms: ["Instagram Reels", "YouTube Shorts"],
+      platforms: ["YouTube Shorts", "Instagram Reels"],
     });
     const library = await t.run((ctx) =>
       ctx.db
@@ -144,10 +145,8 @@ describe("turning on the ready-made automations that fit", () => {
       ["Sermon, Webinar Or Lecture Pack", true, null],
     ]);
     const pack = await t.run((ctx) => ctx.db.get(made[0].automationId!));
-    // Instagram is listed before TikTok, so Instagram's placement comes first.
-    expect(pack?.nodes.find((node) => node.kind === "moments")?.input.platform).toBe(
-      "Instagram Reels",
-    );
+    // TikTok was picked first, though Instagram is listed before it.
+    expect(pack?.nodes.find((node) => node.kind === "moments")?.input.platform).toBe("TikTok");
     expect(pack?.enabled).toBe(true);
     const versions = await t.run((ctx) =>
       ctx.db
@@ -201,6 +200,38 @@ describe("turning on the ready-made automations that fit", () => {
     const automation = await t.run((ctx) => ctx.db.get(made.automationId!));
     expect(automation?.nodes.find((node) => node.kind === "clips")?.input.platform).toBe(
       "LinkedIn",
+    );
+  });
+
+  test("uses the app picked first when a clip ready-made is made from the templates", async () => {
+    const { t, team, owner } = await setUp();
+    await owner.as.mutation(api.storyboards.contentGoals.save, {
+      organizationId: team,
+      kinds: ["podcast"],
+      apps: ["tiktok", "linkedin"],
+    });
+    const automationId = await owner.as.mutation(api.automations.automations.create, {
+      organizationId: team,
+      name: "Episode clips",
+      starterId: "best-clips-follow-speaker",
+    });
+    const automation = await t.run((ctx) => ctx.db.get(automationId));
+    expect(automation?.nodes.find((node) => node.kind === "moments")?.input).toMatchObject({
+      platform: "TikTok",
+      count: 5,
+    });
+  });
+
+  test("keeps a ready-made's own platform when the team picked no app", async () => {
+    const { t, team, owner } = await setUp();
+    const automationId = await owner.as.mutation(api.automations.automations.create, {
+      organizationId: team,
+      name: "Social clips",
+      starterId: "social-clips",
+    });
+    const automation = await t.run((ctx) => ctx.db.get(automationId));
+    expect(automation?.nodes.find((node) => node.kind === "clips")?.input.platform).toBe(
+      "Instagram Reels",
     );
   });
 

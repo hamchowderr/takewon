@@ -1,5 +1,6 @@
 import { CUSTOMER_TYPES, setUpAs, tagsFor } from "./customer-types";
 import { expect, type Page, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // Where the Add step button at the top of the canvas puts a new step: after the step that
 // is chosen, or after the step the automation ends on when none is, never back on the
@@ -51,6 +52,7 @@ test(
     await page.goto("/automations");
     await page.getByRole("link", { name: "New automation", exact: true }).click();
     await page.getByRole("button", { name: "Empty canvas" }).first().click();
+    await makeFromTemplate(page);
     await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
     await page.getByLabel("Automation name").fill("Client Captions");
 

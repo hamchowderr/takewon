@@ -385,7 +385,7 @@ export const toSettle = internalQuery({
         .take(100)
     ).filter((message) => message.settledAt === undefined);
     if (messages.length === 0) return null;
-    let by: string | null = null;
+    let by = step.decidedByClient ? `${step.decidedByClient} (client)` : null;
     if (step.decidedBy) {
       const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
         organizationId: step.organizationId,

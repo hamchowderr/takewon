@@ -88,6 +88,20 @@ export function triggerSummary(trigger: Trigger): string {
   }
 }
 
+/**
+ * What switching an automation on or off means next, from what starts it: the toast after
+ * the switch, so On is never a silent change.
+ */
+export function switchedSentence(name: string, trigger: Trigger, enabled: boolean): string {
+  if (!enabled) return `${name} is off. Nothing starts it until you switch it on again.`;
+  const starts = triggerSummary(trigger);
+  if (trigger.kind === "manual") return `${name} is on. It starts when you press Run now.`;
+  if (trigger.kind === "upload" && trigger.ask) return `${name} is on. ${starts}.`;
+  const lower = `${starts.charAt(0).toLowerCase()}${starts.slice(1)}`;
+  // "Starts when a file is uploaded"; a schedule reads "Every day at 09:00, ...".
+  return `${name} is on. From now on it ${starts.startsWith("Starts") ? lower : `runs ${lower}`}.`;
+}
+
 export function nodeTitle(node: Pick<AutomationNode, "kind" | "stepId" | "label">): string {
   if (node.label) return node.label;
   if (node.kind === "approval") return "Approval";

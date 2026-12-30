@@ -1,6 +1,7 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import {
+  type AddedAfter,
   applyOperations,
   type AutomationDraft,
   type AutomationEdge,
@@ -31,9 +32,10 @@ import {
 } from "@xyflow/react";
 import { useQuery } from "convex/react";
 import { useTheme } from "next-themes";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { useNarrow } from "@/hooks/use-narrow";
 import { nodeTitle, type Trigger } from "@/lib/automations";
 import { downloadJson } from "@/lib/download";
 import { copiedSteps, holdSteps } from "@/lib/step-clipboard";
@@ -55,10 +57,17 @@ import {
   triggerSetOf,
 } from "./editor-triggers";
 import { shownEdgesOf, shownNodesOf } from "./editor-shown";
-import { addOperation, connectEndFrom, lastStepOf, type Shortcut, shortcutOf } from "./editor-keys";
+import {
+  addOperation,
+  connectEndFrom,
+  lastStepOf,
+  type Shortcut,
+  shortcutOf,
+  thenOperation,
+} from "./editor-keys";
 import { useEditorActions } from "./use-editor-actions";
 import { FIT_VIEW } from "./flow-edge";
-import { canvasEdge } from "./flow-layout";
+import { canvasEdge, canvasFit } from "./flow-layout";
 import { savedEdge } from "./flow-layout";
 
 const EMPTY_BRAND: Brand = {};
@@ -82,17 +91,12 @@ export function useAutomationEditor(automation: Loaded) {
   const settings = useQuery(api.team.teamSettings.get, { organizationId: team.id });
   const brand = settings?.brand ?? EMPTY_BRAND;
   const music = settings?.music ?? EMPTY_MUSIC;
-  const captions = useMemo(
-    () =>
-      settings
-        ? {
-            setup: settings.captions,
-            builtIn: settings.builtInCaptionStyles,
-            builtInByShape: settings.builtInByShape,
-          }
-        : undefined,
-    [settings],
-  );
+  // The caption look its runs get: the team's, or that of the client it is for.
+  const captions =
+    useQuery(api.style.brandKits.captionsFor, {
+      organizationId: team.id,
+      automationId: automation._id,
+    }) ?? undefined;
 
   const [name, setName] = useState(automation.name);
   const [triggers, setTriggers] = useState<TriggerSet>(() => triggerSetOf(automation));
@@ -194,10 +198,17 @@ export function useAutomationEditor(automation: Loaded) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const chainSize = useChainView(automation._id)?.automations.length ?? 1;
 
-  // Keep the whole automation in view when it opens and whenever a step is added or removed.
-  const { fitView, screenToFlowPosition } = useReactFlow();
+  // Keep the whole automation in view when it opens and whenever a step is added or removed
+  // (on a phone, its first steps at a size that can be read).
+  const { fitView: fitAll, getNodes, screenToFlowPosition } = useReactFlow();
+  const phone = useNarrow();
+  const fitView = useCallback(
+    (options: typeof FIT) => fitAll(canvasFit(options, phone, getNodes())),
+    [fitAll, getNodes, phone],
+  );
   const nodeCount = nodes.length + notes.noteNodes.length;
-  const panelShown = nodes.some((node) => node.selected);
+  // A phone's settings rise over the canvas instead of narrowing it, so nothing moves there.
+  const panelShown = !phone && nodes.some((node) => node.selected);
   useEffect(() => {
     if (tab !== "editor") return;
     // Twice: once straight away, once after the settings panel has taken its space.
@@ -409,7 +420,8 @@ export function useAutomationEditor(automation: Loaded) {
     change([{ op: "removeTrigger", id }]);
   }
 
-  function addNode(type: string) {
+  /** Adds a step where the person is, and `then` straight after it when given. */
+  function addNode(type: string, then?: AddedAfter) {
     const id = newNodeId(draft.nodes, type);
     setPaletteOpen(false);
     setSearch("");
@@ -417,9 +429,10 @@ export function useAutomationEditor(automation: Loaded) {
       insertOn && draft.nodes.some((node) => node.id === insertOn.target) ? insertOn : null;
     const chosen = chosenSteps();
     const last = lastStepOf(draft.nodes, draft.edges);
-    change([addOperation({ type, id, onLine, selected, several, onWay, chosen, last })], {
-      select: id,
-    });
+    const first = addOperation({ type, id, onLine, selected, several, onWay, chosen, last });
+    const nextId = then ? newNodeId(draft.nodes, then.type) : null;
+    const next = then && nextId ? [thenOperation(first, nextId, then)] : [];
+    change([first, ...next], { select: nextId ?? id });
     setInsertOn(null);
     setOnWay(undefined);
   }

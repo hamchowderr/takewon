@@ -31,7 +31,8 @@ function shortcutLabel() {
 
 /**
  * The agent's button in the bar along the top of the page, on the right: the mirror of
- * the menu's button on the left. It opens the agent's sidebar beside the page.
+ * the menu's button on the left. It opens the agent's chat beside the page. It says Chat,
+ * so nobody takes the Agent page's Instructions box for the place to ask.
  */
 export function AgentTrigger({ className }: { className?: string }) {
   return (
@@ -39,18 +40,20 @@ export function AgentTrigger({ className }: { className?: string }) {
       <TooltipTrigger asChild>
         <Button
           variant="ghost"
-          size="icon-sm"
+          size="sm"
           className={className}
           data-tour-step-id="tour-agent"
-          aria-label="Open the agent"
+          aria-label="Open the agent chat"
           aria-keyshortcuts="Meta+J Control+J"
           onClick={() => showAgent(true)}
         >
           <Bot />
+          {/* On a phone the bar has room for the robot only; the name stays for screen readers. */}
+          <span className="max-sm:sr-only">Chat</span>
         </Button>
       </TooltipTrigger>
       <TooltipContent side="bottom">
-        Open the agent <kbd data-slot="kbd">{shortcutLabel()}</kbd>
+        Open the agent chat <kbd data-slot="kbd">{shortcutLabel()}</kbd>
       </TooltipContent>
     </Tooltip>
   );

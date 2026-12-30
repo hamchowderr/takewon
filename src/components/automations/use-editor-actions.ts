@@ -1,7 +1,7 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { type AutomationDraft, canonical, triggersOf } from "@takewon/automation-core";
-import { TRIGGER_LABELS } from "@/lib/automations";
+import { switchedSentence, TRIGGER_LABELS } from "@/lib/automations";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -119,6 +119,7 @@ export function useEditorActions({
       if (!(await persist())) return;
       try {
         await setEnabled({ automationId: automation._id, enabled });
+        toast.success(switchedSentence(automation.name, automation.trigger, enabled));
       } catch (caught) {
         toast.error(errorMessage(caught, "The automation could not be switched on."));
       }
