@@ -1,5 +1,5 @@
 import { api } from "@convex/_generated/api";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BUILT_IN_BY_SHAPE, BUILT_IN_STYLES, NO_CAPTION_SETUP } from "@takewon/automation-core";
 import {
@@ -299,6 +299,24 @@ describe("a brand kit", () => {
     answerQuery(api.library.storage.listUploads, []);
     renderInApp(<KitEditor />);
     expect(missingTourTargets(BRAND_TOUR, { includeOptional: true })).toEqual([]);
+  });
+
+  test("warns when brand colours make captions and cards hard to read, and offers a fix", () => {
+    answerQuery(
+      api.style.brandKits.get,
+      kitPage({ own: { colors: { primary: "#1E3A8A", background: "#0F172A", text: "#E2E8F0" } } }),
+    );
+    answerQuery(api.library.storage.listUploads, []);
+    renderInApp(<KitEditor />);
+    const warnings = screen.getByRole("group", { name: "Hard to read" });
+    expect(warnings).toHaveTextContent(
+      "As the word being said in captions, the main colour (#1E3A8A) disappears on dark video.",
+    );
+    expect(warnings).toHaveTextContent("Titles in the main colour (#1E3A8A) are hard to read");
+    const [fix] = within(warnings).getAllByRole("button", { name: /^Use #/ });
+    const shade = fix!.textContent!.replace("Use ", "");
+    fireEvent.click(fix!);
+    expect(screen.getByLabelText("Main colour")).toHaveValue(shade);
   });
 
   test("the preview draws the kit: its colours and fonts", () => {
