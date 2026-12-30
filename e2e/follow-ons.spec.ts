@@ -1,4 +1,5 @@
 import { expect, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // Ready-made follow-ons in a real browser against a real backend: the ready-made list shows
 // them in their own category, an automation's canvas suggests the ones that go after it,
@@ -32,6 +33,7 @@ test("suggests what goes after an automation and builds it in one click", async 
   await page
     .getByRole("button", { name: /Lyric Video With Highlighted Words Upload a song/ })
     .click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const lyricUrl = page.url();
 

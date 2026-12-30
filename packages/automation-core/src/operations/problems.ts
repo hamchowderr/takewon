@@ -8,6 +8,7 @@ import { logicProblem } from "../logic";
 import { missingSettingsOf, nodeTypeOf, triggerTypeOf, typeNameOf } from "../registry";
 import { scheduleProblem } from "../schedule";
 import { followProblem } from "../chain";
+import { sameClipsNotes } from "../same-clips";
 
 import { type StarterTrigger } from "../starters";
 import { startsByTrigger, triggersOf, triggersProblem, triggersStarting } from "../triggers";
@@ -144,5 +145,6 @@ export function outline(draft: AutomationDraft, brand: Brand = {}): string {
   for (const problem of problems.filter((entry) => entry.nodeId === null)) {
     lines.push(`PROBLEM: ${problem.message}`);
   }
+  for (const note of sameClipsNotes(draft.nodes, draft.edges)) lines.push(`NOTE: ${note}`);
   return lines.join("\n");
 }

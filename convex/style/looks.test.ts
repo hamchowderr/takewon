@@ -261,6 +261,45 @@ describe("copying a look from a sample", () => {
     expect(sent.some((one) => one.url.startsWith(AGENT_URL))).toBe(false);
   });
 
+  test("waits for a busy toolkit and sends the frames and cuts again, keeping the pace", async () => {
+    const sent = fakeServers();
+    const toolkit = globalThis.fetch;
+    // The toolkit is busy (503) for the first frames and the first cuts it is asked for.
+    const busyFor = new Set(["/v1/ffmpeg/compose", "/v1/media/look"]);
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = [...busyFor].find((one) => String(input).endsWith(one));
+      if (path) {
+        busyFor.delete(path);
+        return new Response("busy", { status: 503 });
+      }
+      return toolkit(input, init);
+    });
+    const { t, team, ines, uploadId } = await setUp();
+    await ines.as.mutation(api.style.looks.study, { organizationId: team, uploadId });
+    await settled(t);
+    let { study } = await ines.as.query(api.style.looks.list, { organizationId: team });
+    expect(study?.status).toBe("working");
+    // The first part is sent again after a minute, the second after four.
+    await settled(t, 6 * 60);
+    ({ study } = await ines.as.query(api.style.looks.list, { organizationId: team }));
+    expect(study).toMatchObject({ status: "ready", sheetUrl: SHEET });
+    const asked = sent.filter((one) => one.url === `${AGENT_URL}/takewon/look`);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].body).toMatchObject({ shotSeconds: 3 });
+  });
+
+  test("ends with the toolkit's words once the frames fail every time it is busy", async () => {
+    fakeServers();
+    vi.stubGlobal("fetch", async () => new Response("busy", { status: 503 }));
+    const { t, team, ines, uploadId } = await setUp();
+    await ines.as.mutation(api.style.looks.study, { organizationId: team, uploadId });
+    // 1 + 4 + 16 minutes of waiting, and a little more.
+    await settled(t, 22 * 60);
+    const { study } = await ines.as.query(api.style.looks.list, { organizationId: team });
+    expect(study?.status).toBe("failed");
+    expect(study?.error).toMatch(/^The toolkit could not take frames from the video/);
+  });
+
   test("says plainly when the agent's answer cannot be read", async () => {
     fakeServers({ answer: "I could not tell." });
     const { t, team, ines, uploadId } = await setUp();

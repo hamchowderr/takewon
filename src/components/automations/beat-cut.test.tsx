@@ -89,11 +89,12 @@ describe("Cut To The Beat on the canvas", () => {
 
 describe("Cut To The Beat among the ready-mades", () => {
   test("is under Music and runs on an upload: split into shots, then cut to the beat", () => {
-    const onPick = vi.fn();
-    renderInApp(<TemplateGallery onPick={onPick} />);
+    const onCreate = vi.fn();
+    renderInApp(<TemplateGallery onCreate={onCreate} />);
     fireEvent.click(screen.getByRole("button", { name: /^Music \d+$/ }));
     fireEvent.click(screen.getByRole("button", { name: /Cut To The Beat/ }));
-    expect(onPick).toHaveBeenCalledWith(
+    fireEvent.click(screen.getByRole("button", { name: "Use this template" }));
+    expect(onCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "recipe-beat-cut",
         trigger: { kind: "upload", fileType: "video" },
@@ -109,24 +110,27 @@ describe("Cut To The Beat among the ready-mades", () => {
         ],
         edges: [expect.objectContaining({ source: "split_shots_1", target: "beat_cut_1" })],
       }),
+      "Cut To The Beat",
     );
   });
 
   test("Split Into Shots is a ready-made of its own under Clips, on a video upload", () => {
-    const onPick = vi.fn();
-    renderInApp(<TemplateGallery onPick={onPick} />);
+    const onCreate = vi.fn();
+    renderInApp(<TemplateGallery onCreate={onCreate} />);
     fireEvent.click(screen.getByRole("button", { name: /^Clips and shapes \d+$/ }));
     fireEvent.click(screen.getByRole("button", { name: /Split Into Shots/ }));
-    expect(onPick).toHaveBeenCalledWith(
+    fireEvent.click(screen.getByRole("button", { name: "Use this template" }));
+    expect(onCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "recipe-split-shots",
         trigger: { kind: "upload", fileType: "video" },
       }),
+      "Split Into Shots",
     );
   });
 
   test("is found by searching for beat", () => {
-    renderInApp(<TemplateGallery onPick={vi.fn()} />);
+    renderInApp(<TemplateGallery onCreate={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("Find a ready-made automation"), {
       target: { value: "beat" },
     });

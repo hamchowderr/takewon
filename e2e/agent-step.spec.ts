@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "./test";
+import { makeFromTemplate } from "./templates";
 
 // The Agent step on the canvas, in a real browser against a real backend: it is in the
 // step list, its panel takes a job, rules and an answer with fields, the canvas box says
@@ -28,6 +29,7 @@ test("sets up an Agent step that answers in fields", async ({ page }) => {
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.getByLabel("Automation name").fill("LinkedIn Post From A Talk");
 
@@ -185,6 +187,7 @@ test("tests an Agent step on a Library file", async ({ page }) => {
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.getByRole("button", { name: "Add step" }).click();
   await page.getByLabel("Search steps").fill("Agent");
@@ -235,6 +238,7 @@ test("tests an Agent step with what a past run made before it", async ({ page })
   // A step that is off finishes at once, so the run reaches the Agent step without a toolkit.
   await page.goto("/automations/new");
   await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await makeFromTemplate(page);
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const editorUrl = page.url();
   const steps = page.getByRole("complementary", { name: "Steps you can add" });

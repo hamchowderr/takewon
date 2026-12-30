@@ -1,45 +1,23 @@
 "use client";
 
-import { api } from "@convex/_generated/api";
-import type { Starter } from "@takewon/automation-core";
-import { useMutation } from "convex/react";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { StartPageTour } from "@/components/tours/page-tour";
-import { errorMessage } from "@/lib/format";
-import { useActiveTeam } from "@/lib/team-context";
 
 import { TemplateGallery } from "./template-gallery";
+import { useCreateAutomation } from "./use-create-automation";
 
 /**
  * Starting an automation: every template on a page of its own, rather than squeezed into a
- * window over the list. Picking one makes the automation and opens it on the canvas.
+ * window over the list. Picking one shows what it does; using it makes the automation and
+ * opens it on the canvas.
  */
 export function NewAutomationView() {
-  const team = useActiveTeam();
-  const router = useRouter();
-  const create = useMutation(api.automations.automations.create);
-  const [pending, setPending] = useState(false);
-
-  async function onPick(starter: Starter | null) {
-    setPending(true);
-    try {
-      const id = await create({
-        organizationId: team.id,
-        name: starter?.name ?? "New automation",
-        starterId: starter?.id,
-      });
-      router.replace(`/automations/${id}`, { transitionTypes: ["nav-forward"] });
-    } catch (caught) {
-      toast.error(errorMessage(caught, "The automation could not be created. Try again."));
-      setPending(false);
-    }
-  }
+  const { pending, onCreate } = useCreateAutomation("replace");
+  const [previewing, setPreviewing] = useState(false);
 
   return (
     <>
@@ -53,13 +31,13 @@ export function NewAutomationView() {
         <div className="grid flex-1">
           <h1 className="text-2xl font-semibold tracking-tight">New automation</h1>
           <p className="text-muted-foreground text-sm">
-            Pick a template to open it on the canvas. Everything can be changed there.
+            Pick a template to see what it does, name it, then open it on the canvas.
           </p>
         </div>
       </div>
-      {/* Once a template is picked the page is on its way out: no tour starts over it. */}
-      <StartPageTour tourId="new-automation" ready={!pending} />
-      <TemplateGallery disabled={pending} onPick={onPick} />
+      {/* No tour starts over a preview, or over a page on its way out. */}
+      <StartPageTour tourId="new-automation" ready={!pending && !previewing} />
+      <TemplateGallery disabled={pending} onPreview={setPreviewing} onCreate={onCreate} />
     </>
   );
 }

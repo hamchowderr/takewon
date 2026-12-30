@@ -519,3 +519,10 @@ export const agentHealthStatusValidator = v.union(
   v.literal("checking_again"),
   v.literal("unreachable"),
 );
+
+/** Where a calendar post is: planned, approved to go out, or posted (by hand). */
+export const calendarPostStatus = v.union(
+  v.literal("planned"),
+  v.literal("approved"),
+  v.literal("posted"),
+);

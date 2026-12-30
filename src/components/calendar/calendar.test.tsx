@@ -22,6 +22,7 @@ const post = (over: Record<string, unknown>) => ({
   at: local(20, 15, 30),
   queued: false,
   status: "planned",
+  postedAt: null,
   fromSlot: false,
   file: null,
   client: null,
@@ -60,6 +61,7 @@ function answer({
         openSlots: [],
         runs: [],
         repeating: [],
+        rights: [],
         ...range,
       });
     }
@@ -215,16 +217,24 @@ describe("the Calendar", () => {
     });
   });
 
-  test("clicking a post opens it beside the calendar, where it can be marked posted or queued", async () => {
+  test("clicking a post opens it beside the calendar, where it can be approved, marked posted or queued", async () => {
     answer();
     renderInApp(<CalendarView now={NOW} />);
+    expect(screen.getByText(/takewon does not post for you/)).toBeInTheDocument();
     await userEvent.click(within(day(20)).getByRole("button", { name: /Episode 12 teaser/ }));
     const side = screen.getByRole("complementary", { name: "Side list" });
     expect(within(side).getByLabelText("Title")).toHaveValue("Episode 12 teaser");
-    await userEvent.click(within(side).getByRole("button", { name: "Mark Posted" }));
+    const status = within(side).getByRole("radiogroup", { name: "Status" });
+    expect(within(status).getByRole("radio", { name: "Planned" })).toBeChecked();
+    await userEvent.click(within(status).getByRole("radio", { name: "Approved" }));
     expect(mutationOf(api.storyboards.calendar.updatePost)).toHaveBeenCalledWith({
       postId: "post1",
-      posted: true,
+      status: "approved",
+    });
+    await userEvent.click(within(status).getByRole("radio", { name: "Posted" }));
+    expect(mutationOf(api.storyboards.calendar.updatePost)).toHaveBeenCalledWith({
+      postId: "post1",
+      status: "posted",
     });
     mutationOf(api.storyboards.calendar.queuePost).mockResolvedValue({ placed: true });
     await userEvent.click(within(side).getByRole("button", { name: "Add To Queue" }));
@@ -236,6 +246,41 @@ describe("the Calendar", () => {
       "aria-pressed",
       "true",
     );
+  });
+
+  test("an approved post says so on its day, and What Went Out lists the posted ones", async () => {
+    answer({ range: { posts: [post({ status: "approved" })] } });
+    answerQuery(api.storyboards.calendar.wentOut, [
+      post({
+        _id: "post2",
+        title: "Episode 11 recap",
+        at: local(12, 10),
+        status: "posted",
+        postedAt: local(12, 10, 5),
+        client: { _id: "c1", name: "Salt House" },
+      }),
+    ]);
+    renderInApp(<CalendarView now={NOW} />);
+    expect(
+      within(day(20)).getByRole("button", { name: /Episode 12 teaser.*approved/ }),
+    ).toHaveTextContent("Approved");
+
+    await userEvent.click(screen.getByRole("button", { name: "What Went Out" }));
+    const side = screen.getByRole("complementary", { name: "Side list" });
+    const list = within(side).getByRole("list", { name: "Posted" });
+    expect(list).toHaveTextContent("Episode 11 recap");
+    expect(list).toHaveTextContent("Salt House");
+    await userEvent.click(within(list).getByRole("button", { name: /Episode 11 recap/ }));
+    expect(within(side).getByLabelText("Title")).toHaveValue("Episode 11 recap");
+    expect(within(side).getByText(/^Marked posted /)).toBeInTheDocument();
+  });
+
+  test("What Went Out says when nothing is marked posted", async () => {
+    answer();
+    answerQuery(api.storyboards.calendar.wentOut, []);
+    renderInApp(<CalendarView now={NOW} />);
+    await userEvent.click(screen.getByRole("button", { name: "What Went Out" }));
+    expect(screen.getByText(/Nothing marked posted yet/)).toBeInTheDocument();
   });
 
   test("adds a post to the queue, or at the time of an open slot that was clicked", async () => {
@@ -371,6 +416,39 @@ describe("the Calendar", () => {
     renderInApp(<CalendarView now={NOW} />);
     await userEvent.click(within(day(21)).getByRole("button", { name: /Morning digest/ }));
     expect(pushed).toHaveBeenCalledWith("/automations/a1");
+  });
+
+  test("usage rights show on their last day, marked when within a week, and open the creator", async () => {
+    const rights = (over: Record<string, unknown>) => ({
+      _id: "deal1",
+      endsOn: "2026-11-24",
+      usage: "paid",
+      creator: { _id: "cr1", name: "Mia Chen" },
+      client: { _id: "c1", name: "Salt House" },
+      ...over,
+    });
+    answer({
+      range: {
+        rights: [
+          rights({}),
+          rights({ _id: "deal2", endsOn: "2026-12-04", client: null, usage: "organic" }),
+        ],
+      },
+    });
+    renderInApp(<CalendarView now={NOW} />);
+    const soon = within(day(24)).getByRole("button", {
+      name: "Usage rights end for Mia Chen, for Salt House, paid ads",
+    });
+    expect(soon).toHaveTextContent("Rights end: Mia Chen");
+    expect(soon).toHaveTextContent("Salt House");
+    expect(soon).toHaveClass("bg-rose-50");
+    const later = document
+      .querySelector('[data-day="2026-12-04"]')!
+      .querySelector<HTMLElement>('[data-entry="rights"]')!;
+    expect(later).toHaveTextContent("Organic posts");
+    expect(later).not.toHaveClass("bg-rose-50");
+    await userEvent.click(soon);
+    expect(pushed).toHaveBeenCalledWith("/creators/cr1");
   });
 
   test("repeating slots are listed and added in the viewer's own time zone", async () => {
