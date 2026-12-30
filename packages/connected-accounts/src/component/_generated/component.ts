@@ -31,6 +31,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         { lease: string } | { heldForMs: number; lease: null },
         Name
       >;
+      holds: FunctionReference<
+        "query",
+        "internal",
+        { key: string; lease: string },
+        boolean,
+        Name
+      >;
       release: FunctionReference<
         "mutation",
         "internal",

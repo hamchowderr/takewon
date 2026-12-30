@@ -347,6 +347,21 @@ describe("Microsoft's change notices", () => {
     expect(await uploads(setup.t)).toEqual([]);
   });
 
+  test("a sign-in Microsoft wants the member to renew in person asks to connect again", async () => {
+    const setup = await setUp();
+    await connect(setup);
+    await runScheduled(setup.t);
+    setRefreshAnswer("interaction_required");
+    const [row] = await setup.t.run((ctx) => ctx.db.query("microsoftConnections").collect());
+    await expireMicrosoft(setup);
+    setFiles([recording()]);
+    await setup.t.action(internal.integrations.microsoft.check, { connectionId: row._id });
+    const view = await setup.owner.as.query(api.integrations.microsoft.forTeam, {
+      organizationId: setup.team,
+    });
+    expect(view?.me?.needsReconnect).toBe(true);
+  });
+
   test("Microsoft down for a while keeps the sign-in; the next check brings it in", async () => {
     const setup = await setUp();
     await connect(setup);
