@@ -9,6 +9,7 @@ import {
   betaCheckInEmail,
   licenceKeyEmail,
 } from "@takewon/email";
+import { vOnCompleteArgs } from "@convex-dev/workpool";
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "../_generated/api";
 import {
@@ -126,6 +127,22 @@ export const remove = mutation({
 });
 
 // Internal: only reachable from the actions above, the runner and sign-in.
+
+/**
+ * Logs an email that crashed, timed out or was stopped on its way (lib/emailQueue.ts). One
+ * that toSend refused is logged where it is sent (deliver). Never sent again: a second try
+ * could send it twice.
+ */
+export const sent = internalMutation({
+  args: vOnCompleteArgs(v.object({ email: v.string() })),
+  handler: async (_ctx, { context, result }) => {
+    if (result.kind === "failed") {
+      console.error(`Email ${context.email} failed and was not sent again: ${result.error}`);
+    } else if (result.kind === "canceled") {
+      console.warn(`Email ${context.email} was stopped before it was sent.`);
+    }
+  },
+});
 
 /** Sends one email. Does nothing, quietly, when email is not set up. */
 export const send = internalAction({

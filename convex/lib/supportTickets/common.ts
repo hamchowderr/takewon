@@ -7,6 +7,7 @@ import { type Caller, getCaller } from "../caller";
 import { limiter, waitLabel } from "../limits";
 import { operatorEmails } from "../operator";
 import { support } from "../support";
+import { queueEmail } from "../emailQueue";
 
 export const HELP_PATH = "/help";
 const ADMIN_PATH = "/admin/support";
@@ -63,6 +64,6 @@ export async function tellOperator(
     branding(),
   );
   for (const to of operatorEmails()) {
-    await ctx.scheduler.runAfter(0, internal.team.email.send, { to, ...message });
+    await queueEmail(ctx, internal.team.email.send, { to, ...message });
   }
 }

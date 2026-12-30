@@ -8,6 +8,7 @@ import { requireMember } from "../lib/authz";
 import { UNKNOWN_NETWORK } from "../lib/clientIp";
 import { emailKey } from "../lib/emailKey";
 import { buyUrl, daysLeft, trialDays, trialEnd, trialOf, trialsPerNetwork } from "../lib/trial";
+import { queueEmail } from "../lib/emailQueue";
 
 /**
  * A team's free trial, for the bar along the top and the agent: whether it has one, how
@@ -102,15 +103,25 @@ async function bookReminders(
 ) {
   const reminder = { organizationId, endsAt };
   if (endsAt - DAY > startedAt) {
-    await ctx.scheduler.runAt(endsAt - DAY, internal.team.email.sendTrialReminder, {
-      ...reminder,
-      kind: "ending" as const,
-    });
+    await queueEmail(
+      ctx,
+      internal.team.email.sendTrialReminder,
+      {
+        ...reminder,
+        kind: "ending" as const,
+      },
+      { runAt: endsAt - DAY },
+    );
   }
-  await ctx.scheduler.runAt(endsAt, internal.team.email.sendTrialReminder, {
-    ...reminder,
-    kind: "ended" as const,
-  });
+  await queueEmail(
+    ctx,
+    internal.team.email.sendTrialReminder,
+    {
+      ...reminder,
+      kind: "ended" as const,
+    },
+    { runAt: endsAt },
+  );
   await bookTips(ctx, organizationId, startedAt, endsAt);
 }
 
@@ -179,7 +190,7 @@ export const markPaid = internalMutation({
     const firstTime = trial.paidAt === undefined;
     await ctx.db.patch(trial._id, { paidAt: Date.now() });
     if (firstTime) {
-      await ctx.scheduler.runAfter(0, internal.team.email.sendTrialTip, {
+      await queueEmail(ctx, internal.team.email.sendTrialTip, {
         organizationId: args.organizationId,
         tip: "thanks" as const,
       });

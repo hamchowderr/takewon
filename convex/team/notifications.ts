@@ -13,6 +13,7 @@ import {
   wants,
 } from "../lib/notifications";
 import { trialsOn } from "../lib/trial";
+import { queueEmail } from "../lib/emailQueue";
 
 // Each member's own notification settings, per team: for every kind of news, whether it
 // shows under the bell and whether it is emailed, and whether emails come as they happen
@@ -183,7 +184,7 @@ export const bookDigests = internalMutation({
       if (!digestDue(preference, now)) continue;
       const since = preference.lastDigestAt ?? now - 24 * 3_600_000;
       await ctx.db.patch(preference._id, { lastDigestAt: now });
-      await ctx.scheduler.runAfter(0, internal.team.email.sendDigest, {
+      await queueEmail(ctx, internal.team.email.sendDigest, {
         preferenceId: preference._id,
         since,
         until: now,

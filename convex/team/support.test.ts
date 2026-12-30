@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
 import { api, internal } from "../_generated/api";
 import { addPerson, addTeam, backend } from "../test.setup";
+import { watchQueuedEmails } from "../lib/emailQueue.testkit";
+
+const queuedEmails = watchQueuedEmails();
 
 type Backend = ReturnType<typeof backend>;
 
@@ -15,7 +18,7 @@ afterEach(() => {
 
 /** The emails waiting to go out, as [to, subject]. */
 async function emails(t: Backend): Promise<[string, string][]> {
-  const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+  const scheduled = queuedEmails();
   return scheduled
     .filter((job) => job.name.startsWith("team/email:send"))
     .map((job) => {

@@ -36,6 +36,7 @@ import {
   TEAM_CLAIM,
 } from "./lib/agentSignIn";
 import authSchema from "./betterAuth/schema";
+import { queueEmail as poolEmail } from "./lib/emailQueue";
 
 // Better Auth runs inside this Convex deployment, so a self-hosted owner needs no
 // outside auth service. The component is installed locally (convex/betterAuth) so the
@@ -46,12 +47,12 @@ export const authComponent = createClient<DataModel, typeof authSchema>(componen
 
 /**
  * Hands an email to `email.send`, which sends it through toSend, or drops it when email
- * is not set up. It is scheduled, not awaited, so sign-in never waits on the mail service
+ * is not set up. It is queued (lib/emailQueue.ts), not awaited, so sign-in never waits on the mail service
  * and answers in the same time whether or not an address has an account.
  */
 async function queueEmail(ctx: GenericCtx<DataModel>, to: string, email: Composed) {
   if (!isMutationCtx(ctx) && !isActionCtx(ctx)) return;
-  await ctx.scheduler.runAfter(0, internal.team.email.send, { to, ...email });
+  await poolEmail(ctx, internal.team.email.send, { to, ...email });
 }
 
 type Where = { field: string; operator?: string; value: unknown };
@@ -380,10 +381,15 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
             });
             // A welcome for someone's first team, a few seconds on so it can say how long
             // the trial (started just above) runs.
-            await ctx.scheduler.runAfter(5_000, internal.team.email.sendWelcome, {
-              organizationId: organization.id,
-              userId: user.id,
-            });
+            await poolEmail(
+              ctx,
+              internal.team.email.sendWelcome,
+              {
+                organizationId: organization.id,
+                userId: user.id,
+              },
+              { runAfter: 5_000 },
+            );
           },
           // Better Auth has deleted the team, its members and invitations; everything
           // else it made (automations, files, runs, outputs, uploads in storage) goes in

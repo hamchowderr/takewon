@@ -23,6 +23,7 @@ import {
 } from "../lib/agentHealth";
 import { agentHealthStatusValidator } from "../tables/validators";
 import { isOperator, operatorEmails, requireOperator } from "../lib/operator";
+import { queueEmail } from "../lib/emailQueue";
 
 // Checks the agent server every 5 minutes (convex/crons.ts) and keeps the answer for
 // Platform Admin, Servers. After FAILURES_BEFORE_ALERT failed checks in a row the
@@ -107,7 +108,7 @@ function checkOf(args: { ok: boolean | null; reason: string | null }): AgentChec
 
 async function tellOperator(ctx: MutationCtx, message: ReturnType<typeof compose>) {
   for (const to of operatorEmails()) {
-    await ctx.scheduler.runAfter(0, internal.team.email.send, { to, ...message });
+    await queueEmail(ctx, internal.team.email.send, { to, ...message });
   }
 }
 

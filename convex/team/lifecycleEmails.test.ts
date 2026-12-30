@@ -2,6 +2,9 @@ import { afterEach, describe, expect, test } from "vitest";
 
 import { internal } from "../_generated/api";
 import { addPerson, addTeam, backend } from "../test.setup";
+import { watchQueuedEmails } from "../lib/emailQueue.testkit";
+
+const queuedEmails = watchQueuedEmails();
 
 // The emails that follow a person's first days: a welcome when they make their first
 // team, and, on the hosted edition, a word a day before the free trial ends and when it has.
@@ -12,11 +15,8 @@ afterEach(() => {
   delete process.env.TRIAL_DAYS;
 });
 
-async function scheduled(t: ReturnType<typeof backend>, name: string) {
-  return await t.run(async (ctx) => {
-    const all = await ctx.db.system.query("_scheduled_functions").collect();
-    return all.filter((job) => job.name.includes(name));
-  });
+async function scheduled(_t: ReturnType<typeof backend>, name: string) {
+  return queuedEmails().filter((job) => job.name.includes(name));
 }
 
 describe("welcome", () => {
