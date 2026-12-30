@@ -33,29 +33,22 @@ export const ACCOUNT_SECRET = "zoom-account-webhook-secret-token";
 const PERSON_AUTH = `Basic ${btoa("zoom-client-id:zoom-client-secret")}`;
 const ACCOUNT_AUTH = `Basic ${btoa("zoom-account-client-id:zoom-account-client-secret")}`;
 
-/** Zoom's token endpoint: a code from `codes` traded once, or refresh-1 refreshed. */
-function tokenAnswer(init?: RequestInit): Response {
-  const auth = new Headers(init?.headers).get("authorization");
-  if (auth !== PERSON_AUTH && auth !== ACCOUNT_AUTH) return new Response("no", { status: 401 });
-  const form = new URLSearchParams(String(init?.body ?? ""));
-  tradedWith[form.get("code") ?? form.get("refresh_token") ?? ""] =
-    auth === ACCOUNT_AUTH ? "account" : "person";
-  if (form.get("grant_type") === "refresh_token") {
-    // Zoom refuses a refresh token it no longer accepts as invalid_grant.
-    const refused = () =>
-      Response.json({ reason: "Invalid Token!", error: "invalid_grant" }, { status: 400 });
-    if (form.get("refresh_token") !== "refresh-1") return refused();
-    if (refreshStatus === 400) return refused();
-    if (refreshStatus !== 200) return new Response("no", { status: refreshStatus });
-    refreshes++;
-    return Response.json({
-      access_token: "access-2",
-      refresh_token: "refresh-2",
-      expires_in: 3600,
-    });
-  }
+/** Zoom refreshing refresh-1, or refusing a refresh token it no longer accepts. */
+function refreshAnswer(form: URLSearchParams): Response {
+  // Zoom refuses a refresh token it no longer accepts as invalid_grant.
+  const refused = () =>
+    Response.json({ reason: "Invalid Token!", error: "invalid_grant" }, { status: 400 });
+  if (form.get("refresh_token") !== "refresh-1") return refused();
+  if (refreshStatus === 400) return refused();
+  if (refreshStatus !== 200) return new Response("no", { status: refreshStatus });
+  refreshes++;
+  return Response.json({ access_token: "access-2", refresh_token: "refresh-2", expires_in: 3600 });
+}
+
+/** Zoom trading a sign-in code, only with the keys of the app it was given to. */
+function codeAnswer(form: URLSearchParams, auth: string): Response {
   const code = form.get("code") ?? "";
-  const keysOf = { person: PERSON_AUTH, account: ACCOUNT_AUTH } as Record<string, string>;
+  const keysOf: Record<string, string> = { person: PERSON_AUTH, account: ACCOUNT_AUTH };
   if (
     !codes[code] ||
     (issuedTo[code] && keysOf[issuedTo[code]] !== auth) ||
@@ -64,10 +57,20 @@ function tokenAnswer(init?: RequestInit): Response {
     return Response.json({ error: "invalid_grant" }, { status: 400 });
   }
   return Response.json({
-    access_token: `access-${form.get("code")}`,
+    access_token: `access-${code}`,
     refresh_token: "refresh-1",
     expires_in: 3600,
   });
+}
+
+/** Zoom's token endpoint: a code from `codes` traded once, or refresh-1 refreshed. */
+function tokenAnswer(init?: RequestInit): Response {
+  const auth = new Headers(init?.headers).get("authorization");
+  if (auth !== PERSON_AUTH && auth !== ACCOUNT_AUTH) return new Response("no", { status: 401 });
+  const form = new URLSearchParams(String(init?.body ?? ""));
+  tradedWith[form.get("code") ?? form.get("refresh_token") ?? ""] =
+    auth === ACCOUNT_AUTH ? "account" : "person";
+  return form.get("grant_type") === "refresh_token" ? refreshAnswer(form) : codeAnswer(form, auth);
 }
 
 /** Zoom's API: who signed in, the account's users, and each one's recordings. */
