@@ -149,7 +149,12 @@ describe("autocomplete, attachable automations and runs, events and the server c
       templates.body.result.resourceTemplates.map(
         (each: { uriTemplate: string }) => each.uriTemplate,
       ),
-    ).toEqual(["takewon://automations/{automation_id}", "takewon://runs/{run_id}"]);
+    ).toEqual([
+      // The skill files' template, which the SDK's skills catalog serves them from.
+      "skill://{+path}",
+      "takewon://automations/{automation_id}",
+      "takewon://runs/{run_id}",
+    ]);
 
     const read = await asClient(t, key, {}, "resources/read", {
       uri: `takewon://automations/${automationId}`,
@@ -249,7 +254,10 @@ describe("autocomplete, attachable automations and runs, events and the server c
 
     const unknown = await asClient(t, key, {}, "events/poll", { name: "nope", cursor: null });
     expect(unknown.body.error.code).toBe(-32023);
-    const webhook = await asClient(t, key, {}, "events/subscribe", { name: "run.finished" });
+    const webhook = await asClient(t, key, {}, "events/subscribe", {
+      name: "run.finished",
+      delivery: { mode: "webhook", url: "https://hooks.example/takewon", secret: "whsec_test" },
+    });
     expect(webhook.body.error.code).toBe(-32026);
     const forged = await asClient(t, key, {}, "events/poll", {
       name: "run.finished",
