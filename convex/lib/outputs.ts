@@ -53,7 +53,12 @@ export function outputNamesOf(
     const step = byNode.get(node.id);
     // Carousel From A Video draws with the Make A Carousel step, so its files are named alike.
     const stepId = node.kind === "carousel" ? CAROUSEL_STEP : (node.stepId ?? null);
-    return step ? [{ stepId, outputs: step.outputs, labels: step.labels, input: node.input }] : [];
+    if (!step) return [];
+    // Where each file came from, so parallel branches name their files after their own.
+    const from = step.items
+      ? Object.fromEntries(step.items.map((item) => [item.url, item.from]))
+      : undefined;
+    return [{ stepId, outputs: step.outputs, labels: step.labels, input: node.input, from }];
   });
   return runOutputNames(
     runStem(startingFileName(run.trigger), run.automationName),
