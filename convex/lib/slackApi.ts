@@ -1,6 +1,8 @@
 // The few Slack Web API calls the dashboard makes itself. SLACK_API_URL points them at a
 // stand-in Slack in tests and local runs.
 
+import { fetchRetryingOn429 } from "./retryAfter";
+
 export function slackApiBase(): string {
   const base = process.env.SLACK_API_URL || "https://slack.com/api/";
   return base.endsWith("/") ? base : `${base}/`;
@@ -14,15 +16,17 @@ async function call(
   params: Record<string, string>,
 ): Promise<SlackReply | null> {
   try {
-    const response = await fetch(`${slackApiBase()}${method}`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${token}`,
-        "content-type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams(params).toString(),
-      signal: AbortSignal.timeout(15_000),
-    });
+    const response = await fetchRetryingOn429(() =>
+      fetch(`${slackApiBase()}${method}`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams(params).toString(),
+        signal: AbortSignal.timeout(15_000),
+      }),
+    );
     if (!response.ok) return null;
     return (await response.json()) as SlackReply;
   } catch {
@@ -213,15 +217,17 @@ async function callJson(
   body: Record<string, unknown>,
 ): Promise<SlackReply | null> {
   try {
-    const response = await fetch(`${slackApiBase()}${method}`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${token}`,
-        "content-type": "application/json; charset=utf-8",
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000),
-    });
+    const response = await fetchRetryingOn429(() =>
+      fetch(`${slackApiBase()}${method}`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json; charset=utf-8",
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15_000),
+      }),
+    );
     if (!response.ok) return null;
     return (await response.json()) as SlackReply;
   } catch {
