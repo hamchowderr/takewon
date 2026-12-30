@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { addOperation, connectEndFrom, lastStepOf, shortcutOf } from "./editor-keys";
+import { applyOperations, RECAP_POST_LABEL, RECAP_POST_STEP } from "@takewon/automation-core";
+
+import { addOperation, connectEndFrom, lastStepOf, shortcutOf, thenOperation } from "./editor-keys";
 
 const press = (key: string, more: Partial<KeyboardEvent> = {}) => ({
   key,
@@ -135,5 +137,56 @@ describe("lastStepOf", () => {
       { source: "if", branch: "no" },
     ];
     expect(lastStepOf(nodes, edges)).toBe("no");
+  });
+});
+
+describe("thenOperation", () => {
+  const step = (id: string, x: number) => ({
+    id,
+    kind: "step" as const,
+    stepId: "video-caption",
+    input: {},
+    position: { x, y: 0 },
+  });
+  const draft = {
+    name: "Talk",
+    trigger: { kind: "manual" as const },
+    nodes: [step("cut", 0), step("caption", 300)],
+    edges: [{ id: "cut>caption", source: "cut", target: "caption" }],
+  };
+  const lines = (edges: { source: string; target: string }[]) =>
+    edges.map((edge) => `${edge.source}>${edge.target}`).sort();
+
+  it("adds the recap writer after Chapters at the end of the automation", () => {
+    const first = addOperation({
+      type: "chapters",
+      id: "chapters_1",
+      onLine: null,
+      selected: undefined,
+      several: false,
+      onWay: undefined,
+      chosen: [],
+      last: "caption",
+    });
+    const made = applyOperations(draft, [first, thenOperation(first, "agent_1", RECAP_POST_STEP)]);
+    expect(lines(made.edges)).toEqual(["caption>chapters_1", "chapters_1>agent_1", "cut>caption"]);
+    const agent = made.nodes.find((node) => node.id === "agent_1");
+    expect(agent?.label).toBe(RECAP_POST_LABEL);
+    expect(agent?.input).toMatchObject({ answer: "text" });
+  });
+
+  it("keeps both on the line when they go between two steps", () => {
+    const first = addOperation({
+      type: "chapters",
+      id: "chapters_1",
+      onLine: { source: "cut", target: "caption" },
+      selected: undefined,
+      several: false,
+      onWay: undefined,
+      chosen: [],
+      last: "caption",
+    });
+    const made = applyOperations(draft, [first, thenOperation(first, "agent_1", RECAP_POST_STEP)]);
+    expect(lines(made.edges)).toEqual(["agent_1>caption", "chapters_1>agent_1", "cut>chapters_1"]);
   });
 });

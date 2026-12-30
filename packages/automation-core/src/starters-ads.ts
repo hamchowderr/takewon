@@ -10,6 +10,7 @@ import {
   footageCheck,
   AD_SHAPES,
   AD_CAPTIONS,
+  shapeStep,
 } from "./starters-parts";
 
 /** The ready-made ad workflows: creator takes cut into variants, lengths and shapes. */
@@ -78,9 +79,7 @@ export const AD_WORKFLOWS: Starter[] = [
         ending_seconds: 4,
         disclosure: KEEP_DISCLOSURE,
       }),
-      ...AD_SHAPES.map(([width, height], row) =>
-        step(`shape_${row + 1}`, "recipe-blur-fill", 1, row, { width, height }),
-      ),
+      ...AD_SHAPES.map((shape, row) => shapeStep(`shape_${row + 1}`, 1, row, shape)),
     ],
     edges: AD_SHAPES.flatMap((_, row) => chain("lengths_1", `shape_${row + 1}`)),
   },

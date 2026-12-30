@@ -188,7 +188,7 @@ export const INTEGRATION_GROUPS = [
         slug: "mcp",
         title: "MCP",
         description:
-          "Connect Claude, ChatGPT, Cursor and other AI apps to your automations through MCP.",
+          "Connect Claude, ChatGPT, Cursor, Codex and other AI apps to your automations through MCP.",
       },
     ],
   },

@@ -1,4 +1,5 @@
 import {
+  type AddedAfter,
   type AutomationEdge,
   type AutomationNode,
   FAILURE_WAY,
@@ -118,4 +119,17 @@ export function addOperation({
     ...(after && onWay ? { branch: onWay } : {}),
     ...(join.length > 0 ? { join } : {}),
   };
+}
+
+/**
+ * The operation that adds `then` straight after the step `first` adds, with the new id
+ * given. When `first` went between two steps, `then` goes between it and the next one.
+ */
+export function thenOperation(
+  first: Extract<Operation, { op: "add" }>,
+  id: string,
+  then: AddedAfter,
+): Extract<Operation, { op: "add" }> {
+  const before = first.before ? { before: first.before } : {};
+  return { op: "add", ...then, id, after: first.id, ...before };
 }

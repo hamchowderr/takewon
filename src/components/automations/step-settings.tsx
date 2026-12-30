@@ -6,6 +6,7 @@ import {
   type Brand,
   canFailOver,
   clipsKeepShape,
+  creatorFolderFills,
   FAILURE_WAY,
   followShapeLine,
   stepsBefore,
@@ -92,6 +93,10 @@ export function StepSettings({
           .map((node) => node.data.node)}
         startGivesFile={triggersOf(triggers).some(
           (each) => triggerTypeOf(each.trigger).gives === "file",
+        )}
+        setByTrigger={creatorFolderFills(
+          selected.data.node,
+          triggersOf(triggers).map(({ trigger }) => trigger),
         )}
         filled={{
           ...Object.fromEntries(
