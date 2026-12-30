@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { api, components } from "../_generated/api";
 import { fetchClientMetadata, TEAM_CLAIM } from "../lib/agentSignIn";
 import { addPerson, addTeam, backend } from "../test.setup";
+import { answerOf } from "./mcp.testkit";
 import { decodeJwt } from "jose";
 
 /**
@@ -167,7 +168,11 @@ async function connect(setup: Setup, person: Person = setup.owner) {
 async function listAutomations(t: Backend, token: string) {
   return t.fetch("/mcp", {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      authorization: `Bearer ${token}`,
+    },
     body: JSON.stringify({
       jsonrpc: "2.0",
       id: 1,
@@ -294,7 +299,7 @@ describe("signing an agent in", () => {
       [TEAM_CLAIM]: team,
     });
 
-    const listed = await (await listAutomations(t, tokens.access_token)).json();
+    const listed = await answerOf(await listAutomations(t, tokens.access_token));
     expect(JSON.parse(listed.result.content[0].text)).toEqual([
       expect.objectContaining({ name: "Weekly clips" }),
     ]);
@@ -357,7 +362,7 @@ describe("signing an agent in", () => {
     });
     expect(claimsOf(tokens.access_token)[TEAM_CLAIM]).toBe(second);
     // Night Shift has no automations; Salt House's are not visible on it.
-    const listed = await (await listAutomations(t, tokens.access_token)).json();
+    const listed = await answerOf(await listAutomations(t, tokens.access_token));
     expect(JSON.parse(listed.result.content[0].text)).toEqual([]);
   });
 

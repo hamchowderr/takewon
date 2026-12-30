@@ -4,7 +4,7 @@ import { type ActionCtx, httpAction } from "../_generated/server";
 import { chatgptStepTools } from "./mcpChatgpt";
 import { APPS, SKILLS } from "./mcpContent";
 import { type McpTool, LEGACY_VERSIONS, MODERN_VERSIONS } from "./mcp/types";
-import { handleMcp } from "./mcpServer";
+import { serveMcp } from "./mcp/sdkServer";
 import { mcpResource } from "./agentSignIn";
 import { AUTOMATION_TOOLS } from "./mcpToolsAutomations";
 import { CONTENT_TOOLS, PROMPTS } from "./mcpToolsContent";
@@ -95,7 +95,7 @@ export async function answerMcp(
       { status: allowed.reason === "rate_limited" ? 429 : 403, headers: CORS },
     );
   }
-  const reply = await handleMcp(message, request.headers, {
+  return serveMcp(request, message, {
     info: SERVER_INFO,
     instructions: INSTRUCTIONS,
     // ChatGPT also gets a tool for each editing step (lib/mcpChatgpt.ts).
@@ -109,8 +109,6 @@ export async function answerMcp(
     complete: completeFor(ctx, caller),
     events: eventsFor(ctx, caller),
   });
-  if (!reply.body) return new Response(null, { status: 202, headers: CORS });
-  return Response.json(reply.body, { status: reply.status, headers: CORS });
 }
 
 /** GET /mcp: this server keeps no stream open, as the MCP spec allows. */
