@@ -6,10 +6,11 @@ import type { DeliverableStatus } from "@convex/lib/packages";
 import type { PostingAppId } from "@takewon/automation-core";
 import { isCalendarPlatform, platformLabel } from "@takewon/automation-core";
 import type { useQuery } from "convex/react";
-import { Check, Plus, Repeat, Workflow } from "lucide-react";
+import { Check, FileClock, Plus, Repeat, Workflow } from "lucide-react";
 import type { DragEvent, ReactNode } from "react";
 
 import { PostingAppLogo } from "@/components/onboarding/posting-app-logo";
+import { rightsStatus, sayUsage } from "@/components/creators/rights";
 import { StatusIcon } from "@/components/projects/slot-status";
 import { cn } from "@/lib/utils";
 
@@ -21,11 +22,13 @@ export type Waiting = NonNullable<
 >;
 export type Post = Range["posts"][number];
 export type Due = Range["due"][number];
+type Rights = Range["rights"][number];
 
 /** One thing shown on a day. Posts and due slots can be dragged; the rest are shown only. */
 export type Entry =
   | { type: "post"; key: string; at: number; post: Post }
   | { type: "due"; key: string; at: number; due: Due }
+  | { type: "rights"; key: string; at: number; rights: Rights; soon: boolean }
   | { type: "run"; key: string; at: number; name: string; automationId: Id<"automations"> }
   | { type: "open"; key: string; at: number; platform: string }
   | {
@@ -74,6 +77,16 @@ export function entriesByDay(range: Range, days: Date[], now: number): Map<strin
     });
   }
   const today = dayKey(now);
+  for (const rights of range.rights) {
+    const [year, month, date] = rights.endsOn.split("-").map(Number);
+    put({
+      type: "rights",
+      key: `rights-${rights._id}`,
+      at: new Date(year, month - 1, date).getTime(),
+      rights,
+      soon: rightsStatus(rights.endsOn, today).tone === "soon",
+    });
+  }
   for (const day of days) {
     if (dayKey(day) < today) continue;
     for (const run of range.repeating) {
@@ -88,10 +101,15 @@ export function entriesByDay(range: Range, days: Date[], now: number): Map<strin
       });
     }
   }
-  // Due slots and repeating runs lead the day; the rest follow in time order.
-  const rank = (entry: Entry) => (entry.type === "repeat" ? 0 : entry.type === "due" ? 1 : 2);
+  // Day-long things lead the day; the rest follow in time order.
+  const rank = (entry: Entry) => (isAllDay(entry) ? 0 : 1);
   for (const list of byDay.values()) list.sort((a, b) => rank(a) - rank(b) || a.at - b.at);
   return byDay;
+}
+
+/** Repeating runs, due slots and rights ending belong to the whole day, not an hour. */
+export function isAllDay(entry: Entry): boolean {
+  return entry.type === "repeat" || entry.type === "due" || entry.type === "rights";
 }
 
 export function PlatformMark({ platform, className }: { platform: string; className?: string }) {
@@ -110,6 +128,10 @@ function entryLabel(entry: Entry): string {
       }`;
     case "due":
       return `${entry.due.label} for ${entry.due.project.name}, due`;
+    case "rights":
+      return `Usage rights end for ${entry.rights.creator.name}${
+        entry.rights.client ? `, for ${entry.rights.client.name}` : ""
+      }, ${sayUsage(entry.rights.usage).toLowerCase()}`;
     case "run":
       return `${entry.name} runs at ${timeLabel(entry.at)}`;
     case "open":
@@ -161,6 +183,10 @@ export function EntryChip({
         entry.type === "post" && "bg-background shadow-xs hover:shadow-sm",
         entry.type === "post" && entry.post.status === "posted" && "text-muted-foreground",
         entry.type === "due" && "bg-amber-50 text-amber-950 hover:bg-amber-100",
+        entry.type === "rights" &&
+          (entry.soon
+            ? "bg-rose-50 text-rose-950 hover:bg-rose-100"
+            : "text-muted-foreground hover:bg-background/70"),
         (entry.type === "run" || entry.type === "repeat") &&
           "text-muted-foreground hover:bg-background/70",
         entry.type === "open" &&
@@ -235,6 +261,20 @@ function EntryBody({ entry }: { entry: Entry }) {
           <Named
             name={entry.due.label}
             under={<Under className="text-amber-900/70">Due · {entry.due.project.name}</Under>}
+          />
+        </>
+      );
+    case "rights":
+      return (
+        <>
+          <FileClock aria-hidden="true" className="mt-px size-3.5 shrink-0 self-start" />
+          <Named
+            name={`Rights end: ${entry.rights.creator.name}`}
+            under={
+              <Under className={entry.soon ? "text-rose-900/70" : undefined}>
+                {entry.rights.client?.name ?? sayUsage(entry.rights.usage)}
+              </Under>
+            }
           />
         </>
       );

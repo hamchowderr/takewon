@@ -116,6 +116,7 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
   function onOpen(entry: Entry) {
     if (entry.type === "post") setPanel({ mode: "post", id: entry.post._id });
     else if (entry.type === "due") setPanel({ mode: "due", id: entry.due._id });
+    else if (entry.type === "rights") router.push(`/creators/${entry.rights.creator._id}`);
     else if (entry.type === "open")
       setPanel({ mode: "add", at: entry.at, platform: entry.platform });
     else router.push(`/automations/${entry.automationId}`);
