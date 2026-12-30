@@ -21,10 +21,6 @@ export async function accessTokenFor(
     { connectionId },
   );
   if (!row) throw new GoogleSignInError("This Google account is no longer connected.");
-  if (!row.authAccountId) {
-    // Only between a deploy and its move of sign-ins (team/accountMoves.ts).
-    throw new GoogleSignInError("This Google sign-in is being moved. Try again in a minute.");
-  }
   try {
     return await accessTokenOf(ctx, row.authAccountId, freshFor);
   } catch (error) {

@@ -156,12 +156,10 @@ async function forget(ctx: MutationCtx, row: Doc<"oneDriveConnections">): Promis
   }
   await ctx.db.delete(row._id);
   // Microsoft is asked to stop watching the OneDrive, and the account is let go.
-  if (row.authAccountId) {
-    await ctx.scheduler.runAfter(0, internal.integrations.microsoftAccount.letGo, {
-      authAccountId: row.authAccountId,
-      ...(row.subscriptionId ? { subscriptionId: row.subscriptionId } : {}),
-    });
-  }
+  await ctx.scheduler.runAfter(0, internal.integrations.microsoftAccount.letGo, {
+    authAccountId: row.authAccountId,
+    ...(row.subscriptionId ? { subscriptionId: row.subscriptionId } : {}),
+  });
 }
 
 // Signing in.
@@ -248,10 +246,6 @@ export async function accessTokenFor(
     { connectionId },
   );
   if (!row) throw new OneDriveSignInError("This OneDrive is no longer connected.");
-  if (!row.authAccountId) {
-    // Only between a deploy and its move of sign-ins (team/accountMoves.ts).
-    throw new OneDriveSignInError("This OneDrive's sign-in is being moved. Try again in a minute.");
-  }
   try {
     return await accessTokenOf(ctx, row.authAccountId);
   } catch (error) {

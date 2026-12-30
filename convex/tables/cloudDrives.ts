@@ -15,12 +15,7 @@ export const cloudDrivesTables = {
     email: v.string(),
     name: v.string(),
     // The member's Better Auth account holding the sign-in (lib/accountTokens.ts).
-    authAccountId: v.optional(v.string()),
-    // Where the sign-in lived before it moved to Better Auth; emptied by
-    // team/accountMoves.ts, then removed.
-    accessTokenCipher: v.optional(v.string()),
-    refreshTokenCipher: v.optional(v.string()),
-    expiresAt: v.optional(v.number()),
+    authAccountId: v.string(),
     connectedAt: v.number(),
     // False: new files in watched folders wait to be brought in by hand from Settings.
     autoImport: v.boolean(),
@@ -48,13 +43,8 @@ export const cloudDrivesTables = {
     email: v.string(),
     name: v.string(),
     // The member's linked Microsoft account on Better Auth, which holds the sign-in (see
-    // convex/lib/microsoftAttach.ts). Optional until every connection has moved there.
-    authAccountId: v.optional(v.string()),
-    // The sign-in as it was kept before Better Auth held it: cleared when it moves
-    // (convex/team/accountMoves.ts), and removed once every connection has moved.
-    accessTokenCipher: v.optional(v.string()),
-    refreshTokenCipher: v.optional(v.string()),
-    expiresAt: v.optional(v.number()),
+    // convex/lib/microsoftAttach.ts).
+    authAccountId: v.string(),
     connectedAt: v.number(),
     // False: new files in watched folders wait to be brought in by hand from Settings.
     autoImport: v.boolean(),
@@ -232,13 +222,8 @@ export const cloudDrivesTables = {
     googleEmail: v.string(),
     googleName: v.string(),
     // The member's linked Google account on Better Auth, which holds the sign-in (see
-    // convex/lib/googleLink.ts). Optional until every connection has moved there.
-    authAccountId: v.optional(v.string()),
-    // The sign-in as it was kept before Better Auth held it: cleared when it moves
-    // (convex/team/accountMoves.ts), and removed once every connection has moved.
-    accessTokenCipher: v.optional(v.string()),
-    refreshTokenCipher: v.optional(v.string()),
-    expiresAt: v.optional(v.number()),
+    // convex/lib/googleLink.ts).
+    authAccountId: v.string(),
     connectedAt: v.number(),
     // False: new files in watched folders wait to be brought in by hand from Settings.
     autoImport: v.boolean(),

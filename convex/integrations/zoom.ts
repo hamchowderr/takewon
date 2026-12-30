@@ -191,7 +191,6 @@ export const disconnect = mutation({
 
 /** Lets go of a removed connection's linked account; `revoke` false when Zoom did it. */
 async function letGo(ctx: MutationCtx, row: Doc<"zoomConnections">, revoke = true) {
-  if (!row.authAccountId) return;
   await ctx.scheduler.runAfter(0, internal.integrations.zoomAccount.letGo, {
     authAccountId: row.authAccountId,
     ...(row.wholeAccount ? { wholeAccount: true } : {}),

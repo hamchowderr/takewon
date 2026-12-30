@@ -68,10 +68,6 @@ export async function accessTokenFor(
     { connectionId },
   );
   if (!row) throw new DropboxSignInError("This Dropbox is no longer connected.");
-  if (!row.authAccountId) {
-    // Only between a deploy and its move of sign-ins (team/accountMoves.ts).
-    throw new DropboxSignInError("This Dropbox's sign-in is being moved. Try again in a minute.");
-  }
   try {
     return await accessTokenOf(ctx, row.authAccountId);
   } catch (error) {

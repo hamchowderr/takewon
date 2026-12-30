@@ -143,12 +143,10 @@ export const disconnect = mutation({
     await forgetChannels(ctx, mine._id);
     await ctx.db.delete(mine._id);
     // Microsoft is asked to stop watching the OneDrive, and the account is let go.
-    if (mine.authAccountId) {
-      await ctx.scheduler.runAfter(0, internal.integrations.microsoftAccount.letGo, {
-        authAccountId: mine.authAccountId,
-        ...(mine.subscriptionId ? { subscriptionId: mine.subscriptionId } : {}),
-      });
-    }
+    await ctx.scheduler.runAfter(0, internal.integrations.microsoftAccount.letGo, {
+      authAccountId: mine.authAccountId,
+      ...(mine.subscriptionId ? { subscriptionId: mine.subscriptionId } : {}),
+    });
   },
 });
 

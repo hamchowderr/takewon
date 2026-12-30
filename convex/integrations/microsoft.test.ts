@@ -94,7 +94,6 @@ describe("connecting Microsoft 365", () => {
     // The sign-in is on the member's Better Auth account, encrypted; the row only points.
     const [account] = await linkedAccounts(setup.t, "microsoft");
     expect(row.authAccountId).toBe(account._id);
-    expect(row.accessTokenCipher).toBeUndefined();
     expect(account.accountId).toBe(JORDAN.id);
     expect(account.accessToken).not.toContain("access-c1");
     expect(account.refreshToken).not.toContain("refresh-1");

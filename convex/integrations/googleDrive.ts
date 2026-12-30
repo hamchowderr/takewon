@@ -155,11 +155,9 @@ export const disconnect = mutation({
     }
     await ctx.db.delete(mine._id);
     // Google is told too once Google Meet does not use the account either.
-    if (mine.authAccountId) {
-      await ctx.scheduler.runAfter(0, internal.integrations.googleAccount.release, {
-        authAccountId: mine.authAccountId,
-      });
-    }
+    await ctx.scheduler.runAfter(0, internal.integrations.googleAccount.release, {
+      authAccountId: mine.authAccountId,
+    });
   },
 });
 

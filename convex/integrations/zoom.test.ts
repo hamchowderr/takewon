@@ -88,7 +88,6 @@ describe("connecting Zoom", () => {
     const [row] = await setup.t.run((ctx) => ctx.db.query("zoomConnections").collect());
     const [linked] = await linkedAccounts(setup.t, ZOOM);
     expect(row.authAccountId).toBe(linked._id);
-    expect(row.accessTokenCipher).toBeUndefined();
     expect(linked.accessToken).not.toContain("access-c1");
     expect(linked.refreshToken).not.toContain("refresh-1");
   });

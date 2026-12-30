@@ -424,7 +424,6 @@ import type * as tables_toolkit from "../tables/toolkit.js";
 import type * as tables_validators from "../tables/validators.js";
 import type * as team_access from "../team/access.js";
 import type * as team_accountDeletion from "../team/accountDeletion.js";
-import type * as team_accountMoves from "../team/accountMoves.js";
 import type * as team_beta from "../team/beta.js";
 import type * as team_broadcasts from "../team/broadcasts.js";
 import type * as team_business from "../team/business.js";
@@ -870,7 +869,6 @@ declare const fullApi: ApiFromModules<{
   "tables/validators": typeof tables_validators;
   "team/access": typeof team_access;
   "team/accountDeletion": typeof team_accountDeletion;
-  "team/accountMoves": typeof team_accountMoves;
   "team/beta": typeof team_beta;
   "team/broadcasts": typeof team_broadcasts;
   "team/business": typeof team_business;

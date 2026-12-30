@@ -71,9 +71,7 @@ export const saveConnection = internalMutation({
     await writeConnection(ctx, mine, args);
     // The account the team signed in with before, which may now be unused.
     const replaced =
-      mine?.authAccountId && mine.authAccountId !== args.authAccountId
-        ? mine.authAccountId
-        : undefined;
+      mine && mine.authAccountId !== args.authAccountId ? mine.authAccountId : undefined;
     return { result: "connected", ...(replaced ? { replaced } : {}) };
   },
 });

@@ -86,7 +86,7 @@ async function storeConnection(
   await ctx.db.replace(mine._id, fields);
   if (!same) {
     await forgetChannels(ctx, mine._id);
-    if (mine.authAccountId && mine.authAccountId !== fields.authAccountId) {
+    if (mine.authAccountId !== fields.authAccountId) {
       await ctx.scheduler.runAfter(0, internal.integrations.microsoftAccount.letGo, {
         authAccountId: mine.authAccountId,
         ...(mine.subscriptionId ? { subscriptionId: mine.subscriptionId } : {}),

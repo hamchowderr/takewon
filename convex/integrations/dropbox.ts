@@ -179,11 +179,9 @@ export const disconnect = mutation({
       }
     }
     await ctx.db.delete(mine._id);
-    if (mine.authAccountId) {
-      await ctx.scheduler.runAfter(0, internal.integrations.dropboxLink.release, {
-        authAccountId: mine.authAccountId,
-      });
-    }
+    await ctx.scheduler.runAfter(0, internal.integrations.dropboxLink.release, {
+      authAccountId: mine.authAccountId,
+    });
   },
 });
 
