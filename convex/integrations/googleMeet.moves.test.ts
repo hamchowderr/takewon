@@ -126,4 +126,50 @@ describe("moving Google sign-ins to Better Auth", () => {
     expect(row?.signInLostAt).toBeTypeOf("number");
     expect(row?.authAccountId).toBeUndefined();
   });
+
+  test("the newest sign-in's tokens are kept when an older row moves after it", async () => {
+    const setup = await setUp();
+    const DAY = 86_400_000;
+    // Meet was connected yesterday; Drive two days ago with a refresh token Google has
+    // since replaced. Drive moves after Meet and must not put its old token back.
+    const meetId = await setup.t.run(async (ctx) =>
+      ctx.db.insert("googleMeetConnections", {
+        organizationId: setup.team,
+        userId: setup.owner.id,
+        googleUserId: JORDAN.sub,
+        googleEmail: JORDAN.email,
+        googleName: JORDAN.name,
+        accessTokenCipher: await encryptSecret("access-new"),
+        refreshTokenCipher: await encryptSecret("refresh-1"),
+        expiresAt: Date.now() + 60 * 60_000,
+        connectedAt: Date.now() - DAY,
+        autoImport: true,
+        watchFrom: Date.now() - DAY,
+      }),
+    );
+    await setup.t.run(async (ctx) =>
+      ctx.db.insert("googleDriveConnections", {
+        organizationId: setup.team,
+        userId: setup.owner.id,
+        googleUserId: JORDAN.sub,
+        googleEmail: JORDAN.email,
+        googleName: JORDAN.name,
+        accessTokenCipher: await encryptSecret("access-old"),
+        refreshTokenCipher: await encryptSecret("refresh-replaced"),
+        expiresAt: Date.now() + 60 * 60_000,
+        connectedAt: Date.now() - 2 * DAY,
+        autoImport: true,
+      }),
+    );
+    expect(await setup.t.action(internal.team.accountMoves.run, {})).toMatchObject({
+      googleMeet: 1,
+      googleDrive: 1,
+      failed: 0,
+    });
+    await expireGoogle(setup, Date.now() - 1000);
+    meetingEnded();
+    await check(setup, meetId);
+    expect(refreshes).toBe(1);
+    expect((await connectionOf(setup)).signInLostAt).toBeUndefined();
+  });
 });
