@@ -1,4 +1,4 @@
-import { renderHook } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
@@ -35,5 +35,23 @@ describe("a sign-in result in the address", () => {
     renderHook(() => useSignInResult("zoom", RESULTS));
     expect(toast.success).not.toHaveBeenCalled();
     expect(window.location.search).toBe("?dropbox=connected");
+  });
+
+  test("a linked account is put on the team first, and that result is said", async () => {
+    window.history.replaceState(null, "", "/settings?zoom=linked");
+    const attach = vi.fn().mockResolvedValue("connected");
+    renderHook(() => useSignInResult("zoom", RESULTS, attach));
+    expect(attach).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Your Zoom is connected"));
+    expect(window.location.search).toBe("");
+  });
+
+  test("a refused link is said as a refusal, without Better Auth's error code left over", () => {
+    window.history.replaceState(null, "", "/settings?zoom=refused&error=access_denied");
+    const attach = vi.fn();
+    renderHook(() => useSignInResult("zoom", RESULTS, attach));
+    expect(attach).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith(RESULTS.refused.text);
+    expect(window.location.search).toBe("");
   });
 });

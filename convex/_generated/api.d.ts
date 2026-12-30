@@ -51,6 +51,7 @@ import type * as integrations_dropboxSend from "../integrations/dropboxSend.js";
 import type * as integrations_googleDrive from "../integrations/googleDrive.js";
 import type * as integrations_googleDriveSend from "../integrations/googleDriveSend.js";
 import type * as integrations_googleMeet from "../integrations/googleMeet.js";
+import type * as integrations_linkedAccounts from "../integrations/linkedAccounts.js";
 import type * as integrations_microsoft from "../integrations/microsoft.js";
 import type * as integrations_microsoftEvents from "../integrations/microsoftEvents.js";
 import type * as integrations_microsoftImport from "../integrations/microsoftImport.js";
@@ -73,6 +74,7 @@ import type * as integrations_toolkitHealth from "../integrations/toolkitHealth.
 import type * as integrations_videoCookies from "../integrations/videoCookies.js";
 import type * as integrations_zoom from "../integrations/zoom.js";
 import type * as lib_access from "../lib/access.js";
+import type * as lib_accountTokens from "../lib/accountTokens.js";
 import type * as lib_adFiles from "../lib/adFiles.js";
 import type * as lib_agentBrief from "../lib/agentBrief.js";
 import type * as lib_agentFiles from "../lib/agentFiles.js";
@@ -123,6 +125,7 @@ import type * as lib_clientIp from "../lib/clientIp.js";
 import type * as lib_clients from "../lib/clients.js";
 import type * as lib_clipTitles from "../lib/clipTitles.js";
 import type * as lib_cloudImport from "../lib/cloudImport.js";
+import type * as lib_connectionProviders from "../lib/connectionProviders.js";
 import type * as lib_connections from "../lib/connections.js";
 import type * as lib_cookiesTxt from "../lib/cookiesTxt.js";
 import type * as lib_creatorRights from "../lib/creatorRights.js";
@@ -247,6 +250,7 @@ import type * as lib_reviews from "../lib/reviews.js";
 import type * as lib_reviews_teamComments from "../lib/reviews/teamComments.js";
 import type * as lib_routes_agent from "../lib/routes/agent.js";
 import type * as lib_routes_agentBody from "../lib/routes/agentBody.js";
+import type * as lib_routes_authCallback from "../lib/routes/authCallback.js";
 import type * as lib_routes_automations from "../lib/routes/automations.js";
 import type * as lib_routes_chat from "../lib/routes/chat.js";
 import type * as lib_routes_cloudEvents from "../lib/routes/cloudEvents.js";
@@ -411,6 +415,7 @@ import type * as tables_toolkit from "../tables/toolkit.js";
 import type * as tables_validators from "../tables/validators.js";
 import type * as team_access from "../team/access.js";
 import type * as team_accountDeletion from "../team/accountDeletion.js";
+import type * as team_accountMoves from "../team/accountMoves.js";
 import type * as team_beta from "../team/beta.js";
 import type * as team_broadcasts from "../team/broadcasts.js";
 import type * as team_business from "../team/business.js";
@@ -483,6 +488,7 @@ declare const fullApi: ApiFromModules<{
   "integrations/googleDrive": typeof integrations_googleDrive;
   "integrations/googleDriveSend": typeof integrations_googleDriveSend;
   "integrations/googleMeet": typeof integrations_googleMeet;
+  "integrations/linkedAccounts": typeof integrations_linkedAccounts;
   "integrations/microsoft": typeof integrations_microsoft;
   "integrations/microsoftEvents": typeof integrations_microsoftEvents;
   "integrations/microsoftImport": typeof integrations_microsoftImport;
@@ -505,6 +511,7 @@ declare const fullApi: ApiFromModules<{
   "integrations/videoCookies": typeof integrations_videoCookies;
   "integrations/zoom": typeof integrations_zoom;
   "lib/access": typeof lib_access;
+  "lib/accountTokens": typeof lib_accountTokens;
   "lib/adFiles": typeof lib_adFiles;
   "lib/agentBrief": typeof lib_agentBrief;
   "lib/agentFiles": typeof lib_agentFiles;
@@ -555,6 +562,7 @@ declare const fullApi: ApiFromModules<{
   "lib/clients": typeof lib_clients;
   "lib/clipTitles": typeof lib_clipTitles;
   "lib/cloudImport": typeof lib_cloudImport;
+  "lib/connectionProviders": typeof lib_connectionProviders;
   "lib/connections": typeof lib_connections;
   "lib/cookiesTxt": typeof lib_cookiesTxt;
   "lib/creatorRights": typeof lib_creatorRights;
@@ -679,6 +687,7 @@ declare const fullApi: ApiFromModules<{
   "lib/reviews/teamComments": typeof lib_reviews_teamComments;
   "lib/routes/agent": typeof lib_routes_agent;
   "lib/routes/agentBody": typeof lib_routes_agentBody;
+  "lib/routes/authCallback": typeof lib_routes_authCallback;
   "lib/routes/automations": typeof lib_routes_automations;
   "lib/routes/chat": typeof lib_routes_chat;
   "lib/routes/cloudEvents": typeof lib_routes_cloudEvents;
@@ -843,6 +852,7 @@ declare const fullApi: ApiFromModules<{
   "tables/validators": typeof tables_validators;
   "team/access": typeof team_access;
   "team/accountDeletion": typeof team_accountDeletion;
+  "team/accountMoves": typeof team_accountMoves;
   "team/beta": typeof team_beta;
   "team/broadcasts": typeof team_broadcasts;
   "team/business": typeof team_business;
@@ -894,6 +904,7 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   betterAuth: import("../betterAuth/_generated/component.js").ComponentApi<"betterAuth">;
+  connectedAccounts: import("convex-connected-accounts/_generated/component.js").ComponentApi<"connectedAccounts">;
   presence: import("@convex-dev/presence/_generated/component.js").ComponentApi<"presence">;
   rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
   supportTickets: import("convex-support-tickets/_generated/component.js").ComponentApi<"supportTickets">;

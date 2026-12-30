@@ -49,6 +49,13 @@ describe("connected accounts", () => {
     expect((await t.action(account.token, { key: "zoom:1" }))?.accessToken).toBe("token-1");
   });
 
+  test("a call can ask for more time left than the client's margin", async () => {
+    const t = await withToken(Date.now() + 30 * 60_000);
+    expect((await t.action(account.token, { key: "zoom:1" }))?.accessToken).toBe("token-0");
+    const longer = await t.action(account.token, { key: "zoom:1", marginMs: 50 * 60_000 });
+    expect(longer?.accessToken).toBe("token-1");
+  });
+
   test("a token with no end date is never renewed", async () => {
     const t = await withToken(null);
     expect((await t.action(account.token, { key: "zoom:1" }))?.accessToken).toBe("token-0");

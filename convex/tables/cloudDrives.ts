@@ -14,10 +14,13 @@ export const cloudDrivesTables = {
     accountId: v.string(),
     email: v.string(),
     name: v.string(),
-    accessTokenCipher: v.string(),
-    refreshTokenCipher: v.string(),
-    // When the access token stops working.
-    expiresAt: v.number(),
+    // The member's Better Auth account holding the sign-in (lib/accountTokens.ts).
+    authAccountId: v.optional(v.string()),
+    // Where the sign-in lived before it moved to Better Auth; emptied by
+    // team/accountMoves.ts, then removed.
+    accessTokenCipher: v.optional(v.string()),
+    refreshTokenCipher: v.optional(v.string()),
+    expiresAt: v.optional(v.number()),
     connectedAt: v.number(),
     // False: new files in watched folders wait to be brought in by hand from Settings.
     autoImport: v.boolean(),
@@ -30,7 +33,8 @@ export const cloudDrivesTables = {
   })
     .index("by_organization", ["organizationId"])
     .index("by_member", ["organizationId", "userId"])
-    .index("by_account", ["accountId"]),
+    .index("by_account", ["accountId"])
+    .index("by_auth_account", ["authAccountId"]),
 
   // A team member's own OneDrive, connected from Settings so footage in the folders they
   // pick comes into the team's Library. It uses the dashboard's ONE Microsoft app
@@ -102,7 +106,8 @@ export const cloudDrivesTables = {
     .index("by_item", ["organizationId", "itemId"])
     .index("by_hash", ["organizationId", "contentHash"]),
 
-  // A Dropbox sign-in someone started from Settings, matched when Dropbox sends them back.
+  // Dropbox sign-ins started before they moved to Better Auth; removed with the old
+  // token fields.
   dropboxLinkStarts: linkStartTable(),
 
   // A Dropbox folder a member watches. Its subfolders are watched too. `cursor` is where

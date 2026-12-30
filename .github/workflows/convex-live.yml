@@ -51,3 +51,6 @@ jobs:
           INSTANCE="${{ vars.CONVEX_LIVE_INSTANCE }}"; INSTANCE="${INSTANCE:-nc""at-dash-preview}"
           case "$LIVE_KEY" in *"|"*) KEY="$LIVE_KEY" ;; *) KEY="$INSTANCE|$LIVE_KEY" ;; esac
           CONVEX_SELF_HOSTED_ADMIN_KEY="$KEY" node scripts/convex-deploy.mjs -y --typecheck disable
+          # Moves connected services' sign-ins onto members' Better Auth accounts
+          # (convex/team/accountMoves.ts). Does nothing once everything has moved.
+          CONVEX_SELF_HOSTED_ADMIN_KEY="$KEY" pnpm exec convex run team/accountMoves:run

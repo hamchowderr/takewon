@@ -16,6 +16,8 @@ export type TokenSteps<T extends Token> = {
    * renewal took longer than the lease and another call may be renewing in its place.
    */
   renew: (current: T, lease: Lease) => Promise<T>;
+  /** Renew when less than this is left, for this call only. Defaults to the client's margin. */
+  marginMs?: number;
 };
 
 export type Options = {
@@ -76,13 +78,15 @@ export class ConnectedAccounts {
   }
 
   /** Whether a token still has more than the margin left. */
-  fresh(token: Token, now = Date.now()): boolean {
-    return token.expiresAt === null || token.expiresAt - now > this.marginMs;
+  fresh(token: Token, now = Date.now(), marginMs = this.marginMs): boolean {
+    return token.expiresAt === null || token.expiresAt - now > marginMs;
   }
 
   /**
    * The account's token, renewed first when it is about to run out. Only one call renews
    * at a time: the others wait for its new token. Null when the account is gone.
+   * `steps.marginMs` overrides the margin for this call, for a token handed to work that
+   * may wait before it uses it.
    */
   async accessToken<T extends Token>(
     ctx: RunFunctions,
@@ -92,9 +96,10 @@ export class ConnectedAccounts {
     // A renewal holds the lease for at most leaseMs, so waiting twice that long means the
     // holder died and its lease has been free to take for a while.
     const giveUpAt = Date.now() + 2 * this.leaseMs + this.pollMs;
+    const fresh = (token: T) => this.fresh(token, Date.now(), steps.marginMs ?? this.marginMs);
     for (;;) {
       const current = await steps.read();
-      if (!current || this.fresh(current)) return current;
+      if (!current || fresh(current)) return current;
       const taken = await ctx.runMutation(this.component.lock.acquire, {
         key,
         leaseMs: this.leaseMs,
@@ -120,7 +125,7 @@ export class ConnectedAccounts {
       // Someone may have renewed between the read and the lease.
       const again = await steps.read();
       outcome =
-        !again || this.fresh(again)
+        !again || this.fresh(again, Date.now(), steps.marginMs ?? this.marginMs)
           ? { token: again, renewed: false }
           : {
               token: await steps.renew(again, {

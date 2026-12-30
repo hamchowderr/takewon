@@ -38,6 +38,7 @@ const MAY_IMPORT_AUTH = [
   "convex/automations/blocks.ts",
   "convex/mcp/mcpHttp.ts",
   "convex/betterAuth/auth.ts",
+  "convex/integrations/linkedAccounts.ts",
 ];
 const PAID_IMPORT = {
   regex: "\\.paid(\\.|/|$)|(^|/)paid(/|$)",

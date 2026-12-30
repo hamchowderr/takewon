@@ -56,10 +56,15 @@ export const token = actionGeneric({
     key: v.string(),
     renewMs: v.optional(v.number()),
     failRenewal: v.optional(v.boolean()),
+    marginMs: v.optional(v.number()),
     ignoreLease: v.optional(v.boolean()),
   },
-  handler: async (ctx, { key, renewMs, failRenewal, ignoreLease }): Promise<Token | null> => {
+  handler: async (
+    ctx,
+    { key, renewMs, failRenewal, marginMs, ignoreLease },
+  ): Promise<Token | null> => {
     const token = await accounts.accessToken(ctx, key, {
+      marginMs,
       read: async () => {
         const row = await ctx.runQuery(api.account!.read!, { key });
         return row ? { accessToken: row.accessToken, expiresAt: row.expiresAt } : null;

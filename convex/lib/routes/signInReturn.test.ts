@@ -9,7 +9,6 @@ const RETURNS = [
   ["/discord/role-callback", "/discord/linked-role?discord="],
   ["/slack/callback", "/settings/integrations/slack?slack="],
   ["/zoom/callback", "/settings/integrations/zoom?zoom="],
-  ["/dropbox/callback", "/settings/integrations/dropbox?dropbox="],
   ["/google-meet/callback", "/settings/integrations/google-meet?meet="],
   ["/google-meet/callback?state=drive.abc", "/settings/integrations/google-drive?drive="],
 ] as const;
@@ -26,5 +25,16 @@ describe("coming back from a sign-in without a code", () => {
   test.each(RETURNS)("%s goes back to its page, cancelled or refused", async (path, page) => {
     expect(await back(path, "error=access_denied")).toContain(`${page}cancelled`);
     expect(await back(path, "error=server_error")).toContain(`${page}refused`);
+  });
+});
+
+describe("services that sign in through Better Auth", () => {
+  test("/dropbox/callback hands the whole answer on to Better Auth's callback", async () => {
+    expect(await back("/dropbox/callback", "code=abc&state=xyz")).toBe(
+      "http://localhost:3000/api/auth/callback/dropbox?code=abc&state=xyz",
+    );
+    expect(await back("/dropbox/callback", "error=access_denied")).toBe(
+      "http://localhost:3000/api/auth/callback/dropbox?error=access_denied",
+    );
   });
 });

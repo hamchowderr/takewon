@@ -1,8 +1,8 @@
 import { internal } from "../../_generated/api";
 import { httpAction } from "../../_generated/server";
-import { settingsUrl as dropboxSettingsUrl } from "../dropboxApi";
+import { DROPBOX } from "../connectionProviders";
+import { toAuthCallback } from "./authCallback";
 import type { HttpRouter } from "convex/server";
-import { signInReturn } from "./signInReturn";
 
 export function cloudEventRoutes(http: HttpRouter): void {
   // Microsoft's change notices for watched OneDrives. When a watch is made, Microsoft first
@@ -45,16 +45,9 @@ export function cloudEventRoutes(http: HttpRouter): void {
     }),
   });
 
-  // Dropbox sends people back here after they connect their Dropbox.
-  http.route({
-    path: "/dropbox/callback",
-    method: "GET",
-    handler: signInReturn(
-      (ctx, code, state) =>
-        ctx.runAction(internal.integrations.dropboxLink.finishLink, { code, state }),
-      dropboxSettingsUrl,
-    ),
-  });
+  // Dropbox sends people back here after they connect their Dropbox; Better Auth takes it
+  // from there.
+  http.route({ path: "/dropbox/callback", method: "GET", handler: toAuthCallback(DROPBOX) });
 
   // Dropbox checks the notices address by asking it to say a challenge back.
   http.route({
