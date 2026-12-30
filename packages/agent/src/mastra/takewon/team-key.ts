@@ -3,7 +3,7 @@ import { env } from "../../lib/env";
 import { throughGateway } from "../../lib/model-provider";
 import { TURN_USER_KEY } from "../lib/turn-user";
 import { sessionOf } from "./session-store";
-import { convexSiteUrl, dashboardSecret, signForDashboard } from "./dashboard-site";
+import { askDashboard } from "./dashboard-site";
 
 /**
  * A team's own Anthropic API key (Settings → Agent in the dashboard). When the team has
@@ -23,27 +23,17 @@ type Read = (organizationId: string) => Promise<string | null | undefined>;
 
 /** The key from the dashboard: null when the team has none, undefined when unknown. */
 const readFromDashboard: Read = async (organizationId) => {
-  const site = convexSiteUrl();
-  const secret = dashboardSecret();
   // A mock model run never needs a real key.
-  if (!site || !secret || env.USE_AIMOCK) return undefined;
-  try {
-    const response = await fetch(`${site}/agent/team-key`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${await signForDashboard(secret)}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ organizationId }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (response.status === 404) return null;
-    if (!response.ok) return undefined;
-    const body = (await response.json()) as { key?: unknown };
-    return typeof body.key === "string" && body.key ? body.key : null;
-  } catch {
-    return undefined;
-  }
+  if (env.USE_AIMOCK) return undefined;
+  const answer = await askDashboard<{ key?: unknown }>(
+    "/agent/team-key",
+    { organizationId },
+    { timeoutMs: 10_000 },
+  );
+  if (answer.kind === "not-found") return null;
+  if (answer.kind === "unavailable") return undefined;
+  const { key } = answer.body;
+  return typeof key === "string" && key ? key : null;
 };
 
 let read: Read = readFromDashboard;

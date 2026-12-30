@@ -256,6 +256,27 @@ describe("/agent-controller/stream", () => {
     );
   });
 
+  it("answers as an uncached, untransformed event stream", async () => {
+    const { c } = ctx({ body: { text: "hi" } });
+    const res = (await streamRoute(fakeSession()).handler(c)) as Response;
+    expect(res.headers.get("content-type")).toBe("text/event-stream");
+    expect(res.headers.get("cache-control")).toBe("no-cache, no-transform");
+    expect(await res.text()).toMatch(/^data: \{"type":"__thread__"/);
+  });
+
+  it("stops the run when the reader cancels the stream", async () => {
+    let finish: () => void = () => {};
+    const session = fakeSession(() => new Promise<void>((resolve) => (finish = resolve)));
+    const { c } = ctx({ body: { text: "hi" } });
+    const res = (await streamRoute(session).handler(c)) as Response;
+    await vi.waitFor(() => expect(session.sendMessage).toHaveBeenCalled());
+    await res.body?.cancel();
+
+    await vi.waitFor(() => expect(session.abort).toHaveBeenCalled());
+    expect(session.unsubscribe).toHaveBeenCalled();
+    finish();
+  });
+
   it("aborts the run and stops forwarding when the client disconnects", async () => {
     let finish: () => void = () => {};
     const session = fakeSession(() => new Promise<void>((resolve) => (finish = resolve)));

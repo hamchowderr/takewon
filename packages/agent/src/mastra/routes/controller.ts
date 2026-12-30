@@ -154,9 +154,8 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
       // question instead (parked.ts), and the resumed run streams back here.
       const waiting = messageFiles ? undefined : parkedQuestion(session, activeThreadId);
       if (waiting) {
-        return sessionEventStream({
+        return sessionEventStream(c, {
           session,
-          signal: c.req.raw.signal,
           decorate: approvalDecorator(deps, async () => agentController, resourceIdOf(c)),
           prelude: [{ type: "__thread__", threadId: activeThreadId }],
           untilRunEnds: true,
@@ -164,9 +163,8 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
         });
       }
 
-      return sessionEventStream({
+      return sessionEventStream(c, {
         session,
-        signal: c.req.raw.signal,
         // Approval cards get the tool's category and the host's preview (approvalDecorator).
         decorate: approvalDecorator(deps, async () => agentController, resourceIdOf(c)),
         // Hand the client the active thread id so it can continue the conversation.
@@ -252,9 +250,8 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
       // travel on, so the client asks for it on this response (`stream: true`).
       if (body?.stream === true) {
         const { session } = target;
-        return sessionEventStream({
+        return sessionEventStream(c, {
           session,
-          signal: c.req.raw.signal,
           decorate: approvalDecorator(deps, deps.getAgentController, resourceIdOf(c)),
           untilRunEnds: true,
           run: async () => {
@@ -319,9 +316,8 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
       const target = await sessionForRequest(deps, resourceIdOf(c), body.threadId, trying);
       if (!target) return c.json({ error: "thread not found" }, 404);
       const { session } = target;
-      return sessionEventStream({
+      return sessionEventStream(c, {
         session,
-        signal: c.req.raw.signal,
         // A resumed run can stop at an approval too: its card gets the same decoration.
         decorate: approvalDecorator(deps, deps.getAgentController, resourceIdOf(c)),
         // The resumed run can park at an approval and carry on once it is answered.

@@ -4,7 +4,7 @@ import type { Message } from "chat";
 import { env } from "../../lib/env";
 import { TURN_USER_KEY } from "../lib/turn-user";
 import { rememberSession } from "./session-store";
-import { convexSiteUrl, dashboardSecret } from "./slack";
+import { convexSiteUrl, dashboardSecret } from "./dashboard-site";
 import { postToDashboard } from "./dashboard-site";
 import { LONG_CACHE_KEY } from "../lib/cost";
 import { plainToolCards } from "./tool-cards";

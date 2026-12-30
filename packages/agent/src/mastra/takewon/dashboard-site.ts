@@ -41,20 +41,22 @@ export async function signForDashboard(secret: string, now = Date.now()): Promis
     .sign(new TextEncoder().encode(secret));
 }
 
+/** What the dashboard answered: its JSON, a 404, or nothing usable (not set up, unreachable, an error). */
+type DashboardAnswer<T> =
+  { kind: "ok"; body: T } | { kind: "not-found" } | { kind: "unavailable"; error?: unknown };
+
 /**
  * Posts `body` to one of the dashboard's HTTP actions as this server and reads its JSON
- * answer. Null when the dashboard is not set up, cannot be reached or answers with an
- * error (logged with `failure`), and, with `notFoundIsNull`, when it answers 404.
+ * answer, giving up after `timeoutMs`. The one place this server calls the dashboard.
  */
-export async function postToDashboard<T>(
+export async function askDashboard<T>(
   path: string,
   body: unknown,
-  failure: string,
-  { notFoundIsNull = false } = {},
-): Promise<T | null> {
+  { timeoutMs = 15_000 } = {},
+): Promise<DashboardAnswer<T>> {
   const site = convexSiteUrl();
   const secret = dashboardSecret();
-  if (!site || !secret) return null;
+  if (!site || !secret) return { kind: "unavailable" };
   try {
     const response = await fetch(`${site}${path}`, {
       method: "POST",
@@ -63,13 +65,39 @@ export async function postToDashboard<T>(
         "content-type": "application/json",
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
-    if (notFoundIsNull && response.status === 404) return null;
-    if (!response.ok) throw new Error(`The dashboard answered ${response.status} for ${path}`);
-    return (await response.json()) as T;
+    if (response.status === 404) return { kind: "not-found" };
+    if (!response.ok) {
+      return {
+        kind: "unavailable",
+        error: new Error(`The dashboard answered ${response.status} for ${path}`),
+      };
+    }
+    return { kind: "ok", body: (await response.json()) as T };
   } catch (error) {
-    console.error(failure, error);
+    return { kind: "unavailable", error };
+  }
+}
+
+/**
+ * askDashboard's answer as a value: null when the dashboard is not set up, cannot be
+ * reached or answers with an error (logged with `failure`), and, with `notFoundIsNull`,
+ * when it answers 404.
+ */
+export async function postToDashboard<T>(
+  path: string,
+  body: unknown,
+  failure: string,
+  { notFoundIsNull = false } = {},
+): Promise<T | null> {
+  const answer = await askDashboard<T>(path, body);
+  if (answer.kind === "ok") return answer.body;
+  if (answer.kind === "not-found") {
+    if (!notFoundIsNull)
+      console.error(failure, new Error(`The dashboard answered 404 for ${path}`));
     return null;
   }
+  if (answer.error) console.error(failure, answer.error);
+  return null;
 }
