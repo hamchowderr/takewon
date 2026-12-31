@@ -1,7 +1,7 @@
 import { callbackAddress, DROPBOX, type LinkedUser, type LinkProvider } from "./shared";
 
 /** What the dashboard asks Dropbox for: who you are, reading files, and adding files. */
-export const DROPBOX_SCOPES = [
+const DROPBOX_SCOPES = [
   "account_info.read",
   "files.metadata.read",
   "files.content.read",

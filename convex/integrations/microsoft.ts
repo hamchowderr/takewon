@@ -1,14 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import {
-  type ActionCtx,
-  action,
-  internalAction,
-  mutation,
-  type MutationCtx,
-  query,
-} from "../_generated/server";
+import { type ActionCtx, action, internalAction, mutation, query } from "../_generated/server";
 import { requireMember } from "../lib/authz";
 import { attachMicrosoft } from "../lib/microsoftAttach";
 import { latestOnTeam, requireConnection, teamConnections } from "../lib/connections";
@@ -147,22 +140,15 @@ export const disconnect = mutation({
     const { userId } = await requireMember(ctx, args.organizationId);
     const mine = await findMine(ctx, args.organizationId, userId);
     if (!mine) return;
-    await forgetMicrosoft(ctx, mine);
+    await forgetChannels(ctx, mine._id);
+    await ctx.db.delete(mine._id);
+    // Microsoft is asked to stop watching the OneDrive, and the account is let go.
+    await ctx.scheduler.runAfter(0, internal.integrations.microsoftAccount.letGo, {
+      authAccountId: mine.authAccountId,
+      ...(mine.subscriptionId ? { subscriptionId: mine.subscriptionId } : {}),
+    });
   },
 });
-
-/** Removes a Microsoft connection and the Teams channels it watched. */
-export async function forgetMicrosoft(ctx: MutationCtx, row: Doc<"microsoftConnections">) {
-  await forgetChannels(ctx, row._id);
-  await ctx.db.delete(row._id);
-  // Microsoft is asked to stop watching the OneDrive, and the account is let go.
-  if (row.authAccountId) {
-    await ctx.scheduler.runAfter(0, internal.integrations.microsoftAccount.letGo, {
-      authAccountId: row.authAccountId,
-      ...(row.subscriptionId ? { subscriptionId: row.subscriptionId } : {}),
-    });
-  }
-}
 
 /** The Teams teams the caller is in, each with its channels, to pick from in Settings. */
 export const teamChannels = action({

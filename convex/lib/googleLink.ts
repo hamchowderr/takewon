@@ -59,9 +59,7 @@ export function replacedAccount(
   mine: { authAccountId?: string } | null,
   authAccountId: string,
 ): { replaced?: string } {
-  return mine?.authAccountId && mine.authAccountId !== authAccountId
-    ? { replaced: mine.authAccountId }
-    : {};
+  return mine && mine.authAccountId !== authAccountId ? { replaced: mine.authAccountId } : {};
 }
 
 /** Google no longer accepts the account's sign-in: stop asking, and say so in Settings. */

@@ -171,7 +171,7 @@ export const accessToken = internalAction({
   },
 });
 
-/** A token encrypted the way Better Auth stores it, for moving tokens into its table. */
+/** A token encrypted the way Better Auth stores it (tests start from accounts already linked). */
 export async function storedToken(ctx: ActionCtx, plain: string): Promise<string> {
   return (await setTokenUtil(plain, await tokenContext(ctx))) as string;
 }

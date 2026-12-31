@@ -214,9 +214,7 @@ describe("who the agent server is told wrote", () => {
         msUserId: MAYA.id,
         msEmail: "maya@salthouse.test",
         msName: "Maya Ortiz",
-        accessTokenCipher: "x",
-        refreshTokenCipher: "x",
-        expiresAt: 0,
+        authAccountId: "linked-account",
         connectedAt: 0,
         autoImport: true,
       });

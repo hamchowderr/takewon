@@ -21,11 +21,6 @@ export async function accessTokenFor(
     { connectionId },
   );
   if (!row) throw new ZoomSignInError("This Zoom account is no longer connected.");
-  if (!row.authAccountId) {
-    throw new ZoomSignInError(
-      "This Zoom sign-in is being moved. If this keeps happening, connect Zoom again in Settings.",
-    );
-  }
   try {
     return await accessTokenOf(ctx, row.authAccountId);
   } catch (error) {

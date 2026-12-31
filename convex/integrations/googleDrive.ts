@@ -6,11 +6,9 @@ import {
   internalMutation,
   internalQuery,
   mutation,
-  type MutationCtx,
   query,
   type QueryCtx,
 } from "../_generated/server";
-import type { Doc } from "../_generated/dataModel";
 import { requireMember } from "../lib/teamAuthz";
 import { latestOnTeam, requireConnection, teamConnections } from "../lib/connections";
 import {
@@ -144,31 +142,24 @@ export const disconnect = mutation({
     const { userId } = await requireMember(ctx, args.organizationId);
     const mine = await findMine(ctx, args.organizationId, userId);
     if (!mine) return;
-    await forgetGoogleDrive(ctx, mine);
+    for (const folder of await foldersOf(ctx, mine._id)) await ctx.db.delete(folder._id);
+    // Automations that sent files to this Drive stop doing so.
+    const automations = await ctx.db
+      .query("automations")
+      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
+      .take(500);
+    for (const automation of automations) {
+      if (automation.googleDriveSend?.connectionId === mine._id) {
+        await ctx.db.patch(automation._id, { googleDriveSend: undefined });
+      }
+    }
+    await ctx.db.delete(mine._id);
+    // Google is told too once Google Meet does not use the account either.
+    await ctx.scheduler.runAfter(0, internal.integrations.googleAccount.release, {
+      authAccountId: mine.authAccountId,
+    });
   },
 });
-
-/** Removes a Google Drive connection, its watched folders and automations' sends to it. */
-export async function forgetGoogleDrive(ctx: MutationCtx, row: Doc<"googleDriveConnections">) {
-  for (const folder of await foldersOf(ctx, row._id)) await ctx.db.delete(folder._id);
-  // Automations that sent files to this Drive stop doing so.
-  const automations = await ctx.db
-    .query("automations")
-    .withIndex("by_organization", (q) => q.eq("organizationId", row.organizationId))
-    .take(500);
-  for (const automation of automations) {
-    if (automation.googleDriveSend?.connectionId === row._id) {
-      await ctx.db.patch(automation._id, { googleDriveSend: undefined });
-    }
-  }
-  await ctx.db.delete(row._id);
-  // Google is told too once Google Meet does not use the account either.
-  if (row.authAccountId) {
-    await ctx.scheduler.runAfter(0, internal.integrations.googleAccount.release, {
-      authAccountId: row.authAccountId,
-    });
-  }
-}
 
 // Signing in.
 

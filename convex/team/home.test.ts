@@ -161,9 +161,7 @@ describe("the home summary", () => {
         zoomAccountId: "acct",
         zoomEmail: "olu@example.com",
         zoomName: "Olu Bello",
-        accessTokenCipher: "x",
-        refreshTokenCipher: "x",
-        expiresAt: 0,
+        authAccountId: "linked-account",
         connectedAt: 0,
         autoImport: true,
       });

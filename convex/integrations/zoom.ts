@@ -183,19 +183,14 @@ export const disconnect = mutation({
         message: "Only a team owner or admin, or whoever connected it, can do this.",
       });
     }
-    await forgetZoom(ctx, row);
+    await ctx.db.delete(row._id);
+    // Zoom is told too, so the app no longer has the account's sign-in.
+    await letGo(ctx, row);
   },
 });
 
-/** Removes a Zoom connection; Zoom is told too, so the app no longer has its sign-in. */
-export async function forgetZoom(ctx: MutationCtx, row: Doc<"zoomConnections">) {
-  await ctx.db.delete(row._id);
-  await letGo(ctx, row);
-}
-
 /** Lets go of a removed connection's linked account; `revoke` false when Zoom did it. */
 async function letGo(ctx: MutationCtx, row: Doc<"zoomConnections">, revoke = true) {
-  if (!row.authAccountId) return;
   await ctx.scheduler.runAfter(0, internal.integrations.zoomAccount.letGo, {
     authAccountId: row.authAccountId,
     ...(row.wholeAccount ? { wholeAccount: true } : {}),

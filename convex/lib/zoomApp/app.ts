@@ -6,25 +6,6 @@ export const DOWNLOAD_TOKEN_MS = 23 * 60 * 60 * 1000;
 /** How far back "Bring in a past recording" looks. */
 export const PAST_DAYS = 30;
 
-/** What the dashboard asks Zoom for: who you are, your recordings, and recording events. */
-export const ZOOM_SCOPES = [
-  "user:read:user",
-  "cloud_recording:read:list_user_recordings",
-  "cloud_recording:read:recording",
-];
-
-/**
- * What the whole-account app asks Zoom for: the admin, the account's users, and each host's
- * recordings. Zoom has no one-call list of a whole account's recordings outside master
- * (reseller) accounts, so past recordings are listed host by host.
- */
-export const ZOOM_ACCOUNT_SCOPES = [
-  "user:read:user:admin",
-  "user:read:list_users:admin",
-  "cloud_recording:read:list_user_recordings:admin",
-  "cloud_recording:read:recording:admin",
-];
-
 /** How many of an account's hosts are asked for their recordings at once. */
 export const HOSTS_AT_ONCE = 5;
 

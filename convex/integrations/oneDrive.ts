@@ -137,15 +137,12 @@ export const disconnect = mutation({
     const { userId } = await requireMember(ctx, args.organizationId);
     const mine = await findMine(ctx, args.organizationId, userId);
     if (!mine) return;
-    await forgetOneDrive(ctx, mine);
+    await forget(ctx, mine);
   },
 });
 
 /** Removes a OneDrive connection and everything kept only for it. */
-export async function forgetOneDrive(
-  ctx: MutationCtx,
-  row: Doc<"oneDriveConnections">,
-): Promise<void> {
+async function forget(ctx: MutationCtx, row: Doc<"oneDriveConnections">): Promise<void> {
   await forgetFolders(ctx, row._id);
   // Automations that sent files to it stop doing so.
   const automations = await ctx.db
@@ -159,12 +156,10 @@ export async function forgetOneDrive(
   }
   await ctx.db.delete(row._id);
   // Microsoft is asked to stop watching the OneDrive, and the account is let go.
-  if (row.authAccountId) {
-    await ctx.scheduler.runAfter(0, internal.integrations.microsoftAccount.letGo, {
-      authAccountId: row.authAccountId,
-      ...(row.subscriptionId ? { subscriptionId: row.subscriptionId } : {}),
-    });
-  }
+  await ctx.scheduler.runAfter(0, internal.integrations.microsoftAccount.letGo, {
+    authAccountId: row.authAccountId,
+    ...(row.subscriptionId ? { subscriptionId: row.subscriptionId } : {}),
+  });
 }
 
 // Signing in.
@@ -202,7 +197,7 @@ export const saveConnection = internalMutation({
       await ctx.db.patch(mine._id, { ...args, needsReconnect: undefined });
       return { result: "connected", kept: true };
     }
-    if (mine) await forgetOneDrive(ctx, mine);
+    if (mine) await forget(ctx, mine);
     await ctx.db.insert("oneDriveConnections", {
       ...args,
       connectedAt: Date.now(),
@@ -251,10 +246,6 @@ export async function accessTokenFor(
     { connectionId },
   );
   if (!row) throw new OneDriveSignInError("This OneDrive is no longer connected.");
-  if (!row.authAccountId) {
-    // Only between a deploy and its move of sign-ins (team/accountMoves.ts).
-    throw new OneDriveSignInError("This OneDrive's sign-in is being moved. Try again in a minute.");
-  }
   try {
     return await accessTokenOf(ctx, row.authAccountId);
   } catch (error) {
