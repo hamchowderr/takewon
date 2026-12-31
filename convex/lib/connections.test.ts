@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { addPerson, addTeam, backend } from "../test.setup";
 import {
-  beginLink,
   importShown,
   latestOnTeam,
   myConnection,
@@ -10,13 +9,12 @@ import {
   requireConnection,
   sendShown,
   spendLinkStart,
-  takeLinkStart,
   teamConnections,
   unlinkMember,
 } from "./connections";
 
-// What the integrations a member connects from Settings share: starting a sign-in, using
-// it up, and how teammates and files are listed.
+// What the integrations a member connects from Settings share: using up a started sign-in,
+// and how teammates and files are listed.
 
 async function setUp() {
   const t = backend();
@@ -25,46 +23,6 @@ async function setUp() {
   const member = await addPerson(t, "Sam Park", [team]);
   return { t, team, owner, member };
 }
-
-describe("starting a sign-in", () => {
-  test("a member gets a nonce that is used once; a stranger or an unset service is refused", async () => {
-    const { t, team, owner } = await setUp();
-    const stranger = await addPerson(t, "Ana Ruiz");
-    const ready = { name: "Dropbox", ready: true };
-
-    await expect(
-      stranger.as.run((ctx) => beginLink(ctx, "dropboxLinkStarts", team, ready)),
-    ).rejects.toThrow();
-    await expect(
-      owner.as.run((ctx) =>
-        beginLink(ctx, "dropboxLinkStarts", team, { name: "Dropbox", ready: false }),
-      ),
-    ).rejects.toThrow("Dropbox is not set up on this dashboard yet.");
-
-    const nonce = await owner.as.run((ctx) => beginLink(ctx, "dropboxLinkStarts", team, ready));
-    expect(nonce).toMatch(/^[0-9a-f]+$/);
-    expect(await t.run((ctx) => takeLinkStart(ctx, "oneDriveLinkStarts", nonce))).toBeNull();
-    expect(await t.run((ctx) => takeLinkStart(ctx, "dropboxLinkStarts", nonce))).toEqual({
-      organizationId: team,
-      userId: owner.id,
-    });
-    expect(await t.run((ctx) => takeLinkStart(ctx, "dropboxLinkStarts", nonce))).toBeNull();
-  });
-
-  test("a sign-in started over 15 minutes ago is not finished, and is cleared", async () => {
-    const { t, team, owner } = await setUp();
-    await t.run((ctx) =>
-      ctx.db.insert("googleMeetLinkStarts", {
-        nonce: "old",
-        organizationId: team,
-        userId: owner.id,
-        createdAt: Date.now() - 16 * 60 * 1000,
-      }),
-    );
-    expect(await t.run((ctx) => takeLinkStart(ctx, "googleMeetLinkStarts", "old"))).toBeNull();
-    expect(await t.run((ctx) => ctx.db.query("googleMeetLinkStarts").collect())).toEqual([]);
-  });
-});
 
 describe("a sign-in started for something", () => {
   test("comes back whole, so the caller knows what it was for", async () => {
@@ -81,6 +39,21 @@ describe("a sign-in started for something", () => {
     const row = await t.run((ctx) => spendLinkStart(ctx, "teamsLinkStarts", "n1"));
     expect(row).toMatchObject({ organizationId: team, userId: owner.id, kind: "organization" });
     expect(await t.run((ctx) => spendLinkStart(ctx, "teamsLinkStarts", "n1"))).toBeNull();
+  });
+
+  test("a sign-in started over 15 minutes ago is not finished, and is cleared", async () => {
+    const { t, team, owner } = await setUp();
+    await t.run((ctx) =>
+      ctx.db.insert("teamsLinkStarts", {
+        nonce: "old",
+        organizationId: team,
+        userId: owner.id,
+        kind: "organization",
+        createdAt: Date.now() - 16 * 60 * 1000,
+      }),
+    );
+    expect(await t.run((ctx) => spendLinkStart(ctx, "teamsLinkStarts", "old"))).toBeNull();
+    expect(await t.run((ctx) => ctx.db.query("teamsLinkStarts").collect())).toEqual([]);
   });
 });
 

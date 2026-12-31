@@ -1,6 +1,6 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { importResult, importStatus, linkStartTable } from "./shared";
+import { importResult, importStatus } from "./shared";
 
 export const cloudDrivesTables = {
   // A team member's own Dropbox, connected from Settings. Files added to the folders they
@@ -65,9 +65,6 @@ export const cloudDrivesTables = {
     .index("by_ms_user", ["msUserId"])
     .index("by_subscription", ["subscriptionId"]),
 
-  // A OneDrive sign-in someone started from Settings, matched when Microsoft sends them back.
-  oneDriveLinkStarts: linkStartTable(),
-
   // A OneDrive folder a member watches: only the files right in it. Folders are told
   // apart by OneDrive's id, which stays the same when a folder is renamed or moved.
   oneDriveFolders: defineTable({
@@ -100,10 +97,6 @@ export const cloudDrivesTables = {
     .index("by_organization", ["organizationId"])
     .index("by_item", ["organizationId", "itemId"])
     .index("by_hash", ["organizationId", "contentHash"]),
-
-  // Dropbox sign-ins started before they moved to Better Auth; removed with the old
-  // token fields.
-  dropboxLinkStarts: linkStartTable(),
 
   // A Dropbox folder a member watches. Its subfolders are watched too. `cursor` is where
   // Dropbox's list of changes in it was read up to.
@@ -254,10 +247,6 @@ export const cloudDrivesTables = {
     .index("by_organization", ["organizationId"])
     .index("by_member", ["organizationId", "userId"])
     .index("by_google_user", ["googleUserId"]),
-
-  // A Google Drive sign-in someone started from Settings, matched when Google sends them
-  // back.
-  googleDriveLinkStarts: linkStartTable(),
 
   // A Google Drive folder a member watches: the files right in it come in.
   googleDriveFolders: defineTable({

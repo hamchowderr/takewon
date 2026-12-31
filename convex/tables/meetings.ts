@@ -1,6 +1,6 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { importResult, importStatus, linkStartTable } from "./shared";
+import { importResult, importStatus } from "./shared";
 
 export const meetingsTables = {
   // A team member's own Zoom account, connected from Settings so the cloud recordings of
@@ -30,18 +30,6 @@ export const meetingsTables = {
     .index("by_zoom_user", ["zoomUserId"])
     .index("by_zoom_account", ["zoomAccountId"])
     .index("by_auth_account", ["authAccountId"]),
-
-  // A Zoom sign-in someone started from Settings, matched when Zoom sends them back.
-  zoomLinkStarts: defineTable({
-    nonce: v.string(),
-    organizationId: v.string(),
-    userId: v.string(),
-    // True: connecting the whole Zoom account, through the admin-managed app.
-    wholeAccount: v.optional(v.boolean()),
-    createdAt: v.number(),
-  })
-    .index("by_nonce", ["nonce"])
-    .index("by_organization", ["organizationId"]),
 
   // One Zoom recording being brought in, or brought in: the toolkit streams the file from
   // Zoom straight into the team's folder, then it becomes an upload like any other.
@@ -95,9 +83,6 @@ export const meetingsTables = {
     .index("by_organization", ["organizationId"])
     .index("by_member", ["organizationId", "userId"])
     .index("by_google_user", ["googleUserId"]),
-
-  // A Google sign-in someone started from Settings, matched when Google sends them back.
-  googleMeetLinkStarts: linkStartTable(),
 
   // One Meet recording being brought in, or brought in: the toolkit streams the file from
   // the organizer's Drive straight into the team's folder, then it becomes an upload.
@@ -159,21 +144,6 @@ export const meetingsTables = {
     .index("by_member", ["organizationId", "userId"])
     .index("by_ms_user", ["msUserId"])
     .index("by_subscription", ["subscriptionId"]),
-
-  // A Microsoft sign-in someone started from Settings, matched when Microsoft sends them back.
-  microsoftLinkStarts: defineTable({
-    nonce: v.string(),
-    organizationId: v.string(),
-    userId: v.string(),
-    createdAt: v.number(),
-    // Started from the "shared with me" switch: asks for reading shared files too.
-    shared: v.optional(v.boolean()),
-    // Started from "Add a channel": asks for listing the member's Teams channels and
-    // reading their files too.
-    channels: v.optional(v.boolean()),
-  })
-    .index("by_nonce", ["nonce"])
-    .index("by_organization", ["organizationId"]),
 
   // A Teams channel a member watches for meeting recordings. Recordings of meetings held
   // in a channel are saved in the channel's SharePoint files, in a Recordings folder, not

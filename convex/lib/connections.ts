@@ -3,53 +3,21 @@ import { components } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { isMember, requireMember } from "./authz";
-import { randomHex } from "./crypto";
 
 /**
- * What the integrations a member connects from Settings share: starting a sign-in,
- * using it up when the service sends them back, and how the page lists teammates and
- * what came in or went out.
+ * What the integrations a member connects from Settings share: using up a started
+ * sign-in when the service sends them back, and how the page lists teammates and what
+ * came in or went out.
  */
 
-/** The started-sign-in tables with only the plain fields (tables/shared.ts). */
-type LinkStartTable =
-  "googleMeetLinkStarts" | "googleDriveLinkStarts" | "dropboxLinkStarts" | "oneDriveLinkStarts";
-
-/** Every started-sign-in table found by its nonce, some with what the sign-in was for. */
-type NonceStartTable =
-  | LinkStartTable
-  | "discordLinkStarts"
-  | "teamsLinkStarts"
-  | "zoomLinkStarts"
-  | "microsoftLinkStarts";
+/** The started-sign-in tables, found by their nonce, each with what the sign-in was for. */
+type NonceStartTable = "discordLinkStarts" | "teamsLinkStarts";
 
 /** The tables of chat accounts members link to themselves, one per member. */
 type PersonTable = "discordPeople" | "teamsPeople" | "telegramPeople";
 
 /** How long a started sign-in can be finished. */
 const START_TTL_MS = 15 * 60 * 1000;
-
-/**
- * Starts a sign-in for the calling member: refuses when the service is not set up on
- * this dashboard, and returns the nonce the service sends back as the state.
- */
-export async function beginLink(
-  ctx: MutationCtx,
-  table: LinkStartTable,
-  organizationId: string,
-  service: { name: string; ready: boolean },
-): Promise<string> {
-  const { userId } = await requireMember(ctx, organizationId);
-  if (!service.ready) {
-    throw new ConvexError({
-      code: "not_ready",
-      message: `${service.name} is not set up on this dashboard yet.`,
-    });
-  }
-  const nonce = randomHex();
-  await ctx.db.insert(table, { nonce, organizationId, userId, createdAt: Date.now() });
-  return nonce;
-}
 
 /** Uses up a started sign-in and returns its row. Null when it is unknown or too old. */
 export async function spendLinkStart<T extends NonceStartTable>(
@@ -66,12 +34,6 @@ export async function spendLinkStart(ctx: MutationCtx, table: NonceStartTable, n
   await ctx.db.delete(row._id);
   if (Date.now() - row.createdAt > START_TTL_MS) return null;
   return row;
-}
-
-/** Uses up a started sign-in. Null when it is unknown or too old. */
-export async function takeLinkStart(ctx: MutationCtx, table: LinkStartTable, nonce: string) {
-  const row = await spendLinkStart(ctx, table, nonce);
-  return row && { organizationId: row.organizationId, userId: row.userId };
 }
 
 /** Forgets the calling member's own linked chat account on a team. */
